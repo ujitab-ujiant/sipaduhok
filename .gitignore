@@ -50,3 +50,7 @@ groq_models.json
 /docs/figma/screenshots/
 # Arsip zip UI kit (3,9 MB) - duplikat dari folder docs/figma/ui-kit/ yang sudah dilacak
 /docs/figma/ui-kit.zip
+
+# Local tools & Postman (ignored)
+/tools/ui-capture/
+/.postman/
