@@ -12,7 +12,7 @@ Sistem ini menggabungkan administrasi sekolah dan pembelajaran daring dalam satu
 - Rantai Validasi Rapor: Alur berjenjang (Wali Kelas -> Bendahara -> Ketua PKBM -> Terbit) untuk mencegah penerbitan rapor sepihak.
 - LMS Daring: Pembagian materi, penugasan, forum diskusi, dan ujian online dengan sistem pengawasan perilaku real-time (deteksi perpindahan tab & heartbeat).
 - Bantuan AI (Human-in-the-Loop): Pembuatan draf soal ujian dan rekomendasi penilaian esai menggunakan AI, dengan keputusan akhir tetap di tangan guru.
-- Pembayaran Online: Integrasi Midtrans Snap dengan validasi webhook SHA-512.
+- Pembayaran Online: Integrasi Paywuz dengan validasi webhook SHA-256.
 - Keamanan: Dilengkapi Cloudflare Turnstile, RBAC 9 peran pengguna, proteksi IDOR, enkripsi credential pembayaran, dan audit log finansial.
 - Multi-Cabang & Arsip: Pemisahan data per cabang serta fitur arsip materi/soal lintas tahun ajaran.
 
@@ -24,7 +24,7 @@ Sistem ini menggabungkan administrasi sekolah dan pembelajaran daring dalam satu
 - Frontend: Blade, Bootstrap 5, Vite, Tailwind CSS
 - Database: MySQL
 - AI Integration: Groq API (utama), Google Gemini API (cadangan)
-- Payment Gateway: Midtrans
+- Payment Gateway: Paywuz
 - Testing: PHPUnit 10
 
 ---
@@ -50,7 +50,7 @@ Sistem ini menggabungkan administrasi sekolah dan pembelajaran daring dalam satu
 
 3. Sesuaikan konfigurasi database dan API key di file .env:
    - Database (DB_*)
-   - Midtrans (MIDTRANS_*)
+   - Paywuz (PAYWUZ_*)
    - AI Service (GROQ_API_KEY / GOOGLE_AI_API_KEY)
    - Cloudflare Turnstile (TURNSTILE_*)
 
