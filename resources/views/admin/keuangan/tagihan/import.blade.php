@@ -1,199 +1,77 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
+
 @section('title', 'Import Tagihan')
 @section('page-title', 'Import Tagihan')
-@section('page-subtitle', 'Import data tagihan dari file Excel')
-@section('sidebar-menu')@include('admin.partials.sneat-sidebar-menu')@endsection
+@section('page-subtitle', 'Tambahkan tagihan dari file Excel secara terarah')
 
 @section('content')
-    <style>
-        .card {
-            background: #fff;
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
-            margin-bottom: 24px;
-            border: none
-        }
-
-        .card-header {
-            padding: 20px 24px;
-            border-bottom: 1px solid #e5e7eb;
-            background: #fff;
-            border-radius: 12px 12px 0 0
-        }
-
-        .card-header h5 {
-            margin: 0;
-            font-size: 18px;
-            font-weight: 600;
-            color: #111827
-        }
-
-        .card-body {
-            padding: 24px
-        }
-
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 20px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-            text-decoration: none;
-            border: none;
-            cursor: pointer;
-            transition: .2s
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, #dc2626, #b91c1c);
-            color: #fff
-        }
-
-        .btn-secondary {
-            background: #f3f4f6;
-            color: #374151;
-            border: 1px solid #d1d5db
-        }
-
-        .btn-success {
-            background: linear-gradient(135deg, #dc2626, #b91c1c);
-            color: #fff
-        }
-
-        .upload-area {
-            border: 2px dashed #d1d5db;
-            border-radius: 12px;
-            padding: 40px;
-            text-align: center;
-            background: #f9fafb;
-            cursor: pointer
-        }
-
-        .upload-area:hover {
-            border-color: #dc2626;
-            background: #fef2f2
-        }
-
-        .file-selected {
-            display: none;
-            background: #fee2e2;
-            border: 1px solid #fecaca;
-            border-radius: 8px;
-            padding: 12px 16px;
-            margin-top: 16px
-        }
-
-        .file-selected.show {
-            display: flex;
-            align-items: center;
-            justify-content: space-between
-        }
-
-        .instructions {
-            background: #fef2f2;
-            border: 1px solid #fecaca;
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 24px
-        }
-
-        .instructions h6 {
-            color: #991b1b;
-            font-weight: 600;
-            margin-bottom: 12px
-        }
-
-        .instructions ol {
-            margin: 0;
-            padding-left: 20px;
-            color: #7f1d1d
-        }
-
-        .alert-danger {
-            background: #fef2f2;
-            border: 1px solid #fecaca;
-            color: #991b1b;
-            padding: 12px 16px;
-            border-radius: 8px;
-            margin-bottom: 20px
-        }
-
-        .form-select {
-            padding: 10px 16px;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            font-size: 14px;
-            width: 100%;
-            margin-bottom: 16px
-        }
-    </style>
-
-    <div style="max-width:800px;margin:0 auto;padding:0 1rem">
-        @if(session('error'))
-        <div class="alert-danger"><i class="fas fa-exclamation-circle"></i> {{ session('error') }}</div>@endif
-
-        <div class="instructions">
-            <h6><i class="fas fa-info-circle"></i> Petunjuk Import Tagihan</h6>
-            <ol>
-                <li>Pilih tahun ajaran untuk tagihan yang akan dibuat</li>
-                <li>Isi NIS atau NISN atau nama_siswa (salah satu wajib)</li>
-                <li>jenis_tagihan dan jumlah WAJIB diisi</li>
-                <li>Status tagihan otomatis: belum_bayar</li>
-            </ol>
-        </div>
-
-        <div class="card">
-            <div class="card-header">
-                <h5><i class="fas fa-file-import" style="color:#dc2626;margin-right:10px"></i>Upload File Excel</h5>
-            </div>
-            <div class="card-body">
-                <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid #e5e7eb">
-                    <a href="{{ route('admin.keuangan.tagihan.template') }}" class="btn btn-success"><i
-                            class="fas fa-download"></i> Download Template</a>
-                </div>
-                <form action="{{ route('admin.keuangan.tagihan.import.store') }}" method="POST"
-                    enctype="multipart/form-data">
-                    @csrf
-                    <label style="font-weight:600;color:#374151;margin-bottom:8px;display:block">Tahun Ajaran:</label>
-                    <select name="tahun_ajaran_id" class="form-select" required>
-                        @foreach($tahunAjarans as $ta)
-                            <option value="{{ $ta->id }}" {{ $ta->is_active ? 'selected' : '' }}>{{ $ta->nama_tahun_ajaran }}
-                                {{ $ta->is_active ? '(Aktif)' : '' }}</option>
-                        @endforeach
-                    </select>
-                    <div class="upload-area" onclick="document.getElementById('fileInput').click()">
-                        <div style="font-size:48px;color:#9ca3af;margin-bottom:16px"><i class="fas fa-cloud-upload-alt"></i>
-                        </div>
-                        <div style="font-size:16px;color:#374151">Klik untuk memilih file atau drag & drop</div>
-                        <div style="font-size:13px;color:#6b7280">Format: .xlsx, .xls (Maks 5MB)</div>
-                    </div>
-                    <input type="file" name="file" id="fileInput" style="display:none" accept=".xlsx,.xls">
-                    <div class="file-selected" id="fileSelected">
-                        <div style="display:flex;align-items:center;gap:10px">
-                            <i class="fas fa-file-excel" style="color:#dc2626;font-size:24px"></i>
-                            <div><strong id="fileName">-</strong>
-                                <div style="font-size:12px;color:#6b7280" id="fileSize">-</div>
-                            </div>
-                        </div>
-                        <button type="button" class="btn btn-secondary" onclick="clearFile()" style="padding:6px 12px"><i
-                                class="fas fa-times"></i></button>
-                    </div>
-                    <div style="display:flex;gap:12px;margin-top:24px">
-                        <a href="{{ route('admin.keuangan.tagihan.index') }}" class="btn btn-secondary"><i
-                                class="fas fa-arrow-left"></i> Kembali</a>
-                        <button type="submit" class="btn btn-primary" id="submitBtn" disabled><i class="fas fa-upload"></i>
-                            Import Data</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+<div data-tagihan-import class="min-w-0 w-full space-y-5" x-data="{
+    file: null,
+    dragging: false,
+    setFile(file) { this.file = file || null; },
+    clearFile() { this.file = null; this.$refs.fileInput.value = ''; },
+    formatSize(bytes) { return bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`; },
+    handleDrop(event) { this.dragging = false; const dropped = event.dataTransfer.files?.[0]; if (!dropped) return; this.$refs.fileInput.files = event.dataTransfer.files; this.setFile(dropped); },
+    async submitImport(event) {
+        if (!this.file) return;
+        const result = await Swal.fire({ icon: 'question', title: 'Import tagihan sekarang?', text: `${this.file.name} akan diproses untuk tahun ajaran yang dipilih.`, showCancelButton: true, confirmButtonText: 'Ya, import', cancelButtonText: 'Periksa lagi', confirmButtonColor: '#285dcc', reverseButtons: true });
+        if (result.isConfirmed) event.target.submit();
+    }
+}">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <a href="{{ route('admin.keuangan.tagihan.index') }}" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 no-underline hover:bg-slate-50"><i class="fas fa-arrow-left"></i>Kembali ke tagihan</a>
+        <a href="{{ route('admin.keuangan.tagihan.template') }}" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-50 px-4 text-sm font-bold text-emerald-700 no-underline hover:bg-emerald-100"><i class="fas fa-file-arrow-down"></i>Unduh template Excel</a>
     </div>
 
-    <script>
-        const fi = document.getElementById('fileInput'), fs = document.getElementById('fileSelected'), fn = document.getElementById('fileName'), fz = document.getElementById('fileSize'), sb = document.getElementById('submitBtn');
-        fi.onchange = function () { if (this.files.length) { fn.textContent = this.files[0].name; fz.textContent = (this.files[0].size / 1024).toFixed(2) + ' KB'; fs.classList.add('show'); document.querySelector('.upload-area').style.display = 'none'; sb.disabled = false } };
-        function clearFile() { fi.value = ''; fs.classList.remove('show'); document.querySelector('.upload-area').style.display = 'block'; sb.disabled = true }
-    </script>
+    <div class="grid gap-5">
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <header class="border-b border-slate-200 p-5"><h2 class="flex items-center gap-2 text-lg font-extrabold text-slate-950"><i class="fas fa-file-import text-brand-600"></i>Unggah file tagihan</h2><p class="mt-1 text-sm text-slate-500">Pilih periode dahulu, lalu lampirkan berkas Excel maksimal 5 MB.</p></header>
+
+            <form action="{{ route('admin.keuangan.tagihan.import.store') }}" method="POST" enctype="multipart/form-data" class="space-y-5 p-5" @submit.prevent="submitImport($event)">
+                @csrf
+                <label class="block">
+                    <span class="mb-2 block text-sm font-bold text-slate-800">Tahun ajaran <span class="text-red-600">*</span></span>
+                    <select name="tahun_ajaran_id" required class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100">
+                        @foreach($tahunAjarans as $ta)
+                            <option value="{{ $ta->id }}" @selected($ta->is_active)>{{ $ta->nama_tahun_ajaran }} · {{ $ta->tanggal_mulai->format('d/m/Y') }}–{{ $ta->tanggal_selesai->format('d/m/Y') }}{{ $ta->is_active ? ' · Aktif' : '' }}</option>
+                        @endforeach
+                    </select>
+                    @error('tahun_ajaran_id')<span class="mt-1 block text-xs font-semibold text-red-600">{{ $message }}</span>@enderror
+                </label>
+
+                <div>
+                    <span class="mb-2 block text-sm font-bold text-slate-800">File Excel <span class="text-red-600">*</span></span>
+                    <input x-ref="fileInput" type="file" name="file" accept=".xlsx,.xls" required class="sr-only" @change="setFile($event.target.files?.[0])">
+
+                    <button
+                        x-show="!file"
+                        type="button"
+                        @click="$refs.fileInput.click()"
+                        @dragover.prevent="dragging = true"
+                        @dragleave.prevent="dragging = false"
+                        @drop.prevent="handleDrop($event)"
+                        :class="dragging ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-slate-50 hover:border-brand-400 hover:bg-brand-50/50'"
+                        class="flex min-h-56 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition"
+                    >
+                        <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-xl text-brand-600 shadow-sm ring-1 ring-slate-200"><i class="fas fa-cloud-arrow-up"></i></span>
+                        <strong class="mt-4 text-sm text-slate-900">Pilih file atau tarik ke area ini</strong>
+                        <span class="mt-1 text-xs text-slate-500">Format XLSX atau XLS · Maksimal 5 MB</span>
+                    </button>
+
+                    <div x-cloak x-show="file" class="flex min-h-32 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-xl text-emerald-700 ring-1 ring-emerald-200"><i class="fas fa-file-excel"></i></span>
+                        <div class="min-w-0 flex-1"><strong class="block truncate text-sm text-emerald-950" x-text="file?.name"></strong><span class="mt-1 block text-xs text-emerald-700" x-text="file ? formatSize(file.size) : ''"></span></div>
+                        <button type="button" @click="clearFile" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-red-600 ring-1 ring-emerald-200 hover:bg-red-50" aria-label="Hapus file"><i class="fas fa-times"></i></button>
+                    </div>
+                    @error('file')<span class="mt-1 block text-xs font-semibold text-red-600">{{ $message }}</span>@enderror
+                </div>
+
+                <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
+                    <a href="{{ route('admin.keuangan.tagihan.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-5 text-sm font-bold text-slate-700 no-underline hover:bg-slate-50">Batal</a>
+                    <button type="submit" :disabled="!file" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"><i class="fas fa-upload"></i>Import data</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
 @endsection

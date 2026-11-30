@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Siswa;
 use App\Models\Pengumuman;
-use App\Models\Flyer;
 use App\Models\Presensi;
 use App\Models\Tugas;
 use App\Models\Ujian;
@@ -15,6 +14,8 @@ use App\Models\Materi;
 use App\Models\Nilai;
 use App\Models\JadwalPelajaran;
 use Carbon\Carbon;
+
+use App\Models\Rapor; // Added Rapor model import
 
 class SiaDashboardController extends Controller
 {
@@ -26,11 +27,16 @@ class SiaDashboardController extends Controller
     {
         $user = Auth::user();
         $siswa = Siswa::where('user_id', $user->id)
-            ->with(['kelas', 'cabang'])
+            ->with(['kelas.tahunAjaran', 'kelas.waliKelas', 'cabang'])
             ->first();
 
         if (!$siswa) {
             return redirect()->route('siswa.dashboard')->with('error', 'Data siswa tidak ditemukan');
+        }
+
+        // Check if Alumni (Lulus)
+        if ($siswa->status === 'lulus') {
+            return $this->dashboardAlumni($siswa);
         }
 
         // Pengumuman Aktif Hari Ini & Mendatang
@@ -41,8 +47,6 @@ class SiaDashboardController extends Controller
             ->limit(5)
             ->get();
 
-        // Flyer Pop-up untuk Siswa
-        $flyerList = Flyer::getPopupFlyers('siswa', 3);
 
         // Grafik Performa Siswa
         $performaData = $this->getPerformaSiswa($siswa->id, $siswa->kelas_id);
@@ -54,15 +58,22 @@ class SiaDashboardController extends Controller
         $hariIni = Carbon::now()->locale('id')->dayName;
         $hariIni = ucfirst($hariIni); // Senin, Selasa, etc.
 
-        $jadwalHariIni = JadwalPelajaran::where('kelas_id', $siswa->kelas_id)
+        $jadwalHariIni = JadwalPelajaran::whereHas('kelas', function($q) use ($siswa) {
+                $q->where('kelas.id', $siswa->kelas_id);
+            })
             ->where('hari', $hariIni)
             ->with(['mataPelajaran', 'guru'])
             ->orderBy('jam_mulai')
             ->get();
 
-        // Tugas & Deadline (untuk LMS - SMP & SMA)
+        // Tugas & Deadline (untuk LMS - Check Settings)
+        $setting = \App\Models\AppSetting::where('key', 'lms_allowed_jenjang')->first();
+        $allowedJenjang = $setting ? json_decode($setting->value, true) : [];
+
+        $lmsAktif = $siswa->kelas && in_array($siswa->kelas->jenjang, (array) $allowedJenjang);
+
         $tugasList = collect();
-        if ($siswa->kelas && in_array($siswa->kelas->jenjang, ['SMP', 'SMA'])) {
+        if ($lmsAktif) {
             $tugasList = Tugas::where('kelas_id', $siswa->kelas_id)
                 ->where('tanggal_deadline', '>=', now())
                 ->with(['mataPelajaran', 'guru'])
@@ -79,20 +90,21 @@ class SiaDashboardController extends Controller
             ->limit(4)
             ->get();
 
-        // Show LMS Button
-        $showLmsButton = true;
+        // Determine Semester
+        $bulan = now()->month;
+        $semester = ($bulan >= 7 && $bulan <= 12) ? 'Ganjil' : 'Genap';
 
-        return view('siswa.sia.dashboard', compact(
-            'siswa',
-            'pengumumanList',
-            'flyerList',
-            'performaData',
-            'rekapAbsen',
-            'jadwalHariIni',
-            'tugasList',
-            'nilaiTerbaru',
-            'showLmsButton'
-        ));
+        return view('siswa.sia.dashboard', [
+            'siswa' => $siswa,
+            'pengumuman' => $pengumumanList,
+            'performa' => $performaData,
+            'absensi' => $rekapAbsen,
+            'jadwalHariIni' => $jadwalHariIni,
+            'tugasList' => $tugasList,
+            'nilaiTerbaru' => $nilaiTerbaru,
+            'lmsAktif' => $lmsAktif,
+            'semester' => $semester
+        ]);
     }
 
     /**
@@ -116,7 +128,7 @@ class SiaDashboardController extends Controller
     /**
      * Data Penilaian Harian
      */
-    public function penilaian()
+    public function penilaian(Request $request)
     {
         $user = Auth::user();
         $siswa = Siswa::where('user_id', $user->id)->with('kelas')->first();
@@ -126,13 +138,18 @@ class SiaDashboardController extends Controller
                 ->with('error', 'Data siswa tidak ditemukan');
         }
 
+        // Determine Semester
+        $currentSemester = Nilai::getCurrentSemester();
+        $semester = $request->get('semester', $currentSemester);
+
         // Ambil nilai siswa
         $nilaiList = Nilai::where('siswa_id', $siswa->id)
             ->where('kelas_id', $siswa->kelas_id)
+            ->where('semester', $semester)
             ->with(['mataPelajaran', 'guru'])
             ->get();
 
-        return view('siswa.sia.penilaian.index', compact('siswa', 'nilaiList'));
+        return view('siswa.sia.penilaian.index', compact('siswa', 'nilaiList', 'semester'));
     }
 
     /**
@@ -234,20 +251,20 @@ class SiaDashboardController extends Controller
         $totalTugas = Tugas::where('kelas_id', $kelasId)->count();
 
         // Tugas Selesai
-        $tugasSelesai = Tugas::whereHas('tugasSiswa', function($q) use ($siswaId) {
-                $q->where('siswa_id', $siswaId)
-                  ->whereIn('status', ['dikerjakan', 'dinilai']);
-            })
+        $tugasSelesai = Tugas::whereHas('tugasSiswa', function ($q) use ($siswaId) {
+            $q->where('siswa_id', $siswaId)
+                ->whereIn('status', ['dikerjakan', 'dinilai']);
+        })
             ->count();
 
         // Total Ujian
         $totalUjian = Ujian::where('kelas_id', $kelasId)->count();
 
         // Ujian Selesai
-        $ujianSelesai = Ujian::whereHas('ujianSiswa', function($q) use ($siswaId) {
-                $q->where('siswa_id', $siswaId)
-                  ->whereIn('status', ['selesai', 'dinilai']);
-            })
+        $ujianSelesai = Ujian::whereHas('ujianSiswa', function ($q) use ($siswaId) {
+            $q->where('siswa_id', $siswaId)
+                ->whereIn('status', ['selesai', 'dinilai']);
+        })
             ->count();
 
         // Total Materi
@@ -317,5 +334,19 @@ class SiaDashboardController extends Controller
             ->count();
 
         return compact('hadir', 'sakit', 'izin', 'alpha');
+    }
+
+    /**
+     * Dashboard khusus Alumni (Status Lulus)
+     */
+    private function dashboardAlumni($siswa)
+    {
+        // Ambil riwayat rapor terakhir
+        $raporTerakhir = Rapor::where('siswa_id', $siswa->id)
+            ->with('tahunAjaran')
+            ->orderBy('semester', 'desc')
+            ->first();
+        
+        return view('siswa.alumni.dashboard', compact('siswa', 'raporTerakhir'));
     }
 }

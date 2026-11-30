@@ -42,7 +42,7 @@ class ProfileController extends Controller
                 break;
 
             case 'orang_tua':
-                // Orang tua tidak punya profil khusus, hanya data user
+                // Wali siswa tidak punya profil khusus, hanya data user
                 $profileData = null;
                 break;
 
@@ -65,16 +65,23 @@ class ProfileController extends Controller
 
         // Validasi berbeda sesuai role
         $validated = $request->validate([
+            'personal_email' => 'nullable|email|max:255',
             'no_telepon' => 'nullable|string|max:20',
             'alamat' => 'nullable|string|max:500',
         ]);
+
+        // Simpan email pemulihan langsung ke model User
+        $user->update([
+            'personal_email' => $validated['personal_email']
+        ]);
+
 
         switch ($roleName) {
             case 'siswa':
                 $siswa = Siswa::where('user_id', $user->id)->first();
                 if ($siswa) {
                     $siswa->update([
-                        'no_telepon' => $validated['no_telepon'],
+                        'telepon_orangtua' => $validated['no_telepon'],
                         'alamat' => $validated['alamat'],
                     ]);
                 }
@@ -89,7 +96,7 @@ class ProfileController extends Controller
                 $tenagaPendidik = TenagaPendidik::where('user_id', $user->id)->first();
                 if ($tenagaPendidik) {
                     $tenagaPendidik->update([
-                        'no_telepon' => $validated['no_telepon'],
+                        'telepon' => $validated['no_telepon'],
                         'alamat' => $validated['alamat'],
                     ]);
                 }

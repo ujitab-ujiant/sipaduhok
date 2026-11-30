@@ -1,512 +1,112 @@
-<style>
-.btn-green {
-    background-color: #287f3b;
-    color: white;
-    transition: 0.3s ease;
-}
+@php
+    $menuProfil = [
+        ['url' => '/tentang-sekolah', 'label' => 'Tentang Sekolah'],
+        ['url' => '/visi-misi', 'label' => 'Visi & Misi'],
+        ['url' => '/struktur-organisasi', 'label' => 'Struktur Organisasi'],
+        ['url' => '/profil-guru', 'label' => 'Profil Guru & Tenaga Ahli'],
+    ];
+    $menuProgram = [
+        ['url' => '/program-paud-tk', 'label' => 'Pendidikan PAUD - TK'],
+        ['url' => '/program-sd-sma', 'label' => 'Pendidikan SD - SMA'],
+        ['url' => '/program-inklusi', 'label' => 'Program Inklusi'],
+        ['url' => '/program-terapi', 'label' => 'Program Terapi'],
+    ];
+    $menuLain = [
+        ['url' => '/fasilitas', 'label' => 'Fasilitas'],
+        ['url' => '/ppdb', 'label' => 'PPDB'],
+        ['url' => '/galeri', 'label' => 'Galeri'],
+        ['url' => '/berita', 'label' => 'Berita'],
+        ['url' => '/kontak', 'label' => 'Kontak'],
+    ];
+    $aktif = fn (string $url) => request()->is(ltrim($url, '/') ?: '/');
+    $profilAktif = collect($menuProfil)->contains(fn ($menu) => $aktif($menu['url']));
+    $programAktif = collect($menuProgram)->contains(fn ($menu) => $aktif($menu['url']));
 
-.btn-green:hover {
-    background-color: #1f6a31;
-}
+    // Tombol menu desktop: putih di atas hero, abu-abu setelah navbar menjadi putih (group is-sticky).
+    $tombolNav = 'rounded-full px-4 py-2 text-sm font-medium transition-all duration-300';
+    $tombolBiasa = 'text-white hover:bg-white hover:!text-primary group-[.is-sticky]/nav:text-gray-600 group-[.is-sticky]/nav:hover:bg-gray-100';
+    $tombolAktif = 'bg-white !text-primary group-[.is-sticky]/nav:bg-primary group-[.is-sticky]/nav:!text-white';
+    $itemDropdown = 'block px-4 py-3 no-underline transition-colors duration-300 hover:bg-[#EEF2FF] hover:text-primary';
+    $tautanMobile = 'w-full rounded-full px-4 py-2 text-center text-lg font-medium text-white no-underline hover:text-indigo-100';
+@endphp
 
-.dropdown {
-    position: relative;
-    display: inline-block;
-}
+<div x-data="navbarPublik" x-on:keydown.escape.window="menuMobile = false">
+    {{-- Menu mobile layar penuh --}}
+    <div x-show="menuMobile" x-cloak class="fixed inset-0 z-[100] overflow-y-auto bg-[rgba(22,95,172,0.98)] px-4 py-8" role="dialog" aria-modal="true" aria-label="Menu navigasi">
+        <div class="flex justify-end">
+            <button type="button" x-on:click="menuMobile = false" class="p-2 text-white" aria-label="Tutup menu">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+        <div class="mt-10 flex flex-col items-center space-y-2">
+            <a href="{{ url('/') }}" class="{{ $tautanMobile }} {{ $aktif('/') ? 'bg-white/20 font-semibold' : '' }}">Beranda</a>
 
-.dropdown-content {
-    position: absolute;
-    background-color: #f9f9f9;
-    min-width: 220px;
-    box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
-    z-index: 1000;
-    border-radius: 0.375rem;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(-10px);
-    transition: all 0.3s ease;
-    padding-top: 8px;
-    margin-top: -8px;
-    pointer-events: none;
-}
+            @foreach([['Profil', $menuProfil, $profilAktif], ['Program', $menuProgram, $programAktif]] as [$judul, $daftar, $grupAktif])
+                <div class="w-full py-2" x-data="{ buka: false }">
+                    <button type="button" x-on:click="buka = !buka" :aria-expanded="buka" class="flex w-full items-center justify-center rounded-full px-4 py-2 text-lg font-medium text-white {{ $grupAktif ? 'bg-white/20 font-semibold' : '' }}">
+                        {{ $judul }}
+                        <svg xmlns="http://www.w3.org/2000/svg" class="ml-1 h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                    </button>
+                    <div x-show="buka" x-cloak class="mt-2 flex flex-col overflow-hidden rounded-lg bg-black/20 px-2">
+                        @foreach($daftar as $menu)
+                            <a href="{{ url($menu['url']) }}" class="block border-l-[3px] border-transparent px-4 py-3 text-white no-underline hover:border-white hover:bg-white/10 hover:text-indigo-100 {{ $aktif($menu['url']) ? 'font-bold' : '' }}">{{ $menu['label'] }}</a>
+                        @endforeach
+                    </div>
+                </div>
+            @endforeach
 
-.dropdown-content.show,
-.dropdown:hover .dropdown-content {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-    pointer-events: auto;
-}
+            @foreach($menuLain as $menu)
+                <a href="{{ url($menu['url']) }}" class="{{ $tautanMobile }} {{ $aktif($menu['url']) ? 'bg-white/20 font-semibold' : '' }}">{{ $menu['label'] }}</a>
+            @endforeach
 
-.dropdown-content:hover {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-    pointer-events: auto;
-}
-
-.dropdown::before {
-    content: '';
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    height: 8px;
-    z-index: 999;
-}
-
-.dropdown-item {
-    color: #4B5563;
-    padding: 12px 16px;
-    text-decoration: none;
-    display: block;
-    transition: background-color 0.3s, color 0.3s;
-}
-
-.dropdown-item:hover {
-    background-color: #EEF2FF;
-    color: #165fac;
-}
-
-.nav-item {
-    transition: color 0.3s, background-color 0.3s;
-    padding: 0.5rem 1rem;
-    border-radius: 9999px; 
-}
-
-.nav-item:hover {
-    color: #165fac;
-    background-color: white;
-}
-
-.dropdown > .nav-item:hover {
-    color: #165fac;
-    background-color: white;
-}
-
-.active-nav-btn {
-    background-color: white;
-    color: #165fac !important; 
-}
-
-#navbar.sticky-nav .active-nav-btn {
-    background-color: #165fac; 
-    color: white !important;
-}
-
-.nav-btn {
-    transition: all 0.3s;
-}
-
-.nav-btn:hover {
-    background-color: white;
-    color: #165fac !important; 
-}
-
-#navbar.sticky-nav .nav-btn {
-    color: #4B5563; 
-}
-
-#navbar.sticky-nav .nav-btn:hover {
-    color: #165fac !important; 
-    background-color: #f3f4f6; 
-}
-
-.dropdown .dropdown-content {
-    top: 100%;
-    margin-top: 0.5rem;
-}
-
-#navbar {
-    position: fixed;
-    top: 0;
-    width: 100%;
-    z-index: 50;
-    transition: all 0.3s ease;
-    background-color: transparent; 
-}
-
-#navbar.sticky-nav {
-    background-color: white;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-}
-
-#navbar.sticky-nav .nav-item, 
-#navbar.sticky-nav .dropdown .nav-item {
-    color: #4B5563;
-}
-
-#navbar.sticky-nav .nav-item:hover,
-#navbar.sticky-nav .dropdown .nav-item:hover {
-    background-color: #f3f4f6; 
-    color: #165fac; 
-}
-
-#navbar .dropdown-content {
-    top: 100%;
-}
-
-/* Mobile Menu Styles - Warna Biru */
-.mobile-menu {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(22, 95, 172, 0.98); /* Biru dengan transparansi */
-    z-index: 100;
-    overflow-y: auto;
-    padding: 2rem 1rem;
-}
-
-.mobile-menu.active {
-    display: block;
-}
-
-.mobile-menu a {
-    color: white;
-}
-
-.mobile-menu a:hover {
-    color: #e0e7ff;
-}
-
-.mobile-menu .active-mobile {
-    background-color: rgba(255, 255, 255, 0.2);
-    font-weight: 600;
-}
-
-.mobile-dropdown-content {
-    display: none;
-    flex-direction: column;
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height 0.3s ease-out;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 0.5rem;
-    margin-top: 0.5rem;
-}
-
-.mobile-dropdown-content.show {
-    display: flex;
-    max-height: 500px;
-    transition: max-height 0.3s ease-in;
-}
-
-.mobile-dropdown-content a {
-    padding: 0.75rem 1rem;
-    border-left: 3px solid transparent;
-}
-
-.mobile-dropdown-content a:hover {
-    border-left-color: white;
-    background-color: rgba(255, 255, 255, 0.1);
-}
-
-.mobile-dropdown-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-}
-
-.mobile-menu-button svg {
-    stroke: white;
-    transition: stroke 0.3s ease;
-}
-
-#navbar.sticky-nav .mobile-menu-button svg {
-    stroke: #4B5563; 
-}
-
-.mobile-menu-button:hover svg {
-    stroke: #165fac; 
-}
-
-@media (max-width: 768px) {
-    .hidden-mobile {
-        display: none;
-    }
-    
-    .block-mobile {
-        display: block;
-    }
-    
-    .mobile-menu-button {
-        display: block;
-    }
-}
-
-@media (min-width: 769px) {
-    .mobile-menu-button {
-        display: none;
-    }
-}
-</style>
-<!-- Mobile Menu -->
-<div id="mobileMenu" class="mobile-menu">
-    <div class="flex justify-end">
-        <button id="closeMobileMenu" class="text-white p-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-        </button>
+            <div class="mt-6">
+                <a href="{{ route('login') }}" class="rounded-full bg-secondary px-6 py-2 font-medium text-white no-underline transition duration-300 hover:bg-[#1f6a31] hover:text-indigo-100 {{ request()->is('login') ? 'ring-2 ring-white' : '' }}">Login</a>
+            </div>
+        </div>
     </div>
-    <div class="flex flex-col items-center mt-10 space-y-2">
-        <!-- Beranda -->
-        <a href="{{ url('/') }}" class="text-white px-4 py-2 text-lg font-medium rounded-full w-full text-center {{ request()->is('/') ? 'active-mobile' : '' }}">Beranda</a>       
-        <!-- Profil Dropdown -->
-        <div class="w-full">
-            <div class="mobile-dropdown py-2">
-                <button class="mobile-dropdown-toggle text-white px-4 py-2 text-lg font-medium rounded-full {{ request()->is('tentang-sekolah') || request()->is('visi-misi') || request()->is('sejarah') || request()->is('struktur-organisasi') || request()->is('profil-guru') || request()->is('legalitas') ? 'active-mobile' : '' }}">
-                    Profil
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 ml-1" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                    </svg>
-                </button>
-                <div class="mobile-dropdown-content px-2">
-                    <a href="{{ url('/tentang-sekolah') }}" class="text-white hover:text-white py-2 block {{ request()->is('tentang-sekolah') ? 'font-bold' : '' }}">Tentang Sekolah</a>
-                    <a href="{{ url('/visi-misi') }}" class="text-white hover:text-white py-2 block {{ request()->is('visi-misi') ? 'font-bold' : '' }}">Visi & Misi</a>
-                    <a href="{{ url('/struktur-organisasi') }}" class="text-white hover:text-white py-2 block {{ request()->is('struktur-organisasi') ? 'font-bold' : '' }}">Struktur Organisasi</a>
-                    <a href="{{ url('/profil-guru') }}" class="text-white hover:text-white py-2 block {{ request()->is('profil-guru') ? 'font-bold' : '' }}">Profil Guru & Tenaga Ahli</a>
+
+    {{-- Navbar desktop --}}
+    <nav class="group/nav fixed top-0 z-50 w-full transition-all duration-300" :class="terscroll ? 'is-sticky bg-white shadow-[0_2px_10px_rgba(0,0,0,0.1)]' : 'bg-transparent'">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="flex h-20 items-center justify-between">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <a href="{{ url('/') }}"><img src="{{ asset('img/logo-nav.png') }}" alt="Logo PKBM House Of Knowledge" width="100" height="80"></a>
+                    </div>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-center space-x-2">
+                        <a href="{{ url('/') }}" class="{{ $tombolNav }} {{ $aktif('/') ? $tombolAktif : $tombolBiasa }}">Beranda</a>
+
+                        @foreach([['Profil', $menuProfil, $profilAktif, 'w-64'], ['Program', $menuProgram, $programAktif, '']] as [$judul, $daftar, $grupAktif, $lebar])
+                            <div class="relative inline-block before:absolute before:inset-x-0 before:top-full before:z-[999] before:h-2 before:content-['']"
+                                 x-data="dropdownNav" x-on:mouseenter="tampil()" x-on:mouseleave="sembunyi()" x-on:click.outside="buka = false" x-on:keydown.escape.window="buka = false">
+                                <button type="button" x-on:click="tampil()" :aria-expanded="buka" class="{{ $tombolNav }} {{ $grupAktif ? $tombolAktif : $tombolBiasa }}">
+                                    {{ $judul }}
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="ml-1 inline h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                                </button>
+                                <div class="absolute top-full z-[1000] mt-2 min-w-[220px] {{ $lebar }} rounded-md bg-[#f9f9f9] pt-2 shadow-[0px_8px_16px_0px_rgba(0,0,0,0.2)] transition-all duration-300"
+                                     :class="buka ? 'visible translate-y-0 opacity-100' : 'pointer-events-none invisible -translate-y-2.5 opacity-0'">
+                                    @foreach($daftar as $menu)
+                                        <a href="{{ url($menu['url']) }}" class="{{ $itemDropdown }} {{ $aktif($menu['url']) ? 'bg-blue-50 font-semibold text-blue-600' : 'text-gray-600' }}">{{ $menu['label'] }}</a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+
+                        @foreach($menuLain as $menu)
+                            <a href="{{ url($menu['url']) }}" class="{{ $tombolNav }} {{ $aktif($menu['url']) ? $tombolAktif : $tombolBiasa }}">{{ $menu['label'] }}</a>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="flex items-center">
+                    <a href="{{ route('login') }}" class="hidden rounded-full bg-green-600 px-6 py-2 font-medium text-white no-underline transition duration-300 hover:bg-green-700 md:inline-block {{ request()->is('login') ? 'ring-2 ring-white' : '' }}">Login</a>
+                    <button type="button" x-on:click="menuMobile = true" class="group/menu ml-4 block md:hidden" aria-label="Buka menu">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 stroke-white transition-colors duration-300 group-[.is-sticky]/nav:stroke-gray-600 group-hover/menu:!stroke-primary" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                    </button>
                 </div>
             </div>
         </div>
-        <!-- Program Dropdown -->
-        <div class="w-full">
-            <div class="mobile-dropdown py-2">
-                <button class="mobile-dropdown-toggle text-white px-4 py-2 text-lg font-medium rounded-full {{ request()->is('program-paud') || request()->is('program-kb-tk') || request()->is('program-sd') || request()->is('program-smp') || request()->is('program-sma') || request()->is('program-homeschooling') || request()->is('program-inklusi') || request()->is('program-terapi') ? 'active-mobile' : '' }}">
-                    Program
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 ml-1" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                    </svg>
-                </button>
-                <div class="mobile-dropdown-content px-2">
-                    <a href="{{ url('/program-paud-tk') }}" class="text-white hover:text-white py-2 block {{ request()->is('program-paud-tk') ? 'font-bold' : '' }}">Pendidikan PAUD - TK</a>
-                    <a href="{{ url('/program-sd-sma') }}" class="text-white hover:text-white py-2 block {{ request()->is('program-sd-sma') ? 'font-bold' : '' }}">Pendidikan SD - SMA</a>
-                    <a href="{{ url('/program-inklusi') }}" class="text-white hover:text-white py-2 block {{ request()->is('program-inklusi') ? 'font-bold' : '' }}">Program Inklusi</a>
-                    <a href="{{ url('/program-terapi') }}" class="text-white hover:text-white py-2 block {{ request()->is('program-terapi') ? 'font-bold' : '' }}">Program Terapi</a>
-                </div>
-            </div>
-        </div>
-        <!-- Fasilitas -->
-        <a href="{{ url('/fasilitas') }}" 
-        class="text-white px-4 py-2 text-lg font-medium rounded-full w-full text-center 
-        {{ request()->is('fasilitas') ? 'active-mobile' : '' }}">
-        Fasilitas
-        </a>
-
-        <!-- PPDB  -->
-        <a href="{{ url('/ppdb') }}" 
-        class="text-white px-4 py-2 text-lg font-medium rounded-full w-full text-center 
-        {{ request()->is('ppdb') ? 'active-mobile' : '' }}">
-        PPDB
-        </a>
-        <!-- Galeri -->
-        <a href="{{ url('/galeri') }}" class="text-white px-4 py-2 text-lg font-medium rounded-full w-full text-center {{ request()->is('galeri') ? 'active-mobile' : '' }}">Galeri</a>       
-        <!-- Berita -->
-        <a href="{{ url('/berita') }}" class="text-white px-4 py-2 text-lg font-medium rounded-full w-full text-center {{ request()->is('berita') ? 'active-mobile' : '' }}">Berita</a>       
-        <!-- Kontak -->
-        <a href="{{ url('/kontak') }}" class="text-white px-4 py-2 text-lg font-medium rounded-full w-full text-center {{ request()->is('kontak') ? 'active-mobile' : '' }}">Kontak</a>       
-        <!-- Login Button -->
-        <div class="mt-6">
-            <a href="{{ route('login') }}" class="btn-green font-medium py-2 px-6 rounded-full {{ request()->is('login') ? 'ring-2 ring-white' : '' }}">
-                Login
-            </a>
-        </div>
-    </div>
+    </nav>
 </div>
-<!-- Desktop Navbar -->
-<nav id="navbar" class="w-full z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-20">
-            <div class="flex items-center">
-                <div class="flex-shrink-0">
-                    <a href="{{ url('/') }}">
-                        <img src="{{ asset('img/logo.png') }}" alt="Logo" width="100">
-                    </a>
-                </div>
-            </div>            
-            <div class="hidden md:block">
-                <div class="ml-10 flex items-center space-x-2">
-                    <!-- Beranda -->
-                    <a href="{{ url('/') }}" class="text-white px-4 py-2 rounded-full text-sm font-medium nav-btn {{ request()->is('/') ? 'active-nav-btn' : '' }}">Beranda</a>
-                    <!-- Profil Dropdown -->
-                    <div class="dropdown">
-                        <button type="button" class="text-white px-4 py-2 rounded-full text-sm font-medium nav-btn {{ request()->is('tentang-sekolah') || request()->is('visi-misi') || request()->is('sejarah') || request()->is('struktur-organisasi') || request()->is('profil-guru') || request()->is('legalitas') ? 'active-nav-btn' : '' }}">
-                            Profil 
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-1 inline" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                            </svg>
-                        </button>
-                        <div class="dropdown-content w-64">
-                            <a href="{{ url('/tentang-sekolah') }}" class="dropdown-item {{ request()->is('tentang-sekolah') ? 'bg-blue-50 text-blue-600 font-semibold' : '' }}">Tentang Sekolah</a>
-                            <a href="{{ url('/visi-misi') }}" class="dropdown-item {{ request()->is('visi-misi') ? 'bg-blue-50 text-blue-600 font-semibold' : '' }}">Visi & Misi</a>
-                            <a href="{{ url('/struktur-organisasi') }}" class="dropdown-item {{ request()->is('struktur-organisasi') ? 'bg-blue-50 text-blue-600 font-semibold' : '' }}">Struktur Organisasi</a>
-                            <a href="{{ url('/profil-guru') }}" class="dropdown-item {{ request()->is('profil-guru') ? 'bg-blue-50 text-blue-600 font-semibold' : '' }}">Profil Guru & Tenaga Ahli</a>
-        
-                        </div>
-                    </div>
-                    <!-- Program Dropdown -->
-                    <div class="dropdown">
-                        <button type="button" class="text-white px-4 py-2 rounded-full text-sm font-medium nav-btn {{ request()->is('program-paud') || request()->is('program-kb-tk') || request()->is('program-sd') || request()->is('program-smp') || request()->is('program-sma') || request()->is('program-homeschooling') || request()->is('program-inklusi') || request()->is('program-terapi') ? 'active-nav-btn' : '' }}">
-                            Program 
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-1 inline" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                            </svg>
-                        </button>
-                        <div class="dropdown-content">
-                            <a href="{{ url('/program-paud-tk') }}" class="dropdown-item {{ request()->is('program-paud-tk') ? 'bg-blue-50 text-blue-600 font-semibold' : '' }}">Pendidikan PAUD - TK</a>
-                            <a href="{{ url('/program-sd-sma') }}" class="dropdown-item {{ request()->is('program-sd-sma') ? 'bg-blue-50 text-blue-600 font-semibold' : '' }}">Pendidikan SD - SMA</a>     
-                            <a href="{{ url('/program-inklusi') }}" class="dropdown-item {{ request()->is('program-inklusi') ? 'bg-blue-50 text-blue-600 font-semibold' : '' }}">Program Inklusi</a>
-                            <a href="{{ url('/program-terapi') }}" class="dropdown-item {{ request()->is('program-terapi') ? 'bg-blue-50 text-blue-600 font-semibold' : '' }}">Program Terapi</a>
-                        </div>
-                    </div>
-                    <!-- Fasilitas -->
-                     <a href="{{ url('/fasilitas') }}"
-                        class="text-white px-4 py-2 rounded-full text-sm font-medium nav-btn 
-                        {{ request()->is('fasilitas') ? 'active-nav-btn' : '' }}">
-                        Fasilitas
-                    </a>
-
-                    <!-- PPDB -->
-                    <a href="{{ url('/ppdb') }}"
-                        class="text-white px-4 py-2 rounded-full text-sm font-medium nav-btn 
-                        {{ request()->is('ppdb') ? 'active-nav-btn' : '' }}">
-                        PPDB
-                    </a>
-                    <!-- Galeri -->
-                    <a href="{{ url('/galeri') }}" class="text-white px-4 py-2 rounded-full text-sm font-medium nav-btn {{ request()->is('galeri') ? 'active-nav-btn' : '' }}">Galeri</a>
-                    <!-- Berita -->
-                    <a href="{{ url('/berita') }}" class="text-white px-4 py-2 rounded-full text-sm font-medium nav-btn {{ request()->is('berita') ? 'active-nav-btn' : '' }}">Berita</a>      
-                    <!-- Kontak -->
-                    <a href="{{ url('/kontak') }}" class="text-white px-4 py-2 rounded-full text-sm font-medium nav-btn {{ request()->is('kontak') ? 'active-nav-btn' : '' }}">Kontak</a>
-                </div>
-            </div>
-            
-            <div class="flex items-center">
-                <a href="{{ route('login') }}" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-6 rounded-full transition duration-300 hidden md:inline-block {{ request()->is('login') ? 'ring-2 ring-white' : '' }}">
-                    Login
-                </a>
-                <button id="mobileMenuButton" class="md:hidden text-white ml-4 mobile-menu-button">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
-            </div>
-        </div>
-    </div>
-</nav>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Sticky navbar on scroll
-        window.addEventListener('scroll', function() {
-            const navbar = document.getElementById('navbar');
-            if (window.scrollY > 100) {
-                navbar.classList.add('sticky-nav');
-            } else {
-                navbar.classList.remove('sticky-nav');
-            }
-        });
-        // Mobile menu toggle
-        const mobileMenuButton = document.getElementById('mobileMenuButton');
-        const closeMobileMenu = document.getElementById('closeMobileMenu');
-        const mobileMenu = document.getElementById('mobileMenu');
-
-        mobileMenuButton.addEventListener('click', function() {
-            mobileMenu.classList.add('active');
-            document.body.style.overflow = 'hidden';
-        });
-
-        closeMobileMenu.addEventListener('click', function() {
-            mobileMenu.classList.remove('active');
-            document.body.style.overflow = 'auto';
-        });
-        // Mobile dropdown toggles
-        const mobileDropdownToggles = document.querySelectorAll('.mobile-dropdown-toggle');
-        
-        mobileDropdownToggles.forEach(toggle => {
-            toggle.addEventListener('click', function() {
-                const dropdownContent = this.nextElementSibling;
-                dropdownContent.classList.toggle('show');
-            });
-        });
-        // Desktop dropdown functionality
-        const dropdowns = document.querySelectorAll('.dropdown');
-        
-        dropdowns.forEach(dropdown => {
-            const dropdownTrigger = dropdown.querySelector('button'); 
-            const dropdownContent = dropdown.querySelector('.dropdown-content');
-            let hoverTimeout;
-            let isOpen = false;
-
-            function showDropdown() {
-                clearTimeout(hoverTimeout);
-                dropdownContent.classList.add('show');
-                isOpen = true;
-            }
-
-            function hideDropdown() {
-                hoverTimeout = setTimeout(() => {
-                    dropdownContent.classList.remove('show');
-                    isOpen = false;
-                }, 250); 
-            }
-
-            dropdown.addEventListener('mouseenter', () => {
-                showDropdown();
-            });
-
-            dropdown.addEventListener('mouseleave', () => {
-                hideDropdown();
-            });
-
-            if (dropdownTrigger) {
-                dropdownTrigger.addEventListener('click', (e) => {
-                    if (isOpen && dropdownTrigger.getAttribute('href') !== '#') {
-                        return true;
-                    }
-
-                    if (!isOpen) {
-                        e.preventDefault();
-                        showDropdown();
-                    }
-                });
-            }
-
-            if (dropdownContent) {
-                dropdownContent.addEventListener('mouseenter', () => {
-                    clearTimeout(hoverTimeout);
-                });
-
-                dropdownContent.addEventListener('mouseleave', () => {
-                    hideDropdown();
-                });
-            }
-        });
-        // Close dropdowns when clicking outside
-        document.addEventListener('click', function(event) {
-            dropdowns.forEach(dropdown => {
-                const dropdownContent = dropdown.querySelector('.dropdown-content');
-                if (!dropdown.contains(event.target)) {
-                    if (dropdownContent) {
-                        dropdownContent.classList.remove('show');
-                    }
-                }
-            });
-        });
-
-        document.addEventListener('keydown', function(event) {
-            if (event.key === 'Escape') {
-                dropdowns.forEach(dropdown => {
-                    const dropdownContent = dropdown.querySelector('.dropdown-content');
-                    if (dropdownContent) {
-                        dropdownContent.classList.remove('show');
-                    }
-                });
-            }
-        });
-    });
-</script>

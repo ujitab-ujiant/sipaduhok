@@ -16,14 +16,26 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
 {
     private $skippedCount = 0;
     private $importedCount = 0;
+    private $warnings = [];
 
     public function collection(Collection $rows)
     {
+        $rowNumber = 1;
         foreach ($rows as $row) {
+            $rowNumber++;
             $row = $row->toArray();
 
             // Skip empty rows
             if (empty($row['nama']) || trim($row['nama']) === '') {
+                continue;
+            }
+
+            // Skip instruction/header rows
+            $namaLower = strtolower(trim($row['nama']));
+            if (in_array($namaLower, ['contoh', 'petunjuk', 'instruksi', 'nama lengkap', 'nama wali siswa'])) {
+                continue;
+            }
+            if (str_contains($namaLower, 'contoh') || str_contains($namaLower, 'petunjuk')) {
                 continue;
             }
 
@@ -36,11 +48,23 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
 
             if ($exists) {
                 $this->skippedCount++;
+                $this->warnings[] = "Baris {$rowNumber}: Wali siswa dilewati karena Email '{$email}' atau Username '{$username}' sudah ada.";
                 continue;
             }
 
             DB::beginTransaction();
             try {
+                // Get cabang_id from first siswa if available
+                $cabangId = 1; // default
+                if (!empty($row['nis_anak'])) {
+                    $nisArray = explode(',', $row['nis_anak']);
+                    $firstNis = trim($nisArray[0]);
+                    $firstSiswa = Siswa::where('nis', $firstNis)->first();
+                    if ($firstSiswa) {
+                        $cabangId = $firstSiswa->cabang_id;
+                    }
+                }
+
                 // Create user account
                 $user = User::create([
                     'name' => $row['nama'],
@@ -48,6 +72,7 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
                     'username' => $username,
                     'password' => Hash::make('password'),
                     'phone' => $row['telepon'] ?? null,
+                    'cabang_id' => $cabangId,
                     'role' => 'orang_tua',
                     'is_active' => true,
                 ]);
@@ -62,11 +87,13 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
                             StudentParent::create([
                                 'siswa_id' => $siswa->id,
                                 'parent_id' => $user->id,
-                                'relationship' => $row['hubungan'] ?? 'Orang Tua',
+                                'relationship' => $row['hubungan'] ?? 'Wali Siswa',
                                 'is_primary' => true,
                                 'is_financial_responsible' => true,
                                 'can_access_academic' => true,
                             ]);
+                        } else {
+                             $this->warnings[] = "Baris {$rowNumber}: Hubungan ke siswa dengan NIS '{$nis}' gagal karena siswa tidak ditemukan.";
                         }
                     }
                 }
@@ -77,7 +104,7 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
             } catch (\Exception $e) {
                 DB::rollBack();
                 $this->skippedCount++;
-                \Log::error('OrangTua Import Error: ' . $e->getMessage() . ' | Row: ' . json_encode($row));
+                $this->warnings[] = "Baris {$rowNumber}: Error - " . $e->getMessage();
             }
         }
     }
@@ -89,5 +116,9 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
     public function getImportedCount(): int
     {
         return $this->importedCount;
+    }
+    public function getWarnings(): array
+    {
+        return $this->warnings;
     }
 }

@@ -1,328 +1,48 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Validasi Izin Ketidakhadiran')
-
-@section('sidebar-menu')
-    @include('wali-kelas.partials.sneat-sidebar-menu')
-@endsection
+@section('page-title', 'Validasi Izin')
+@section('page-subtitle', 'Tinjau pengajuan sakit dan izin siswa')
 
 @section('content')
-<div class="container-xxl flex-grow-1 container-p-y">
+<div class="min-w-0 w-full space-y-4" x-data="{ rejectAction: '', rejectName: '', rejectDate: '', previewUrl: '', previewType: '', previewName: '' }">
+    <header class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm"><div><h1 class="text-lg font-extrabold text-slate-900">Validasi izin</h1><p class="mt-0.5 text-xs text-slate-500">Periksa keterangan dan bukti sebelum mengambil keputusan.</p></div><a href="{{ route('wali.presensi.index') }}" class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700"><i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali</a></header>
 
-    <!-- Page Header -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
-        <div class="mb-3 mb-md-0">
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-2">
-                    <li class="breadcrumb-item"><a href="{{ route('wali.dashboard') }}">Dashboard</a></li>
-                    <li class="breadcrumb-item"><a href="{{ route('wali.presensi.index') }}">Presensi</a></li>
-                    <li class="breadcrumb-item active">Validasi Izin</li>
-                </ol>
-            </nav>
-            <h4 class="fw-bold mb-1">Validasi Izin Ketidakhadiran</h4>
-            <p class="text-muted mb-0">
-                <i class="fas fa-school me-1"></i>{{ $kelas->nama_kelas ?? '-' }}
-            </p>
-        </div>
-        <div>
-            <a href="{{ route('wali.presensi.index') }}" class="btn btn-outline-secondary btn-sm">
-                <i class="fas fa-arrow-left me-1"></i>Kembali ke Presensi
-            </a>
-        </div>
-    </div>
+    @if($error ?? false)<p class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{{ $error }}</p>@endif
 
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
+    <div class="inline-flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-amber-700"><i class="fas fa-clock" aria-hidden="true"></i></span><div><p class="text-[11px] font-bold uppercase text-amber-800">Menunggu keputusan</p><p class="text-lg font-extrabold leading-none text-amber-900">{{ $pengajuanPending->count() }}</p></div></div>
 
-    @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
-
-    <!-- Stats Card -->
-    <div class="card border-0 shadow-sm mb-4">
-        <div class="card-body">
-            <div class="d-flex align-items-center">
-                <div class="avatar flex-shrink-0 me-3">
-                    <span class="avatar-initial rounded bg-label-warning">
-                        <i class="fas fa-clock fa-lg"></i>
-                    </span>
-                </div>
-                <div>
-                    <small class="text-muted d-block">Menunggu Validasi</small>
-                    <h3 class="mb-0 fw-bold text-warning">{{ $pengajuanPending->count() }}</h3>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    @if($pengajuanPending->count() > 0)
-        <!-- Pengajuan List -->
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-bottom">
-                <h5 class="mb-0">
-                    <i class="fas fa-list-check me-2 text-primary"></i>
-                    Pengajuan Menunggu Validasi
-                </h5>
-            </div>
-            <div class="card-body p-0">
-                @foreach($pengajuanPending as $index => $presensi)
-                    <div class="border-bottom p-4 {{ $index % 2 == 0 ? 'bg-white' : 'bg-light' }}">
-                        <div class="row align-items-center">
-                            <!-- Student Info -->
-                            <div class="col-lg-7 mb-3 mb-lg-0">
-                                <div class="d-flex align-items-start">
-                                    <div class="avatar flex-shrink-0 me-3">
-                                        <div class="avatar-initial rounded-circle {{ $presensi->status == 'sakit' ? 'bg-label-warning' : 'bg-label-info' }}">
-                                            <i class="fas {{ $presensi->status == 'sakit' ? 'fa-notes-medical' : 'fa-file-alt' }}"></i>
-                                        </div>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-2">
-                                            {{ $presensi->siswa->nama_lengkap }}
-                                            <span class="badge {{ $presensi->status == 'sakit' ? 'bg-warning' : 'bg-info' }} ms-2">
-                                                {{ strtoupper($presensi->status) }}
-                                            </span>
-                                        </h6>
-                                        <div class="text-muted small mb-2">
-                                            <i class="fas fa-id-card me-1"></i>
-                                            <strong>NIS:</strong> {{ $presensi->siswa->nis }}
-                                        </div>
-                                        <div class="text-muted small mb-2">
-                                            <i class="fas fa-calendar me-1"></i>
-                                            <strong>Tanggal:</strong> {{ \Carbon\Carbon::parse($presensi->tanggal)->locale('id')->isoFormat('dddd, D MMMM YYYY') }}
-                                        </div>
-                                        @php
-                                            // Extract bukti path from keterangan
-                                            $keterangan = $presensi->keterangan ?? '-';
-                                            $buktiPath = null;
-                                            $keteranganText = $keterangan;
-
-                                            if (preg_match('/\(Bukti: (.+?)\)/', $keterangan, $matches)) {
-                                                $buktiPath = $matches[1];
-                                                // Remove bukti info from display text
-                                                $keteranganText = preg_replace('/\s*\(Bukti: .+?\)/', '', $keterangan);
-                                            }
-                                        @endphp
-
-                                        <div class="text-muted small mb-3">
-                                            <i class="fas fa-comment me-1"></i>
-                                            <strong>Keterangan:</strong> {{ $keteranganText }}
-                                        </div>
-
-                                        @if($buktiPath)
-                                            @php
-                                                $extension = pathinfo($buktiPath, PATHINFO_EXTENSION);
-                                                $isImage = in_array(strtolower($extension), ['jpg', 'jpeg', 'png', 'gif', 'webp']);
-                                                $isPdf = strtolower($extension) === 'pdf';
-                                            @endphp
-
-                                            <div class="mb-3">
-                                                <div class="card border-primary">
-                                                    <div class="card-header bg-light py-2">
-                                                        <small class="fw-bold text-primary">
-                                                            <i class="fas fa-paperclip me-1"></i>Bukti Lampiran
-                                                        </small>
-                                                    </div>
-                                                    <div class="card-body p-2">
-                                                        @if($isImage)
-                                                            <!-- Preview Gambar -->
-                                                            <div class="text-center mb-2">
-                                                                <img src="{{ asset('storage/' . $buktiPath) }}"
-                                                                     alt="Bukti"
-                                                                     class="img-fluid rounded"
-                                                                     style="max-height: 200px; cursor: pointer;"
-                                                                     data-bs-toggle="modal"
-                                                                     data-bs-target="#previewModal{{ $presensi->id }}">
-                                                            </div>
-                                                            <div class="d-grid">
-                                                                <a href="{{ asset('storage/' . $buktiPath) }}"
-                                                                   download
-                                                                   class="btn btn-sm btn-primary">
-                                                                    <i class="fas fa-download me-1"></i>Download Gambar
-                                                                </a>
-                                                            </div>
-                                                        @elseif($isPdf)
-                                                            <!-- Preview PDF -->
-                                                            <div class="d-grid gap-2">
-                                                                <a href="{{ asset('storage/' . $buktiPath) }}"
-                                                                   target="_blank"
-                                                                   class="btn btn-sm btn-danger">
-                                                                    <i class="fas fa-file-pdf me-1"></i>Buka PDF
-                                                                </a>
-                                                                <a href="{{ asset('storage/' . $buktiPath) }}"
-                                                                   download
-                                                                   class="btn btn-sm btn-primary">
-                                                                    <i class="fas fa-download me-1"></i>Download PDF
-                                                                </a>
-                                                            </div>
-                                                        @else
-                                                            <!-- File lainnya -->
-                                                            <div class="d-grid">
-                                                                <a href="{{ asset('storage/' . $buktiPath) }}"
-                                                                   download
-                                                                   class="btn btn-sm btn-primary">
-                                                                    <i class="fas fa-download me-1"></i>Download File ({{ strtoupper($extension) }})
-                                                                </a>
-                                                            </div>
-                                                        @endif
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        @endif
-
-                                        @if($presensi->inputBy)
-                                            <div class="alert alert-info py-2 px-3 mb-0 small">
-                                                <i class="fas fa-user me-1"></i>
-                                                Diajukan oleh: <strong>{{ $presensi->inputBy->name }}</strong>
-                                            </div>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Actions -->
-                            <div class="col-lg-5">
-                                <div class="d-grid gap-2">
-                                    <form action="{{ route('wali.presensi.proses-validasi-izin', $presensi->id) }}" method="POST">
-                                        @csrf
-                                        <input type="hidden" name="status" value="setuju">
-                                        <button type="submit" class="btn btn-success w-100">
-                                            <i class="fas fa-check me-2"></i>Setujui Izin
-                                        </button>
-                                    </form>
-
-                                    <button type="button" class="btn btn-danger w-100"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#tolakModal{{ $presensi->id }}">
-                                        <i class="fas fa-times me-2"></i>Tolak (Ubah ke Alpha)
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-        <!-- Modals - Outside the card -->
-        @foreach($pengajuanPending as $presensi)
-            @php
-                // Extract bukti for modal
-                $keterangan = $presensi->keterangan ?? '';
-                $buktiPath = null;
-                if (preg_match('/\(Bukti: (.+?)\)/', $keterangan, $matches)) {
-                    $buktiPath = $matches[1];
-                }
-                $extension = $buktiPath ? pathinfo($buktiPath, PATHINFO_EXTENSION) : '';
-                $isImage = in_array(strtolower($extension), ['jpg', 'jpeg', 'png', 'gif', 'webp']);
-            @endphp
-
-            <!-- Modal Preview Gambar -->
-            @if($buktiPath && $isImage)
-                <div class="modal fade" id="previewModal{{ $presensi->id }}" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog modal-dialog-centered modal-lg">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title">
-                                    <i class="fas fa-image me-2"></i>Preview Bukti - {{ $presensi->siswa->nama_lengkap }}
-                                </h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                            </div>
-                            <div class="modal-body text-center p-0">
-                                <img src="{{ asset('storage/' . $buktiPath) }}"
-                                     alt="Bukti"
-                                     class="img-fluid"
-                                     style="max-width: 100%; height: auto;">
-                            </div>
-                            <div class="modal-footer">
-                                <a href="{{ asset('storage/' . $buktiPath) }}"
-                                   download
-                                   class="btn btn-primary">
-                                    <i class="fas fa-download me-1"></i>Download
-                                </a>
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endif
-
-            <!-- Modal Tolak -->
-            <div class="modal fade" id="tolakModal{{ $presensi->id }}" tabindex="-1" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
-                        <form action="{{ route('wali.presensi.proses-validasi-izin', $presensi->id) }}" method="POST">
-                            @csrf
-                            <input type="hidden" name="status" value="tolak">
-
-                            <div class="modal-header bg-danger">
-                                <h5 class="modal-title text-white">
-                                    <i class="fas fa-exclamation-triangle me-2"></i>Tolak Pengajuan Izin
-                                </h5>
-                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                            </div>
-
-                            <div class="modal-body">
-                                <div class="alert alert-danger border-start border-danger border-4">
-                                    <div class="d-flex">
-                                        <i class="fas fa-exclamation-circle me-2 mt-1"></i>
-                                        <div>
-                                            <strong>Peringatan!</strong><br>
-                                            Status presensi akan otomatis berubah menjadi <strong>ALPHA</strong>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label fw-bold">Siswa</label>
-                                    <input type="text" class="form-control" value="{{ $presensi->siswa->nama_lengkap }}" readonly>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label fw-bold">Tanggal</label>
-                                    <input type="text" class="form-control" value="{{ \Carbon\Carbon::parse($presensi->tanggal)->locale('id')->isoFormat('dddd, D MMMM YYYY') }}" readonly>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label fw-bold">Alasan Penolakan (Opsional)</label>
-                                    <textarea name="keterangan" class="form-control" rows="3" placeholder="Masukkan alasan penolakan..."></textarea>
-                                </div>
-                            </div>
-
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                                    <i class="fas fa-times me-1"></i>Batal
-                                </button>
-                                <button type="submit" class="btn btn-danger">
-                                    <i class="fas fa-ban me-1"></i>Ya, Tolak Pengajuan
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        @endforeach
+    @if($pengajuanPending->isEmpty())
+        <section class="rounded-xl border border-slate-200 bg-white px-4 py-9 text-center shadow-sm"><i class="fas fa-circle-check text-2xl text-emerald-500" aria-hidden="true"></i><h2 class="mt-3 text-sm font-bold text-slate-900">Tidak ada pengajuan tertunda</h2><p class="mt-1 text-xs text-slate-500">Semua pengajuan izin telah diproses.</p></section>
     @else
-        <!-- Empty State -->
-        <div class="card border-0 shadow-sm">
-            <div class="card-body text-center py-5">
-                <div class="avatar avatar-xl mx-auto mb-3">
-                    <div class="avatar-initial rounded-circle bg-label-success">
-                        <i class="fas fa-check-circle fa-3x"></i>
+        <section class="space-y-3" aria-label="Pengajuan izin tertunda">
+            @foreach($pengajuanPending as $presensi)
+                @php
+                    $buktiPath = $presensi->bukti_file;
+                    $keteranganText = $presensi->keterangan ?? '-';
+                    if (! $buktiPath && preg_match('/\(Bukti: (.+?)\)/', $presensi->keterangan ?? '', $matches)) {
+                        $buktiPath = $matches[1];
+                        $keteranganText = trim(preg_replace('/\s*\(Bukti: .+?\)/', '', $presensi->keterangan));
+                    }
+                    $extension = strtolower(pathinfo($buktiPath ?? '', PATHINFO_EXTENSION));
+                    $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true);
+                    $isPdf = $extension === 'pdf';
+                    $buktiUrl = $buktiPath ? ($presensi->bukti_file ? route('wali.presensi.preview-bukti', $presensi->id) : asset('storage/'.$buktiPath)) : null;
+                @endphp
+                <article class="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm lg:grid-cols-[minmax(0,1fr)_180px]">
+                    <div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><h2 class="text-sm font-extrabold text-slate-900">{{ $presensi->siswa->nama_lengkap ?? 'Siswa tidak ditemukan' }}</h2><span class="rounded-full px-2 py-1 text-[11px] font-bold {{ $presensi->status === 'sakit' ? 'bg-amber-50 text-amber-800' : 'bg-sky-50 text-sky-800' }}">{{ ucfirst($presensi->status) }}</span></div><p class="mt-1 text-xs text-slate-500">NIS {{ $presensi->siswa->nis ?? '-' }} · {{ \Carbon\Carbon::parse($presensi->tanggal)->locale('id')->translatedFormat('d F Y') }}</p><p class="mt-3 break-words text-xs leading-5 text-slate-700">{{ $keteranganText ?: '-' }}</p>@if($presensi->inputBy)<p class="mt-2 text-[11px] text-slate-500">Diajukan oleh {{ $presensi->inputBy->name }}</p>@endif
+                        @if($buktiUrl)
+                            <div class="mt-3 flex flex-wrap gap-2"><button type="button" data-url="{{ $buktiUrl }}" data-type="{{ $isImage ? 'image' : ($isPdf ? 'pdf' : 'other') }}" data-name="{{ $presensi->siswa->nama_lengkap ?? 'Bukti izin' }}" @click="previewUrl = $el.dataset.url; previewType = $el.dataset.type; previewName = $el.dataset.name; if (previewType !== 'other') $refs.previewDialog.showModal(); else window.open(previewUrl, '_blank', 'noopener')" class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 text-xs font-bold text-sky-800"><i class="fas fa-eye" aria-hidden="true"></i>Lihat bukti</button><a href="{{ $buktiUrl }}" download class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700"><i class="fas fa-download" aria-hidden="true"></i>Unduh</a></div>
+                        @endif
                     </div>
-                </div>
-                <h5 class="fw-bold mb-2">Tidak Ada Pengajuan Pending</h5>
-                <p class="text-muted mb-0">Semua pengajuan izin sudah divalidasi</p>
-            </div>
-        </div>
+                    <div class="grid grid-cols-2 gap-2 lg:grid-cols-1 lg:content-center"><form action="{{ route('wali.presensi.proses-validasi-izin', $presensi->id) }}" method="POST">@csrf<input type="hidden" name="status" value="setuju"><button type="submit" class="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800"><i class="fas fa-check" aria-hidden="true"></i>Setujui</button></form><button type="button" data-action="{{ route('wali.presensi.proses-validasi-izin', $presensi->id) }}" data-name="{{ $presensi->siswa->nama_lengkap ?? '-' }}" data-date="{{ \Carbon\Carbon::parse($presensi->tanggal)->locale('id')->translatedFormat('d F Y') }}" @click="rejectAction = $el.dataset.action; rejectName = $el.dataset.name; rejectDate = $el.dataset.date; $refs.rejectDialog.showModal()" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100"><i class="fas fa-ban" aria-hidden="true"></i>Tolak</button></div>
+                </article>
+            @endforeach
+        </section>
     @endif
 
+    <dialog x-ref="previewDialog" class="w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/70" @close="previewUrl = ''" @click.self="$el.close()"><div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3"><h2 class="truncate text-sm font-extrabold text-slate-900">Bukti · <span x-text="previewName"></span></h2><button type="button" @click="$refs.previewDialog.close()" class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500" aria-label="Tutup"><i class="fas fa-xmark" aria-hidden="true"></i></button></div><div class="max-h-[75vh] overflow-auto p-3"><template x-if="previewType === 'image'"><img :src="previewUrl" alt="Bukti izin" class="mx-auto max-h-[70vh] max-w-full rounded-lg object-contain"></template><template x-if="previewType === 'pdf'"><iframe :src="previewUrl" title="Bukti izin PDF" class="h-[70vh] w-full rounded-lg border border-slate-200"></iframe></template></div></dialog>
+
+    <dialog x-ref="rejectDialog" class="w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/50" @click.self="$el.close()"><div class="border-b border-slate-100 px-5 py-4"><h2 class="text-base font-extrabold text-slate-900">Tolak pengajuan izin?</h2><p class="mt-1 text-xs text-slate-500"><span x-text="rejectName"></span> · <span x-text="rejectDate"></span></p></div><form :action="rejectAction" method="POST" class="space-y-4 px-5 py-4">@csrf<input type="hidden" name="status" value="tolak"><p class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-800">Penolakan akan mengubah status kehadiran menjadi <strong>Alpha</strong> dan mengirimkan pemberitahuan kepada wali siswa.</p><label class="block text-xs font-bold text-slate-700">Alasan penolakan (opsional)<textarea name="keterangan" rows="3" placeholder="Jelaskan alasan agar mudah dipahami wali siswa" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800"></textarea></label><div class="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" @click="$refs.rejectDialog.close()" class="min-h-10 rounded-lg border border-slate-300 px-4 text-xs font-bold text-slate-700">Batal</button><button type="submit" class="min-h-10 rounded-lg bg-rose-700 px-4 text-xs font-bold text-white">Ya, tolak</button></div></form></dialog>
 </div>
 @endsection

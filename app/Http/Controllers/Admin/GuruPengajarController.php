@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Kelas;
-use App\Models\TenagaPendidik;
-use App\Models\TahunAjaran;
-use App\Models\Cabang;
-use App\Models\MataPelajaran;
 use App\Models\GuruPengajarKelas;
+use App\Models\JadwalPelajaran;
+use App\Models\Kelas;
+use App\Models\MataPelajaran;
+use App\Models\TahunAjaran;
+use App\Models\TenagaPendidik;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class GuruPengajarController extends Controller
 {
@@ -21,17 +22,15 @@ class GuruPengajarController extends Controller
         // Get current or selected tahun ajaran
         $tahunAjaranId = $request->tahun_ajaran_id;
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        
-        if (!$tahunAjaranId && $tahunAjaranAktif) {
+
+        if (! $tahunAjaranId && $tahunAjaranAktif) {
             $tahunAjaranId = $tahunAjaranAktif->id;
         }
 
         // Get guru pengajar (tenaga pendidik dengan role guru_pengajar SAJA, tidak termasuk wali_kelas)
-        $query = TenagaPendidik::whereHas('user', function($q) {
-            $q->where('role', 'guru_pengajar');
-        })->with(['user', 'guruKelas' => function($q) use ($tahunAjaranId) {
+        $query = TenagaPendidik::withTeachingRole()->with(['user', 'guruKelas' => function ($q) use ($tahunAjaranId) {
             if ($tahunAjaranId) {
-                $q->whereHas('kelas', fn($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
+                $q->whereHas('kelas', fn ($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
             }
             $q->with(['kelas.cabang', 'mataPelajaran']);
         }]);
@@ -39,45 +38,41 @@ class GuruPengajarController extends Controller
         // Filter by status
         if ($request->filled('status')) {
             if ($request->status == 'active') {
-                $query->whereHas('user', fn($q) => $q->where('is_active', true));
+                $query->whereHas('user', fn ($q) => $q->where('is_active', true));
             } else {
-                $query->whereHas('user', fn($q) => $q->where('is_active', false));
+                $query->whereHas('user', fn ($q) => $q->where('is_active', false));
             }
         } else {
-            $query->whereHas('user', fn($q) => $q->where('is_active', true));
+            $query->whereHas('user', fn ($q) => $q->where('is_active', true));
         }
 
         // Search
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nama_lengkap', 'like', "%{$search}%")
-                  ->orWhere('nip', 'like', "%{$search}%")
-                  ->orWhereHas('user', fn($u) => $u->where('email', 'like', "%{$search}%"));
+                    ->orWhere('nip', 'like', "%{$search}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$search}%"));
             });
         }
 
-        $guruList = $query->orderBy('nama_lengkap')->paginate(15);
+        $guruList = $query->orderBy('nama_lengkap')->tampil(15);
 
         // Data untuk filter
         $tahunAjarans = TahunAjaran::orderBy('tanggal_mulai', 'desc')->get();
         $currentTahunAjaran = $tahunAjaranId ? TahunAjaran::find($tahunAjaranId) : $tahunAjaranAktif;
 
         // Statistics
-        $totalGuru = TenagaPendidik::whereHas('user', function($q) {
-            $q->where('is_active', true)->where('role', 'guru_pengajar');
-        })->count();
+        $totalGuru = TenagaPendidik::eligibleToTeach()->count();
 
-        $guruWithAssignment = TenagaPendidik::whereHas('user', function($q) {
-            $q->where('is_active', true)->where('role', 'guru_pengajar');
-        })->whereHas('guruKelas', function($q) use ($tahunAjaranId) {
+        $guruWithAssignment = TenagaPendidik::eligibleToTeach()->whereHas('guruKelas', function ($q) use ($tahunAjaranId) {
             if ($tahunAjaranId) {
-                $q->whereHas('kelas', fn($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
+                $q->whereHas('kelas', fn ($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
             }
         })->count();
 
-        $totalPenugasan = GuruPengajarKelas::when($tahunAjaranId, function($q) use ($tahunAjaranId) {
-            $q->whereHas('kelas', fn($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
+        $totalPenugasan = GuruPengajarKelas::when($tahunAjaranId, function ($q) use ($tahunAjaranId) {
+            $q->whereHas('kelas', fn ($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
         })->count();
 
         $totalMataPelajaran = MataPelajaran::where('is_active', true)->count();
@@ -90,37 +85,33 @@ class GuruPengajarController extends Controller
     }
 
     /**
-     * Show detail of guru pengajar.
+     * Show detail of guru pengajar (read-only dashboard).
      */
     public function show(Request $request, TenagaPendidik $guruPengajar)
     {
         $tahunAjaranId = $request->tahun_ajaran_id;
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        
-        if (!$tahunAjaranId && $tahunAjaranAktif) {
+
+        if (! $tahunAjaranId && $tahunAjaranAktif) {
             $tahunAjaranId = $tahunAjaranAktif->id;
         }
 
-        $guruPengajar->load(['user', 'guruKelas' => function($q) use ($tahunAjaranId) {
+        $guruPengajar->load(['user', 'guruKelas' => function ($q) use ($tahunAjaranId) {
             if ($tahunAjaranId) {
-                $q->whereHas('kelas', fn($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
+                $q->whereHas('kelas', fn ($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
             }
             $q->with(['kelas.cabang', 'kelas.tahunAjaran', 'mataPelajaran']);
         }]);
 
-        // Data untuk form assign
         $tahunAjarans = TahunAjaran::orderBy('tanggal_mulai', 'desc')->get();
         $currentTahunAjaran = $tahunAjaranId ? TahunAjaran::find($tahunAjaranId) : $tahunAjaranAktif;
 
-        $kelasList = Kelas::with('cabang')
-            ->when($tahunAjaranId, fn($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
-            ->orderBy('jenjang')
-            ->orderBy('nama_kelas')
-            ->get();
-
-        $mataPelajaranList = MataPelajaran::where('is_active', true)
-            ->orderBy('jenjang')
-            ->orderBy('nama_mapel')
+        // Get jadwal terkait guru ini untuk info tambahan
+        $jadwalList = JadwalPelajaran::where('guru_id', $guruPengajar->id)
+            ->when($tahunAjaranId, fn ($q) => $q->where('tahun_ajaran_id', $tahunAjaranId))
+            ->with(['kelas', 'mataPelajaran'])
+            ->orderBy('hari')
+            ->orderBy('jam_mulai')
             ->get();
 
         // Statistics
@@ -131,132 +122,103 @@ class GuruPengajarController extends Controller
         ];
 
         return view('admin.guru-pengajar.show', compact(
-            'guruPengajar', 'tahunAjarans', 'currentTahunAjaran', 
-            'kelasList', 'mataPelajaranList', 'stats'
+            'guruPengajar', 'tahunAjarans', 'currentTahunAjaran',
+            'jadwalList', 'stats'
         ));
     }
 
     /**
-     * Assign guru ke kelas dan mata pelajaran.
-     */
-    public function assign(Request $request, TenagaPendidik $guruPengajar)
-    {
-        $validated = $request->validate([
-            'kelas_id' => 'required|exists:kelas,id',
-            'mata_pelajaran_id' => 'required|exists:mata_pelajaran,id',
-        ]);
-
-        // Check if already assigned
-        $existing = GuruPengajarKelas::where('tenaga_pendidik_id', $guruPengajar->id)
-            ->where('kelas_id', $validated['kelas_id'])
-            ->where('mata_pelajaran_id', $validated['mata_pelajaran_id'])
-            ->first();
-
-        if ($existing) {
-            return back()->with('error', 'Penugasan sudah ada!');
-        }
-
-        GuruPengajarKelas::create([
-            'tenaga_pendidik_id' => $guruPengajar->id,
-            'kelas_id' => $validated['kelas_id'],
-            'mata_pelajaran_id' => $validated['mata_pelajaran_id'],
-        ]);
-
-        $kelas = Kelas::find($validated['kelas_id']);
-        $mapel = MataPelajaran::find($validated['mata_pelajaran_id']);
-
-        return back()->with('success', "Berhasil menugaskan {$guruPengajar->nama_lengkap} mengajar {$mapel->nama_mapel} di kelas {$kelas->nama_kelas}!");
-    }
-
-    /**
-     * Remove guru assignment.
-     */
-    public function removeAssignment(Request $request, TenagaPendidik $guruPengajar)
-    {
-        $validated = $request->validate([
-            'assignment_id' => 'required|exists:guru_pengajar_kelas,id',
-        ]);
-
-        $assignment = GuruPengajarKelas::find($validated['assignment_id']);
-        
-        if ($assignment && $assignment->tenaga_pendidik_id == $guruPengajar->id) {
-            $assignment->delete();
-            return back()->with('success', 'Penugasan berhasil dihapus!');
-        }
-
-        return back()->with('error', 'Penugasan tidak ditemukan!');
-    }
-
-    /**
-     * Manage assignments for a specific class.
+     * Manage assignments for a specific class (read-only dashboard).
      */
     public function manageKelas(Request $request, Kelas $kelas)
     {
         $kelas->load(['cabang', 'tahunAjaran', 'guruPengajar.tenagaPendidik', 'guruPengajar.mataPelajaran']);
 
-        // Get available guru (hanya guru_pengajar, tidak termasuk wali_kelas)
-        $guruList = TenagaPendidik::whereHas('user', function($q) {
-            $q->where('is_active', true)->where('role', 'guru_pengajar');
-        })->orderBy('nama_lengkap')->get();
-
-        // Get mata pelajaran sesuai jenjang kelas
-        $mataPelajaranList = MataPelajaran::where('is_active', true)
-            ->where('jenjang', $kelas->jenjang)
-            ->orderBy('nama_mapel')
+        // Get jadwal terkait kelas ini
+        $jadwalList = JadwalPelajaran::whereHas('kelas', fn ($q) => $q->where('kelas.id', $kelas->id))
+            ->with(['guru', 'mataPelajaran'])
+            ->orderBy('hari')
+            ->orderBy('jam_mulai')
             ->get();
 
-        return view('admin.guru-pengajar.manage-kelas', compact('kelas', 'guruList', 'mataPelajaranList'));
+        return view('admin.guru-pengajar.manage-kelas', compact('kelas', 'jadwalList'));
     }
 
     /**
-     * Assign guru to kelas from kelas view.
+     * Rebuild guru_pengajar_kelas from jadwal_pelajaran.
+     * Ensures the derived table is in sync with the source of truth (jadwal).
      */
-    public function assignToKelas(Request $request, Kelas $kelas)
+    public function rebuildFromJadwal(Request $request)
     {
-        $validated = $request->validate([
-            'tenaga_pendidik_id' => 'required|exists:tenaga_pendidik,id',
-            'mata_pelajaran_id' => 'required|exists:mata_pelajaran,id',
-        ]);
-
-        // Check if already assigned
-        $existing = GuruPengajarKelas::where('tenaga_pendidik_id', $validated['tenaga_pendidik_id'])
-            ->where('kelas_id', $kelas->id)
-            ->where('mata_pelajaran_id', $validated['mata_pelajaran_id'])
-            ->first();
-
-        if ($existing) {
-            return back()->with('error', 'Penugasan sudah ada!');
+        $tahunAjaranId = $request->tahun_ajaran_id;
+        if (! $tahunAjaranId) {
+            $tahunAjaranId = TahunAjaran::where('is_active', true)->first()?->id;
         }
 
-        GuruPengajarKelas::create([
-            'tenaga_pendidik_id' => $validated['tenaga_pendidik_id'],
-            'kelas_id' => $kelas->id,
-            'mata_pelajaran_id' => $validated['mata_pelajaran_id'],
-        ]);
-
-        $guru = TenagaPendidik::find($validated['tenaga_pendidik_id']);
-        $mapel = MataPelajaran::find($validated['mata_pelajaran_id']);
-
-        return back()->with('success', "Berhasil menugaskan {$guru->nama_lengkap} mengajar {$mapel->nama_mapel}!");
-    }
-
-    /**
-     * Remove assignment from kelas view.
-     */
-    public function removeFromKelas(Request $request, Kelas $kelas)
-    {
-        $validated = $request->validate([
-            'assignment_id' => 'required|exists:guru_pengajar_kelas,id',
-        ]);
-
-        $assignment = GuruPengajarKelas::find($validated['assignment_id']);
-        
-        if ($assignment && $assignment->kelas_id == $kelas->id) {
-            $assignment->delete();
-            return back()->with('success', 'Penugasan berhasil dihapus!');
+        if (! $tahunAjaranId) {
+            return back()->with('error', 'Tidak ada tahun ajaran aktif.');
         }
 
-        return back()->with('error', 'Penugasan tidak ditemukan!');
+        // Get all jadwal with guru for this tahun ajaran
+        $jadwalList = JadwalPelajaran::where('tahun_ajaran_id', $tahunAjaranId)
+            ->whereNotNull('guru_id')
+            ->whereHas('guru', fn ($query) => $query->eligibleToTeach())
+            ->with('kelas')
+            ->get();
+
+        // Collect unique guru-kelas-mapel combinations
+        $fromJadwal = collect();
+        foreach ($jadwalList as $jadwal) {
+            // Use pivot kelas if available, fallback to kelas_id for legacy records
+            $kelasList = $jadwal->kelas->isNotEmpty()
+                ? $jadwal->kelas
+                : \App\Models\Kelas::where('id', $jadwal->kelas_id)->get();
+
+            foreach ($kelasList as $kelas) {
+                $key = $jadwal->guru_id.'-'.$kelas->id.'-'.$jadwal->mata_pelajaran_id;
+                if (! $fromJadwal->has($key)) {
+                    $fromJadwal->put($key, [
+                        'tenaga_pendidik_id' => $jadwal->guru_id,
+                        'kelas_id' => $kelas->id,
+                        'mata_pelajaran_id' => $jadwal->mata_pelajaran_id,
+                    ]);
+                }
+            }
+        }
+
+        DB::beginTransaction();
+        try {
+            // Delete all existing entries for classes in this tahun ajaran
+            $kelasIds = Kelas::where('tahun_ajaran_id', $tahunAjaranId)->pluck('id');
+
+            // Catat pasangan lama agar hanya penugasan BARU yang dinotifikasi (hindari spam).
+            $existingKeys = GuruPengajarKelas::whereIn('kelas_id', $kelasIds)
+                ->get(['tenaga_pendidik_id', 'kelas_id', 'mata_pelajaran_id'])
+                ->map(fn ($g) => $g->tenaga_pendidik_id.'-'.$g->kelas_id.'-'.$g->mata_pelajaran_id)
+                ->flip();
+
+            GuruPengajarKelas::whereIn('kelas_id', $kelasIds)->delete();
+
+            // Re-create from jadwal (firstOrCreate agar tahan terhadap entri yang
+            // belum ikut terhapus, misal karena kelas sudah pindah tahun ajaran).
+            foreach ($fromJadwal as $entry) {
+                GuruPengajarKelas::firstOrCreate($entry);
+            }
+
+            DB::commit();
+
+            // Notif guru hanya untuk penugasan yang benar-benar baru.
+            $newAssignments = $fromJadwal->reject(fn ($e, $key) => $existingKeys->has($key))->values();
+            if ($newAssignments->isNotEmpty()) {
+                app(\App\Services\NotificationService::class)->notifyGuruPengajarAssignments($newAssignments);
+            }
+
+            return back()->with('success', "Berhasil menyinkronkan {$fromJadwal->count()} penugasan dari jadwal pelajaran.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return back()->with('error', 'Gagal menyinkronkan: '.$e->getMessage());
+        }
     }
 
     /**
@@ -266,16 +228,14 @@ class GuruPengajarController extends Controller
     {
         $tahunAjaranId = $request->tahun_ajaran_id;
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        
-        if (!$tahunAjaranId && $tahunAjaranAktif) {
+
+        if (! $tahunAjaranId && $tahunAjaranAktif) {
             $tahunAjaranId = $tahunAjaranAktif->id;
         }
 
-        $guruList = TenagaPendidik::whereHas('user', function($q) {
-            $q->where('is_active', true)->where('role', 'guru_pengajar');
-        })->with(['user', 'guruKelas' => function($q) use ($tahunAjaranId) {
+        $guruList = TenagaPendidik::eligibleToTeach()->with(['user', 'guruKelas' => function ($q) use ($tahunAjaranId) {
             if ($tahunAjaranId) {
-                $q->whereHas('kelas', fn($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
+                $q->whereHas('kelas', fn ($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
             }
             $q->with(['kelas', 'mataPelajaran']);
         }])->orderBy('nama_lengkap')->get();

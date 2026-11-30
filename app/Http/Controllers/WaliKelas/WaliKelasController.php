@@ -3,29 +3,33 @@
 namespace App\Http\Controllers\WaliKelas;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
-use App\Models\TenagaPendidik;
-use App\Models\Kelas;
-use App\Models\Siswa;
+use App\Http\Controllers\WaliKelas\Traits\WaliKelasHelper;
+use App\Models\JadwalPelajaran;
 use App\Models\Presensi;
 use App\Models\Rapor;
-use App\Models\JadwalPelajaran;
+use App\Models\Siswa;
+use App\Models\WaliKelasAssignment;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class WaliKelasController extends Controller
 {
+    use WaliKelasHelper;
+
     /**
      * Display dashboard Wali Kelas
      */
-    public function dashboard(): View
+    public function dashboard(): View|RedirectResponse
     {
-        $tenagaPendidik = TenagaPendidik::where('user_id', auth()->id())->first();
+        $tenagaPendidik = $this->getTenagaPendidik();
 
-        if (!$tenagaPendidik) {
+        if (! $tenagaPendidik) {
             return view('wali-kelas.dashboard')->with([
                 'error' => 'Data tenaga pendidik tidak ditemukan.',
                 'waliKelas' => null,
                 'kelas' => null,
+                'kelasList' => collect(),
                 'totalSiswa' => 0,
                 'siswa' => collect(),
                 'presensiStats' => ['hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpha' => 0],
@@ -35,13 +39,14 @@ class WaliKelasController extends Controller
             ]);
         }
 
-        // Get kelas yang diajar oleh wali kelas ini
-        $kelas = Kelas::where('wali_kelas_id', $tenagaPendidik->id)->first();
+        // Get all kelas for this wali kelas
+        $kelasList = $this->getKelasWali($tenagaPendidik);
 
-        if (!$kelas) {
+        if ($kelasList->isEmpty()) {
             return view('wali-kelas.dashboard')->with([
                 'waliKelas' => $tenagaPendidik,
                 'kelas' => null,
+                'kelasList' => collect(),
                 'message' => 'Anda belum ditugaskan sebagai wali kelas.',
                 'totalSiswa' => 0,
                 'siswa' => collect(),
@@ -50,6 +55,18 @@ class WaliKelasController extends Controller
                 'raporBelumSelesai' => 0,
                 'jadwalHariIni' => collect(),
             ]);
+        }
+
+        // Check if selection is needed (multiple kelas and no valid selection)
+        if ($this->needsKelasSelection($tenagaPendidik)) {
+            return redirect()->route('wali.pilih-kelas');
+        }
+
+        // Get selected kelas
+        $kelas = $this->getSelectedKelas($tenagaPendidik);
+
+        if (! $kelas) {
+            return redirect()->route('wali.pilih-kelas');
         }
 
         // Get siswa di kelas ini
@@ -70,17 +87,10 @@ class WaliKelasController extends Controller
             'alpha' => $presensiHariIni->where('status', 'alpha')->count(),
         ];
 
-        // Izin yang perlu divalidasi (dari orang tua)
+        // Izin yang perlu divalidasi (status_validasi = pending)
         $izinMenungguValidasi = Presensi::where('kelas_id', $kelas->id)
             ->whereIn('status', ['sakit', 'izin'])
-            ->where('keterangan', 'LIKE', '%Diajukan oleh orang tua%')
-            ->where('keterangan', 'NOT LIKE', '%Divalidasi%')
-            ->whereNotNull('diinput_oleh')
-            ->whereHas('inputBy', function($query) {
-                $query->whereHas('roleRelation', function($q) {
-                    $q->where('name', 'orang_tua');
-                });
-            })
+            ->where('status_validasi', 'pending')
             ->count();
 
         // Rapor yang perlu diselesaikan
@@ -90,7 +100,9 @@ class WaliKelasController extends Controller
 
         // Jadwal pelajaran hari ini
         $hari = now()->locale('id')->dayName;
-        $jadwalHariIni = JadwalPelajaran::where('kelas_id', $kelas->id)
+        $jadwalHariIni = JadwalPelajaran::whereHas('kelas', function ($q) use ($kelas) {
+            $q->where('kelas.id', $kelas->id);
+        })
             ->where('hari', $hari)
             ->with('mataPelajaran', 'guru')
             ->orderBy('jam_mulai')
@@ -99,6 +111,7 @@ class WaliKelasController extends Controller
         return view('wali-kelas.dashboard', [
             'waliKelas' => $tenagaPendidik,
             'kelas' => $kelas,
+            'kelasList' => $kelasList,
             'totalSiswa' => $siswa->count(),
             'siswa' => $siswa,
             'presensiStats' => $presensiStats,
@@ -109,52 +122,54 @@ class WaliKelasController extends Controller
     }
 
     /**
-     * Display jadwal pelajaran for wali kelas (read-only)
+     * Halaman "Rapor Pending Saya" — daftar rapor draft yang masih perlu diselesaikan/dikirim
+     * untuk SEMUA kelas yang pernah/sedang diwalikan oleh wali ini (lintas TA).
+     *
+     * Solusi untuk kasus: setelah promosi TA baru, wali yang sudah re-assign ke kelas baru
+     * tidak punya akses lagi ke rapor draft TA lalu, sehingga rapor terjebak.
      */
-    public function jadwalPelajaran(): View
+    public function raporPending(Request $request)
     {
-        $tenagaPendidik = TenagaPendidik::where('user_id', auth()->id())->first();
+        $tenagaPendidik = $this->getTenagaPendidik();
 
-        if (!$tenagaPendidik) {
-            return view('wali-kelas.jadwal-pelajaran')->with([
-                'error' => 'Data tenaga pendidik tidak ditemukan.',
-                'waliKelas' => null,
-                'kelas' => null,
-                'jadwalByHari' => collect(),
-                'hariList' => [],
+        if (! $tenagaPendidik) {
+            return view('wali-kelas.rapor-pending.index', [
+                'tenagaPendidik' => null,
+                'raporList' => collect(),
+                'kelasIds' => collect(),
+                'totalDraft' => 0,
+                'totalRevisi' => 0,
+                'totalKirim' => 0,
             ]);
         }
 
-        $kelas = Kelas::where('wali_kelas_id', $tenagaPendidik->id)->with('cabang', 'tahunAjaran')->first();
+        // Ambil SEMUA kelas yang pernah diwalikan (lintas TA, tanpa filter is_active)
+        $kelasIds = WaliKelasAssignment::where('tenaga_pendidik_id', $tenagaPendidik->id)
+            ->pluck('kelas_id')
+            ->unique()
+            ->values();
 
-        if (!$kelas) {
-            return view('wali-kelas.jadwal-pelajaran')->with([
-                'waliKelas' => $tenagaPendidik,
-                'kelas' => null,
-                'message' => 'Anda belum ditugaskan sebagai wali kelas.',
-                'jadwalByHari' => collect(),
-                'hariList' => [],
-            ]);
-        }
-
-        $jadwalList = JadwalPelajaran::with(['mataPelajaran', 'guru'])
-            ->where('kelas_id', $kelas->id)
-            ->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+        // Rapor pending: status='draft' (belum diterbitkan) atau status_review_ketua='revisi'
+        $raporList = Rapor::with(['siswa', 'kelas.tahunAjaran'])
+            ->whereIn('kelas_id', $kelasIds)
+            ->where(function ($q) {
+                $q->where('status', 'draft')
+                    ->orWhere('status_review_ketua', 'revisi');
+            })
+            ->orderByDesc('updated_at')
             ->get();
 
-        // Group by hari
-        $hariList = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-        $jadwalByHari = collect($hariList)->mapWithKeys(function($hari) use ($jadwalList) {
-            return [
-                $hari => $jadwalList->where('hari', $hari)->sortBy('jam_mulai')->values()
-            ];
-        });
+        $totalDraft = $raporList->where('status', 'draft')->whereNull('status_review_ketua')->count();
+        $totalRevisi = $raporList->where('status_review_ketua', 'revisi')->count();
+        $totalKirim = $raporList->where('status_review_ketua', 'pending')->count();
 
-        return view('wali-kelas.jadwal-pelajaran', [
-            'waliKelas' => $tenagaPendidik,
-            'kelas' => $kelas,
-            'jadwalByHari' => $jadwalByHari,
-            'hariList' => $hariList,
+        return view('wali-kelas.rapor-pending.index', [
+            'tenagaPendidik' => $tenagaPendidik,
+            'raporList' => $raporList,
+            'kelasIds' => $kelasIds,
+            'totalDraft' => $totalDraft,
+            'totalRevisi' => $totalRevisi,
+            'totalKirim' => $totalKirim,
         ]);
     }
 }

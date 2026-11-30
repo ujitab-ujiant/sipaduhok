@@ -7,216 +7,221 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Siswa;
 use App\Models\Tagihan;
+use App\Models\TahunAjaran;
 use App\Models\Pembayaran;
 use App\Models\Rapor;
 use App\Models\Presensi;
-use App\Services\MidtransService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use App\Services\PaywuzPaymentStatusService;
+use App\Services\PaywuzService;
+use App\Models\RequestDownloadRapor;
 
 class OrangTuaController extends Controller
 {
     /**
-     * Dashboard Orang Tua - Menampilkan ringkasan semua anak
+     * Helper untuk mengurutkan jenis tagihan sesuai ketentuan
+     */
+    private function sortTagihanGroup($groupedTagihan)
+    {
+        $order = [
+            'uang_pendaftaran', // Formulir
+            'uang_pangkal',
+            'kegiatan',         // Uang Kegiatan
+            'buku',             // Buku Paket
+            'seragam',
+            'rapor_foto',
+            'ujian',            // Ujian & Wisuda
+            'akm',
+            'spp'
+        ];
+
+        // Sort keys by priority index, then by original key
+        return $groupedTagihan->sort(function ($itemsA, $itemsB) use ($order) {
+            $keyA = $itemsA[0]->jenis_tagihan ?? '';
+            $keyB = $itemsB[0]->jenis_tagihan ?? '';
+
+            $indexA = 999;
+            $indexB = 999;
+
+            // Find index for A
+            foreach ($order as $i => $orderKey) {
+                if ($keyA === $orderKey || str_starts_with($keyA, $orderKey . '_')) {
+                    $indexA = $i;
+                    break;
+                }
+            }
+
+            // Find index for B
+            foreach ($order as $i => $orderKey) {
+                if ($keyB === $orderKey || str_starts_with($keyB, $orderKey . '_')) {
+                    $indexB = $i;
+                    break;
+                }
+            }
+
+            if ($indexA === $indexB) {
+                // If same group (e.g. both SPP), sort by jatuh tempo
+                $dateA = $itemsA[0]->tanggal_jatuh_tempo ?? '';
+                $dateB = $itemsB[0]->tanggal_jatuh_tempo ?? '';
+                return $dateA <=> $dateB;
+            }
+
+            return $indexA <=> $indexB;
+        });
+    }
+    /**
+     * Dashboard Wali Siswa - Menampilkan ringkasan semua anak
      */
     public function dashboard()
     {
         $user = Auth::user();
 
-        // Ambil semua siswa yang orang tuanya adalah user ini
+        // Ambil semua siswa yang wali siswanya adalah user ini
         $children = $user->children()->with(['kelas', 'cabang'])->get();
 
         if ($children->isEmpty()) {
-            return view('orang-tua.dashboard', [
+            return view('wali-siswa.dashboard', [
                 'children' => collect(),
                 'message' => 'Belum ada data anak yang terhubung dengan akun Anda.'
             ]);
         }
 
+        $financialChildIds = $children
+            ->filter(fn (Siswa $child): bool => (bool) $child->pivot->is_financial_responsible)
+            ->pluck('id')
+            ->all();
+
+        $childIds = $financialChildIds;
+        $this->syncPendingDigitalPayments($childIds);
+
         // Hitung total tagihan dan pembayaran untuk semua anak
         $summary = [];
         foreach ($children as $child) {
+            $canFinance = (bool) $child->pivot->is_financial_responsible;
             $totalTagihan = Tagihan::where('siswa_id', $child->id)->sum('jumlah');
             $totalBayar = Pembayaran::where('siswa_id', $child->id)
                 ->where('status_validasi', 'disetujui')
                 ->sum('jumlah_bayar');
 
             $summary[$child->id] = [
-                'total_tagihan' => $totalTagihan,
-                'total_bayar' => $totalBayar,
-                'sisa_tagihan' => $totalTagihan - $totalBayar,
+                'can_finance' => $canFinance,
+                'can_academic' => (bool) $child->pivot->can_access_academic,
+                'total_tagihan' => $canFinance ? $totalTagihan : 0,
+                'total_bayar' => $canFinance ? $totalBayar : 0,
+                'sisa_tagihan' => $canFinance ? $totalTagihan - $totalBayar : 0,
             ];
         }
 
-        return view('orang-tua.dashboard', compact('children', 'summary'));
+        return view('wali-siswa.dashboard', compact('children', 'summary'));
     }
 
     /**
      * Detail Tagihan dan Pembayaran Anak
-     * Orang tua bisa melihat dan melakukan pembayaran
+     * wali siswa bisa melihat dan melakukan pembayaran
      */
     public function tagihanAnak($siswaId)
     {
         $user = Auth::user();
 
-        // Pastikan siswa ini adalah anak dari orang tua yang login
-        $siswa = $user->children()->with(['kelas', 'cabang'])->find($siswaId);
+        // Pastikan siswa ini adalah anak dari wali siswa yang login
+        $siswa = $user->financialChildren()->with(['kelas', 'cabang'])->find($siswaId);
 
         if (!$siswa) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
         }
 
-        // Ambil semua tagihan siswa
-        $tagihan = Tagihan::where('siswa_id', $siswa->id)
+        $this->syncPendingDigitalPayments([$siswa->id]);
+
+        // Info tahun ajaran aktif
+        $activeYear = \App\Models\TahunAjaran::where('is_active', true)->first();
+
+        // Ambil semua tagihan siswa dengan relasi tahun ajaran + tagihan asal/alihan untuk carryover
+        $tagihanAll = Tagihan::where('siswa_id', $siswa->id)
+            ->with(['tahunAjaran', 'tagihanAsal.tahunAjaran', 'tagihanAlihan.tahunAjaran'])
             ->orderBy('tanggal_jatuh_tempo', 'desc')
             ->get();
 
-        // Group tagihan berdasarkan jenis
-        $tagihanGroup = $tagihan->groupBy('jenis_tagihan');
+        // Calculate sisa_tagihan for each item
+        foreach ($tagihanAll as $item) {
+            $terbayar = Pembayaran::where('tagihan_id', $item->id)
+                ->where('status_validasi', 'disetujui')
+                ->sum('jumlah_bayar');
+            $item->sisa_tagihan = $item->jumlah - $terbayar;
+        }
 
-        // Total tagihan
-        $totalTagihan = $tagihan->sum('jumlah');
+        // Pisahkan tagihan berdasarkan tahun ajaran
+        // CURRENT: TA aktif (termasuk tagihan carryover dari TA lama yang sudah dialihkan)
+        $tagihanCurrent = $tagihanAll->where('tahun_ajaran_id', $activeYear->id ?? 0);
 
-        // Total sudah dibayar
-        $totalBayar = Pembayaran::where('siswa_id', $siswa->id)
-            ->where('status_validasi', 'disetujui')
-            ->sum('jumlah_bayar');
+        // ARREARS DIALIHKAN: tagihan TA lama yang sudah dialihkan ke TA aktif (audit-trail)
+        $arrearsDialihkan = $tagihanAll->where('tahun_ajaran_id', '!=', $activeYear->id ?? 0)
+            ->whereNotNull('dialihkan_ke_id');
 
-        // Sisa tagihan
-        $sisaTagihan = $totalTagihan - $totalBayar;
+        // ARREARS BELUM DIALIHKAN: tagihan TA lama yang masih original & belum lunas (perlu diurus sekolah)
+        $arrearsBelumDialihkan = $tagihanAll->where('tahun_ajaran_id', '!=', $activeYear->id ?? 0)
+            ->whereNull('dialihkan_ke_id')
+            ->where('status', '!=', 'sudah_bayar');
+
+        // Group tagihan CURRENT berdasarkan jenis
+        $tagihanGroup = $tagihanCurrent->groupBy('jenis_tagihan');
+        $tagihanGroup = $this->sortTagihanGroup($tagihanGroup);
+
+        // Group ARREARS berdasarkan tahun ajaran (untuk both section)
+        $arrearsDialihkanGroup = $arrearsDialihkan->groupBy('tahun_ajaran_id');
+        $arrearsBelumDialihkanGroup = $arrearsBelumDialihkan->groupBy('tahun_ajaran_id');
+
+        // Calculate Totals Separately
+        $totalTagihanCurrent = $tagihanCurrent->sum('jumlah');
+
+        // Total Tunggakan: hanya yang BELUM DIALIHKAN (yang dialihkan sudah jadi tagihan baru di current)
+        $totalTunggakan = $arrearsBelumDialihkan->sum('sisa_tagihan');
+
+        // Sisa tagihan CURRENT (Use calculated sisa_tagihan)
+        $sisaTagihanCurrent = $tagihanCurrent->where('status', '!=', 'sudah_bayar')->sum('sisa_tagihan');
+
+        // Total Yang Harus Dibayar (Current Sisa + Tunggakan belum dialihkan)
+        $grandTotalUnpaid = $sisaTagihanCurrent + $totalTunggakan;
+
+        // Total sudah dibayar (Current only)
+        $totalBayarCurrent = $totalTagihanCurrent - $sisaTagihanCurrent;
 
         // Riwayat pembayaran
         $riwayatPembayaran = Pembayaran::where('siswa_id', $siswa->id)
             ->with('tagihan')
-            ->orderBy('tanggal_bayar', 'desc')
+            ->orderBy('created_at', 'desc')
             ->get();
 
-        return view('orang-tua.tagihan.index', compact(
-            'siswa',
-            'tagihan',
-            'tagihanGroup',
-            'totalTagihan',
-            'totalBayar',
-            'sisaTagihan',
-            'riwayatPembayaran'
-        ));
-    }
-
-    /**
-     * Proses Pembayaran untuk Anak
-     * Hanya orang tua yang bisa melakukan pembayaran
-     */
-    public function prosesBayar(Request $request, $siswaId)
-    {
-        $user = Auth::user();
-
-        // Pastikan siswa ini adalah anak dari orang tua yang login
-        $siswa = $user->children()->find($siswaId);
-
-        if (!$siswa) {
-            return redirect()->route('orang-tua.dashboard')
-                ->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
-        }
-
-        // Validation rules dengan conditional untuk bukti_bayar
-        $rules = [
-            'tagihan_id' => 'required|exists:tagihan,id',
-            'jumlah_bayar' => 'required|numeric|min:1000',
-            'metode_pembayaran' => 'required|in:tunai,transfer,midtrans',
-            'catatan' => 'nullable|string',
-        ];
-
-        // Bukti bayar WAJIB untuk tunai & transfer manual, OPSIONAL untuk midtrans
-        if (in_array($request->metode_pembayaran, ['tunai', 'transfer'])) {
-            $rules['bukti_bayar'] = 'required|image|mimes:jpeg,png,jpg|max:2048';
-        } else {
-            $rules['bukti_bayar'] = 'nullable|image|mimes:jpeg,png,jpg|max:2048';
-        }
-
-        $validated = $request->validate($rules);
-
-        // Generate kode pembayaran unik
-        $validated['kode_pembayaran'] = $this->generateKodePembayaran();
-        $validated['siswa_id'] = $siswa->id;
-        $validated['tanggal_bayar'] = now();
-        $validated['status_validasi'] = 'pending';
-
-        // Upload bukti pembayaran jika ada
-        if ($request->hasFile('bukti_bayar')) {
-            $validated['bukti_pembayaran'] = $request->file('bukti_bayar')
-                ->store('pembayaran/bukti', 'public');
-        }
-
-        // Untuk metode midtrans, redirect ke payment gateway
-        if ($validated['metode_pembayaran'] === 'midtrans') {
+        // Info pembayaran
+        $infoPembayaran = \App\Models\InfoPembayaran::getInstance();
+        $paymentMethods = [];
+        if ($infoPembayaran->isPaywuzEnabled()) {
             try {
-                $midtransService = new MidtransService();
-
-                // Check if Midtrans is configured
-                if (!$midtransService->isConfigured()) {
-                    return redirect()->route('orang-tua.tagihan.anak', $siswa->id)
-                        ->with('error', 'Pembayaran digital belum dikonfigurasi. Silakan gunakan metode pembayaran lainnya.');
-                }
-
-                // Get tagihan detail
-                $tagihan = Tagihan::findOrFail($validated['tagihan_id']);
-
-                // Create order_id (same as kode_pembayaran for tracking)
-                $orderId = $validated['kode_pembayaran'];
-
-                // Build customer details
-                $customerDetails = [
-                    'first_name' => $siswa->nama_lengkap,
-                    'email' => $user->email ?? 'noreply@sipaduhok.sch.id',
-                    'phone' => $user->no_hp ?? '08123456789',
-                ];
-
-                // Build item details
-                $itemDetails = [
-                    [
-                        'id' => 'TAGIHAN-' . $tagihan->id,
-                        'price' => (int) $validated['jumlah_bayar'],
-                        'quantity' => 1,
-                        'name' => $tagihan->jenis_tagihan . ' - ' . $tagihan->nama_tagihan,
-                    ]
-                ];
-
-                // Build transaction params
-                $transactionParams = $midtransService->buildTransactionParams(
-                    $orderId,
-                    $validated['jumlah_bayar'],
-                    $customerDetails,
-                    $itemDetails
-                );
-
-                // Get Snap token
-                $snapToken = $midtransService->createSnapToken($transactionParams);
-
-                // Save pembayaran with pending status and additional fields
-                $validated['payment_gateway'] = 'midtrans';
-                $validated['order_id'] = $orderId;
-                $validated['paid_by_parent_id'] = $user->id;
-
-                $pembayaran = Pembayaran::create($validated);
-
-                // Redirect to Snap payment page with token as query parameter (encrypted)
-                return redirect()->route('orang-tua.pembayaran.snap', [
-                    'pembayaran' => $pembayaran->id,
-                    'token' => encrypt($snapToken)
+                $paymentMethods = app(PaywuzService::class)->paymentMethods();
+            } catch (\Throwable $exception) {
+                \Log::warning('Metode pembayaran digital tidak dapat dimuat.', [
+                    'message' => $exception->getMessage(),
                 ]);
-
-            } catch (\Exception $e) {
-                \Log::error('Midtrans Payment Error: ' . $e->getMessage());
-
-                return redirect()->route('orang-tua.tagihan.anak', $siswa->id)
-                    ->with('error', 'Gagal memproses pembayaran digital: ' . $e->getMessage());
             }
         }
 
-        // Untuk metode manual (tunai & transfer)
-        Pembayaran::create($validated);
-
-        return redirect()->route('orang-tua.tagihan.anak', $siswa->id)
-            ->with('success', 'Pembayaran berhasil diajukan. Menunggu validasi dari bendahara.');
+        return view('wali-siswa.tagihan.index', [
+            'siswa' => $siswa,
+            'tagihan' => $tagihanAll,
+            'tagihanGroup' => $tagihanGroup,
+            'arrearsDialihkanGroup' => $arrearsDialihkanGroup,
+            'arrearsBelumDialihkanGroup' => $arrearsBelumDialihkanGroup,
+            'totalTagihanCurrent' => $totalTagihanCurrent, // Tagihan Tahun Ini
+            'totalTunggakan' => $totalTunggakan, // Tunggakan Masa Lalu
+            'sisaTagihanCurrent' => $sisaTagihanCurrent,
+            'grandTotalUnpaid' => $grandTotalUnpaid,
+            'totalBayarCurrent' => $totalBayarCurrent,
+            'riwayatPembayaran' => $riwayatPembayaran,
+            'infoPembayaran' => $infoPembayaran,
+            'paymentMethods' => $paymentMethods,
+            'activeYear' => $activeYear
+        ]);
     }
 
     /**
@@ -226,21 +231,33 @@ class OrangTuaController extends Controller
     {
         $user = Auth::user();
 
-        // Pastikan siswa ini adalah anak dari orang tua yang login
-        $siswa = $user->children()->with(['kelas', 'cabang'])->find($siswaId);
+        // Pastikan siswa ini adalah anak dari wali siswa yang login
+        $siswa = $user->academicChildren()->with(['kelas', 'cabang'])->find($siswaId);
 
         if (!$siswa) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
         }
 
-        // Ambil semua rapor siswa
+        // Ambil semua rapor siswa yang sudah diterbitkan
         $rapor = Rapor::where('siswa_id', $siswa->id)
+            ->where('status', 'diterbitkan')
             ->with('tahunAjaran')
+            ->orderBy('tahun_ajaran_id', 'desc')
             ->orderBy('semester', 'desc')
             ->get();
 
-        return view('orang-tua.rapor.index', compact('siswa', 'rapor'));
+        // Cek Validasi Akses Rapor (3-level: Bendahara, Wali Kelas, Ketua PKBM)
+        if (!$siswa->hasFullRaporAccess()) {
+             return view('wali-siswa.rapor.index', [
+                'siswa' => $siswa,
+                'rapor' => collect(),
+                'locked' => true, // Pass locked status to view
+                'message' => 'Akses rapor belum dibuka. Rapor harus divalidasi oleh Bendahara, Wali Kelas, dan Ketua PKBM.'
+             ]);
+        }
+
+        return view('wali-siswa.rapor.index', compact('siswa', 'rapor'));
     }
 
     /**
@@ -250,19 +267,27 @@ class OrangTuaController extends Controller
     {
         $user = Auth::user();
 
-        // Ambil rapor dan pastikan itu milik anak dari orang tua yang login
-        $rapor = Rapor::with(['siswa.kelas', 'tahunAjaran', 'nilai.mataPelajaran'])
+        // Hanya rapor yang sudah diterbitkan yang boleh dibuka lewat URL langsung.
+        $rapor = Rapor::where('status', 'diterbitkan')
+            ->with(['siswa.kelas', 'tahunAjaran', 'raporNilai.mataPelajaran', 'kegiatanEkstra'])
             ->findOrFail($raporId);
 
-        // Cek apakah siswa ini adalah anak dari orang tua yang login
-        $isMyChild = $user->children()->where('siswa.id', $rapor->siswa_id)->exists();
+        // Cek apakah siswa ini adalah anak dari wali siswa yang login
+        $isMyChild = $user->academicChildren()->where('siswa.id', $rapor->siswa_id)->exists();
 
         if (!$isMyChild) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke rapor ini.');
         }
 
-        return view('orang-tua.rapor.detail', compact('rapor'));
+        // Cek Validasi Akses Rapor (3-level: Bendahara, Wali Kelas, Ketua PKBM)
+        $siswa = $rapor->siswa;
+        if (!$siswa->hasFullRaporAccess()) {
+            return redirect()->route('wali-siswa.rapor.anak', $siswa->id)
+                ->with('error', 'Akses rapor untuk siswa ini belum dibuka. Rapor harus divalidasi oleh Bendahara, Wali Kelas, dan Ketua PKBM.');
+        }
+
+        return view('wali-siswa.rapor.detail', compact('rapor'));
     }
 
     /**
@@ -272,11 +297,11 @@ class OrangTuaController extends Controller
     {
         $user = Auth::user();
 
-        // Pastikan siswa ini adalah anak dari orang tua yang login
-        $siswa = $user->children()->with(['kelas', 'cabang'])->find($siswaId);
+        // Pastikan siswa ini adalah anak dari wali siswa yang login
+        $siswa = $user->academicChildren()->with(['kelas', 'cabang'])->find($siswaId);
 
         if (!$siswa) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
         }
 
@@ -289,7 +314,7 @@ class OrangTuaController extends Controller
             ->whereYear('tanggal', $tahunIni)
             ->orderBy('tanggal', 'desc')
             ->get()
-            ->groupBy(function($item) {
+            ->groupBy(function ($item) {
                 return \Carbon\Carbon::parse($item->tanggal)->weekOfMonth;
             });
 
@@ -317,42 +342,53 @@ class OrangTuaController extends Controller
                 ->count(),
         ];
 
-        return view('orang-tua.presensi.index', compact('siswa', 'presensi', 'rekap'));
+        return view('wali-siswa.presensi.index', compact('siswa', 'presensi', 'rekap'));
     }
 
     /**
      * Tampilkan form pengajuan izin untuk anak
-     * Orang tua yang mengajukan izin untuk anak mereka
+     * wali siswa yang mengajukan izin untuk anak mereka
      */
     public function ajukanIzin($siswaId)
     {
         $user = Auth::user();
 
-        // Pastikan siswa ini adalah anak dari orang tua yang login
-        $siswa = $user->children()->with(['kelas', 'cabang'])->find($siswaId);
+        // Pastikan siswa ini adalah anak dari wali siswa yang login
+        $siswa = $user->academicChildren()->with(['kelas', 'cabang'])->find($siswaId);
 
         if (!$siswa) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
         }
 
-        return view('orang-tua.presensi.ajukan-izin', compact('siswa'));
+        return view('wali-siswa.presensi.ajukan-izin', compact('siswa'));
     }
 
     /**
      * Proses pengajuan izin untuk anak
-     * Pengajuan dilakukan oleh orang tua sebagai bentuk pendampingan
+     * Pengajuan dilakukan oleh wali siswa sebagai bentuk pendampingan
      */
     public function storeIzin(Request $request, $siswaId)
     {
         $user = Auth::user();
 
-        // Pastikan siswa ini adalah anak dari orang tua yang login
-        $siswa = $user->children()->find($siswaId);
+        // Pastikan siswa ini adalah anak dari wali siswa yang login
+        $siswa = $user->academicChildren()->find($siswaId);
 
         if (!$siswa) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
+        }
+
+        // Block izin for Alumni
+        if ($siswa->status === 'lulus') {
+            return redirect()->route('wali-siswa.dashboard')
+                ->with('error', 'Siswa yang sudah lulus tidak dapat mengajukan izin.');
+        }
+
+        if (!$siswa->kelas_id) {
+            return redirect()->route('wali-siswa.dashboard')
+                ->with('error', 'Siswa belum memiliki kelas aktif, pengajuan izin belum dapat dibuat.');
         }
 
         $validated = $request->validate([
@@ -371,36 +407,60 @@ class OrangTuaController extends Controller
             return back()->with('error', 'Anak Anda sudah hadir pada tanggal tersebut.');
         }
 
+        if ($existingPresensi
+            && filled($existingPresensi->diinput_oleh)
+            && (int) $existingPresensi->diinput_oleh !== (int) $user->id) {
+            return back()->with('error', 'Presensi pada tanggal tersebut sudah diajukan oleh akun lain.');
+        }
+
+        if ($existingPresensi && $existingPresensi->status_validasi === 'disetujui') {
+            return back()->with('error', 'Pengajuan pada tanggal tersebut sudah divalidasi dan tidak dapat diganti.');
+        }
+
         // Upload bukti jika ada
         $buktiFoto = null;
         if ($request->hasFile('bukti')) {
             $buktiFoto = $request->file('bukti')->store('presensi/bukti', 'public');
         }
 
-        $keterangan = $validated['keterangan'];
-        if ($buktiFoto) {
-            $keterangan .= " (Bukti: $buktiFoto)";
-        }
-        $keterangan .= " - Diajukan oleh orang tua ({$user->name})";
-
-        // Simpan atau update presensi
+        // Simpan atau update presensi sebagai pengajuan wali siswa.
+        // Riwayat dan validasi wali kelas membaca status_validasi, bukan teks keterangan.
+        $presensi = null;
         if ($existingPresensi) {
-            $existingPresensi->update([
+            $dataToUpdate = [
+                'kelas_id' => $siswa->kelas_id,
                 'status' => $validated['jenis'],
-                'keterangan' => $keterangan,
-            ]);
+                'keterangan' => $validated['keterangan'],
+                'status_validasi' => 'pending',
+                'diinput_oleh' => $user->id,
+            ];
+
+            if ($buktiFoto) {
+                $dataToUpdate['bukti_file'] = $buktiFoto;
+            }
+
+            $existingPresensi->update($dataToUpdate);
+            $presensi = $existingPresensi;
         } else {
-            Presensi::create([
+            $presensi = Presensi::create([
                 'siswa_id' => $siswa->id,
                 'kelas_id' => $siswa->kelas_id,
                 'tanggal' => $validated['tanggal'],
                 'status' => $validated['jenis'],
-                'keterangan' => $keterangan,
+                'keterangan' => $validated['keterangan'],
+                'bukti_file' => $buktiFoto,
+                'status_validasi' => 'pending',
                 'diinput_oleh' => $user->id,
             ]);
         }
 
-        return redirect()->route('orang-tua.dashboard')
+        // Notify wali kelas about new izin request
+        if ($presensi) {
+            $presensi->load('siswa');
+            app(\App\Services\NotificationService::class)->notifyIzinBaru($presensi);
+        }
+
+        return redirect()->route('wali-siswa.presensi.anak', $siswa->id)
             ->with('success', "Pengajuan izin untuk {$siswa->nama_lengkap} berhasil diajukan. Menunggu validasi wali kelas.");
     }
 
@@ -411,23 +471,67 @@ class OrangTuaController extends Controller
     {
         $user = Auth::user();
 
-        // Pastikan siswa ini adalah anak dari orang tua yang login
-        $siswa = $user->children()->with(['kelas', 'cabang'])->find($siswaId);
+        // Pastikan siswa ini adalah anak dari wali siswa yang login
+        $siswa = $user->academicChildren()->with(['kelas', 'cabang'])->find($siswaId);
 
         if (!$siswa) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
         }
 
-        // Ambil pengajuan izin yang diajukan oleh orang tua ini
+        // Ambil pengajuan izin yang diajukan oleh wali siswa ini.
+        // Gunakan field terstruktur agar pengajuan baru tetap tampil walau keterangan tidak berisi teks khusus.
         $pengajuanIzin = Presensi::where('siswa_id', $siswa->id)
             ->whereIn('status', ['sakit', 'izin', 'alpha'])
-            ->where('keterangan', 'LIKE', '%Diajukan oleh orang tua%')
             ->where('diinput_oleh', $user->id)
+            ->where(function ($query) {
+                $query->whereIn('status_validasi', ['pending', 'disetujui', 'ditolak'])
+                    ->orWhere('keterangan', 'LIKE', '%Diajukan oleh wali siswa%');
+            })
             ->orderBy('tanggal', 'desc')
             ->get();
 
-        return view('orang-tua.presensi.riwayat-izin', compact('siswa', 'pengajuanIzin'));
+        return view('wali-siswa.presensi.riwayat-izin', compact('siswa', 'pengajuanIzin'));
+    }
+
+    /**
+     * Lihat riwayat presensi harian anak.
+     */
+    public function riwayatPresensi(Request $request, $siswaId)
+    {
+        $user = Auth::user();
+
+        $siswa = $user->academicChildren()->with(['kelas', 'cabang'])->find($siswaId);
+
+        if (!$siswa) {
+            return redirect()->route('wali-siswa.dashboard')
+                ->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
+        }
+
+        $baseQuery = Presensi::where('siswa_id', $siswa->id)
+            ->when($request->filled('tanggal_mulai'), function ($query) use ($request) {
+                $query->whereDate('tanggal', '>=', $request->tanggal_mulai);
+            })
+            ->when($request->filled('tanggal_akhir'), function ($query) use ($request) {
+                $query->whereDate('tanggal', '<=', $request->tanggal_akhir);
+            });
+
+        $riwayat = (clone $baseQuery)
+            ->when($request->filled('status'), function ($query) use ($request) {
+                $query->where('status', $request->status);
+            })
+            ->orderBy('tanggal', 'desc')
+            ->tampil(15)
+            ->withQueryString();
+
+        $rekap = [
+            'hadir' => (clone $baseQuery)->where('status', 'hadir')->count(),
+            'sakit' => (clone $baseQuery)->where('status', 'sakit')->count(),
+            'izin' => (clone $baseQuery)->where('status', 'izin')->count(),
+            'alpha' => (clone $baseQuery)->where('status', 'alpha')->count(),
+        ];
+
+        return view('wali-siswa.presensi.riwayat-presensi', compact('siswa', 'riwayat', 'rekap'));
     }
 
     /**
@@ -439,21 +543,26 @@ class OrangTuaController extends Controller
 
         $presensi = Presensi::with('siswa.kelas')->findOrFail($presensiId);
 
-        // Pastikan siswa adalah anak dari orang tua yang login
-        $isMyChild = $user->children()->where('siswa.id', $presensi->siswa_id)->exists();
+        // Pastikan siswa adalah anak dari wali siswa yang login
+        $isMyChild = $user->academicChildren()->where('siswa.id', $presensi->siswa_id)->exists();
 
         if (!$isMyChild) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke data ini.');
         }
 
+        if ((int) $presensi->diinput_oleh !== (int) $user->id) {
+            return redirect()->route('wali-siswa.dashboard')
+                ->with('error', 'Anda tidak memiliki akses ke pengajuan ini.');
+        }
+
         // Cek apakah sudah divalidasi
-        if (str_contains($presensi->keterangan, 'Divalidasi')) {
-            return redirect()->route('orang-tua.presensi.riwayat-izin', $presensi->siswa_id)
+        if ($presensi->status_validasi && $presensi->status_validasi !== 'pending') {
+            return redirect()->route('wali-siswa.presensi.riwayat-izin', $presensi->siswa_id)
                 ->with('error', 'Pengajuan yang sudah divalidasi tidak dapat diedit.');
         }
 
-        return view('orang-tua.presensi.edit-izin', compact('presensi'));
+        return view('wali-siswa.presensi.edit-izin', compact('presensi'));
     }
 
     /**
@@ -465,18 +574,28 @@ class OrangTuaController extends Controller
 
         $presensi = Presensi::with('siswa')->findOrFail($presensiId);
 
-        // Pastikan siswa adalah anak dari orang tua yang login
-        $isMyChild = $user->children()->where('siswa.id', $presensi->siswa_id)->exists();
+        // Pastikan siswa adalah anak dari wali siswa yang login
+        $isMyChild = $user->academicChildren()->where('siswa.id', $presensi->siswa_id)->exists();
 
         if (!$isMyChild) {
-            return redirect()->route('orang-tua.dashboard')
+            return redirect()->route('wali-siswa.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke data ini.');
         }
 
+        if ((int) $presensi->diinput_oleh !== (int) $user->id) {
+            return redirect()->route('wali-siswa.dashboard')
+                ->with('error', 'Anda tidak memiliki akses ke pengajuan ini.');
+        }
+
         // Cek apakah sudah divalidasi
-        if (str_contains($presensi->keterangan, 'Divalidasi')) {
-            return redirect()->route('orang-tua.presensi.riwayat-izin', $presensi->siswa_id)
+        if ($presensi->status_validasi && $presensi->status_validasi !== 'pending') {
+            return redirect()->route('wali-siswa.presensi.riwayat-izin', $presensi->siswa_id)
                 ->with('error', 'Pengajuan yang sudah divalidasi tidak dapat diedit.');
+        }
+
+        if (!$presensi->siswa->kelas_id) {
+            return redirect()->route('wali-siswa.presensi.riwayat-izin', $presensi->siswa_id)
+                ->with('error', 'Siswa belum memiliki kelas aktif, pengajuan izin belum dapat diperbarui.');
         }
 
         $validated = $request->validate([
@@ -486,19 +605,14 @@ class OrangTuaController extends Controller
             'hapus_bukti' => 'nullable|boolean',
         ]);
 
-        // Extract old bukti path
-        $oldBuktiPath = null;
-        if (preg_match('/\(Bukti: (.+?)\)/', $presensi->keterangan, $matches)) {
-            $oldBuktiPath = $matches[1];
-        }
-
         // Handle bukti
+        $oldBuktiPath = $presensi->bukti_file;
         $buktiFoto = $oldBuktiPath; // Keep old bukti by default
 
         // Hapus bukti lama jika diminta
         if ($request->hapus_bukti) {
-            if ($oldBuktiPath && \Storage::disk('public')->exists($oldBuktiPath)) {
-                \Storage::disk('public')->delete($oldBuktiPath);
+            if ($oldBuktiPath && Storage::disk('public')->exists($oldBuktiPath)) {
+                Storage::disk('public')->delete($oldBuktiPath);
             }
             $buktiFoto = null;
         }
@@ -506,223 +620,201 @@ class OrangTuaController extends Controller
         // Upload bukti baru jika ada
         if ($request->hasFile('bukti')) {
             // Hapus file lama jika ada
-            if ($oldBuktiPath && \Storage::disk('public')->exists($oldBuktiPath)) {
-                \Storage::disk('public')->delete($oldBuktiPath);
+            if ($oldBuktiPath && Storage::disk('public')->exists($oldBuktiPath)) {
+                Storage::disk('public')->delete($oldBuktiPath);
             }
             $buktiFoto = $request->file('bukti')->store('presensi/bukti', 'public');
         }
 
-        // Build keterangan
-        $keterangan = $validated['keterangan'];
-        if ($buktiFoto) {
-            $keterangan .= " (Bukti: $buktiFoto)";
-        }
-        $keterangan .= " - Diajukan oleh orang tua ({$user->name})";
-
         // Update presensi
         $presensi->update([
+            'kelas_id' => $presensi->siswa->kelas_id,
             'status' => $validated['jenis'],
-            'keterangan' => $keterangan,
+            'keterangan' => $validated['keterangan'],
+            'bukti_file' => $buktiFoto,
+            'status_validasi' => 'pending',
+            'diinput_oleh' => $user->id,
         ]);
 
-        return redirect()->route('orang-tua.presensi.riwayat-izin', $presensi->siswa_id)
+        return redirect()->route('wali-siswa.presensi.riwayat-izin', $presensi->siswa_id)
             ->with('success', 'Pengajuan izin berhasil diperbarui.');
     }
 
     /**
-     * Show Midtrans Snap Payment Page
+     * Cetak Invoice Pembayaran Digital
      */
-    public function snapPayment(Request $request, $pembayaranId)
+    public function cetakInvoice($id)
     {
         $user = Auth::user();
 
-        // Get pembayaran with relationships
-        $pembayaran = Pembayaran::with(['siswa', 'tagihan'])
-            ->findOrFail($pembayaranId);
+        // Cari pembayaran UTAMA berdasarkan ID
+        $mainPayment = Pembayaran::with(['tagihan.tahunAjaran', 'siswa.kelas', 'siswa.cabang'])
+            ->find($id);
 
-        // Check if user is the parent of the student
-        $isMyChild = $user->children()->where('siswa.id', $pembayaran->siswa_id)->exists();
-
-        if (!$isMyChild) {
-            abort(403, 'Anda tidak memiliki akses ke halaman ini.');
+        if (!$mainPayment) {
+            abort(404);
         }
 
-        // Check if payment is already rejected/expired or approved
-        if ($pembayaran->status_validasi === 'ditolak') {
-            return redirect()->route('orang-tua.tagihan.anak', $pembayaran->siswa_id)
-                ->with('error', 'Sesi pembayaran telah kadaluarsa. Silakan ajukan pembayaran baru.');
+        // Pastikan akses
+        $siswa = $user->financialChildren()->find($mainPayment->siswa_id);
+        if (!$siswa) {
+            abort(403, 'Akses ditolak.');
         }
 
-        if ($pembayaran->status_validasi === 'disetujui') {
-            return redirect()->route('orang-tua.tagihan.anak', $pembayaran->siswa_id)
-                ->with('success', 'Pembayaran ini sudah berhasil diproses.');
+        // Ambil SEMUA pembayaran dalam satu Order ID yang sama (jika ada)
+        // Jika order_id null/kosong, maka hanya ambil diri sendiri
+        $items = collect([$mainPayment]);
+
+        if (!empty($mainPayment->order_id)) {
+            $items = Pembayaran::with(['tagihan.tahunAjaran'])
+                ->where('order_id', $mainPayment->order_id)
+                ->where('siswa_id', $mainPayment->siswa_id)
+                ->where('payment_gateway', $mainPayment->payment_gateway)
+                ->get();
         }
 
-        // Get snap token from query parameter or regenerate
-        $snapToken = null;
+        // Dynamic school info based on student's branch
+        $cabang = $siswa->cabang;
+        $schoolInfo = [
+            'nama' => $cabang ? $cabang->nama_cabang : config('app.name', 'PKBM INKLUSI SIPADUHOK'),
+            'alamat' => $cabang ? $cabang->alamat : 'Jl. Pendidikan No. 123, Jakarta',
+            'telepon' => $cabang ? $cabang->telepon : '021-12345678',
+            'email' => 'info@sipaduhok.sch.id',
+        ];
 
-        if ($request->has('token')) {
-            try {
-                $snapToken = decrypt($request->query('token'));
-            } catch (\Exception $e) {
-                \Log::error('Failed to decrypt snap token', ['error' => $e->getMessage()]);
-            }
-        }
-
-        // If no token or decryption failed, regenerate token
-        if (!$snapToken) {
-            try {
-                $midtransService = new MidtransService();
-
-                // Build transaction params again
-                $customerDetails = [
-                    'first_name' => $pembayaran->siswa->nama_lengkap,
-                    'email' => $user->email ?? 'noreply@sipaduhok.sch.id',
-                    'phone' => $user->no_hp ?? '08123456789',
-                ];
-
-                $itemDetails = [
-                    [
-                        'id' => 'TAGIHAN-' . $pembayaran->tagihan_id,
-                        'price' => (int) $pembayaran->jumlah_bayar,
-                        'quantity' => 1,
-                        'name' => $pembayaran->tagihan->jenis_tagihan . ' - ' . $pembayaran->tagihan->nama_tagihan,
-                    ]
-                ];
-
-                $transactionParams = $midtransService->buildTransactionParams(
-                    $pembayaran->order_id,
-                    $pembayaran->jumlah_bayar,
-                    $customerDetails,
-                    $itemDetails
-                );
-
-                $snapToken = $midtransService->createSnapToken($transactionParams);
-            } catch (\Exception $e) {
-                \Log::error('Failed to regenerate snap token', [
-                    'error' => $e->getMessage(),
-                    'order_id' => $pembayaran->order_id,
-                    'pembayaran_id' => $pembayaran->id,
-                ]);
-
-                // If token generation fails (possibly due to expiration), redirect with clear message
-                return redirect()->route('orang-tua.tagihan.anak', $pembayaran->siswa_id)
-                    ->with('error', 'Sesi pembayaran telah kadaluarsa atau tidak valid. Silakan ajukan pembayaran baru.');
-            }
-        }
-
-        $midtransService = new MidtransService();
-        $clientKey = $midtransService->isConfigured()
-            ? \App\Models\InfoPembayaran::getInstance()->midtrans_client_key
-            : null;
-
-        return view('orang-tua.pembayaran.snap', compact('pembayaran', 'snapToken', 'clientKey'));
+        return view('wali-siswa.tagihan.invoice', [
+            'pembayaran' => $mainPayment, // Menggunakan payment pertama sebagai header info
+            'items' => $items,            // Mengirim collection items untuk tabel
+            'siswa' => $siswa,
+            'schoolInfo' => $schoolInfo
+        ]);
     }
 
     /**
-     * Handle Midtrans Finish/Success Redirect
+     * Request download rapor (wali siswa).
      */
-    public function snapFinish(Request $request)
+    public function requestDownloadRapor(Request $request, $raporId)
     {
-        $orderId = $request->query('order_id');
-        $statusCode = $request->query('status_code');
-        $transactionStatus = $request->query('transaction_status');
-
-        \Log::info('Midtrans Snap Finish Redirect', [
-            'order_id' => $orderId,
-            'status_code' => $statusCode,
-            'transaction_status' => $transactionStatus,
+        $request->validate([
+            'alasan' => 'nullable|string|max:500',
         ]);
 
-        // Find pembayaran by order_id
-        $pembayaran = Pembayaran::where('order_id', $orderId)->first();
+        $user = Auth::user();
+        $rapor = Rapor::where('status', 'diterbitkan')->findOrFail($raporId);
 
-        if (!$pembayaran) {
-            \Log::error('Pembayaran not found in snapFinish', ['order_id' => $orderId]);
-
-            return redirect()->route('orang-tua.dashboard')
-                ->with('error', 'Data pembayaran tidak ditemukan. Order ID: ' . $orderId);
+        // Verify parent-child relationship
+        $siswa = $user->academicChildren()->find($rapor->siswa_id);
+        if (!$siswa) {
+            return back()->with('error', 'Anda tidak memiliki akses ke rapor ini.');
         }
 
-        // Update status if webhook hasn't been called yet (fallback)
-        $midtransService = new MidtransService();
-        $newStatus = $midtransService->mapTransactionStatus($transactionStatus);
-        $oldStatus = $pembayaran->status_validasi;
-
-        // Only update if webhook hasn't updated it yet
-        if ($oldStatus === 'pending' && $newStatus !== 'pending') {
-            $pembayaran->update([
-                'status_validasi' => $newStatus,
-                'tanggal_validasi' => $newStatus === 'disetujui' ? now() : null,
-            ]);
-
-            // Create audit log for bendahara tracking
-            \App\Models\FinancialAuditLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'update_status',
-                'model_type' => 'Pembayaran',
-                'model_id' => $pembayaran->id,
-                'old_values' => json_encode(['status_validasi' => $oldStatus]),
-                'new_values' => json_encode(['status_validasi' => $newStatus]),
-                'description' => "Pembayaran digital {$orderId} status updated from redirect (fallback): {$transactionStatus} → {$newStatus}",
-                'ip_address' => request()->ip(),
-                'user_agent' => request()->userAgent(),
-            ]);
-
-            // Auto-update status tagihan if payment approved
-            if ($newStatus === 'disetujui') {
-                $pembayaran->tagihan->updateStatusBayar();
-
-                \Log::info('Tagihan status auto-updated from snapFinish', [
-                    'tagihan_id' => $pembayaran->tagihan_id,
-                    'new_tagihan_status' => $pembayaran->tagihan->fresh()->status,
-                ]);
-            }
-
-            \Log::info('Pembayaran status updated from snapFinish', [
-                'pembayaran_id' => $pembayaran->id,
-                'order_id' => $orderId,
-                'old_status' => $oldStatus,
-                'new_status' => $newStatus,
-            ]);
+        if (!$siswa->hasFullRaporAccess()) {
+            return back()->with('error', 'Akses rapor belum dibuka. Rapor harus divalidasi oleh Bendahara, Wali Kelas, dan Ketua PKBM.');
         }
 
-        // Redirect to tagihan page with appropriate message
-        if ($transactionStatus === 'settlement' || $transactionStatus === 'capture') {
-            return redirect()->route('orang-tua.tagihan.anak', $pembayaran->siswa_id)
-                ->with('success', 'Pembayaran berhasil! Transaksi telah dikonfirmasi.');
-        } elseif ($transactionStatus === 'pending') {
-            return redirect()->route('orang-tua.tagihan.anak', $pembayaran->siswa_id)
-                ->with('info', 'Pembayaran Anda sedang diproses. Mohon tunggu konfirmasi dari bank.');
-        } else {
-            return redirect()->route('orang-tua.tagihan.anak', $pembayaran->siswa_id)
-                ->with('warning', 'Pembayaran dibatalkan atau gagal. Status: ' . $transactionStatus);
+        // Check if already has pending request
+        $existing = RequestDownloadRapor::where('rapor_id', $raporId)
+            ->where('user_id', $user->id)
+            ->where('status', 'menunggu')
+            ->exists();
+
+        if ($existing) {
+            return back()->with('info', 'Anda sudah memiliki permintaan download yang sedang diproses.');
         }
+
+        // Check if already has active download token
+        $activeToken = RequestDownloadRapor::where('rapor_id', $raporId)
+            ->where('user_id', $user->id)
+            ->where('status', 'disetujui')
+            ->where('download_expired_at', '>', now())
+            ->exists();
+
+        if ($activeToken) {
+            return back()->with('info', 'Anda masih memiliki link download yang aktif.');
+        }
+
+        $downloadRequest = RequestDownloadRapor::create([
+            'rapor_id' => $raporId,
+            'user_id' => $user->id,
+            'siswa_id' => $rapor->siswa_id,
+            'alasan' => $request->alasan,
+            'tanggal_request' => now(),
+        ]);
+
+        // Notify Wali Kelas
+        $downloadRequest->load(['siswa.kelas', 'user']);
+        app(\App\Services\NotificationService::class)->notifyRequestDownloadRapor($downloadRequest);
+
+        return back()->with('success', 'Permintaan download rapor berhasil dikirim. Menunggu persetujuan.');
     }
 
     /**
-     * Generate kode pembayaran unik
-     * Format: PAY-YYYYMMDD-XXXXX
+     * Download rapor via approved token.
      */
-    private function generateKodePembayaran()
+    public function downloadRapor($token)
     {
-        $prefix = 'PAY';
-        $date = now()->format('Ymd');
+        $user = Auth::user();
 
-        // Get last payment code for today
-        $lastPayment = \App\Models\Pembayaran::whereDate('created_at', now())
-            ->orderBy('id', 'desc')
+        $request = RequestDownloadRapor::where('download_token', $token)
+            ->where('user_id', $user->id)
+            ->where('status', 'disetujui')
+            ->with('rapor.siswa')
             ->first();
 
-        if ($lastPayment && preg_match('/PAY-\d{8}-(\d{5})/', $lastPayment->kode_pembayaran, $matches)) {
-            $lastNumber = intval($matches[1]);
-            $newNumber = $lastNumber + 1;
-        } else {
-            $newNumber = 1;
+        if (!$request) {
+            return redirect()->route('wali-siswa.dashboard')->with('error', 'Link download tidak valid.');
         }
 
-        $sequence = str_pad($newNumber, 5, '0', STR_PAD_LEFT);
+        if ($request->isExpired()) {
+            return redirect()->route('wali-siswa.dashboard')->with('error', 'Link download sudah kadaluarsa.');
+        }
 
-        return "{$prefix}-{$date}-{$sequence}";
+        $siswa = $user->academicChildren()->find($request->siswa_id);
+        if (! $siswa) {
+            return redirect()->route('wali-siswa.dashboard')->with('error', 'Anda tidak memiliki akses ke data siswa ini.');
+        }
+
+        $rapor = $request->rapor;
+        if (! $rapor
+            || $rapor->status !== 'diterbitkan'
+            || (int) $rapor->siswa_id !== (int) $request->siswa_id) {
+            return redirect()->route('wali-siswa.dashboard')->with('error', 'Rapor tersebut sudah tidak tersedia.');
+        }
+
+        if (! $siswa->hasFullRaporAccess()) {
+            return redirect()->route('wali-siswa.dashboard')
+                ->with('error', 'Akses rapor sudah ditutup. Silakan hubungi sekolah untuk informasi lebih lanjut.');
+        }
+
+        // Render rapor to PDF (reuse existing preview view)
+        $viewName = $rapor->jenis_rapor === 'tengah_semester'
+            ? 'wali-kelas.rapor.print-pts'
+            : 'wali-kelas.rapor.print-pas';
+
+        $rapor->load(['siswa.kelas.waliKelas', 'tahunAjaran', 'raporNilai.mataPelajaran', 'raporNilai.nilai', 'kegiatanEkstra']);
+
+        // Return printable view (user can Ctrl+P from browser)
+        return view($viewName, compact('rapor'));
+    }
+
+    /** @param list<int> $studentIds */
+    private function syncPendingDigitalPayments(array $studentIds): void
+    {
+        $orderIds = Pembayaran::query()
+            ->whereIn('siswa_id', $studentIds)
+            ->where('payment_gateway', 'paywuz')
+            ->where('status_validasi', 'pending')
+            ->whereNotNull('order_id')
+            ->distinct()
+            ->pluck('order_id');
+
+        if ($orderIds->isEmpty()) {
+            return;
+        }
+
+        $service = app(PaywuzPaymentStatusService::class);
+        foreach ($orderIds as $orderId) {
+            $service->sync((string) $orderId);
+        }
     }
 }

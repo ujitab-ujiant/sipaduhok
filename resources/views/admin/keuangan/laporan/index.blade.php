@@ -1,342 +1,75 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Laporan Pembayaran')
 @section('page-title', 'Laporan Pembayaran Bulanan')
 @section('page-subtitle', 'Rekap pembayaran periode ' . $bulanList[$bulan] . ' ' . $tahun)
 
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-/* === STYLE STAT CARD VIBRANT === */
-.stat-card {
-    padding: 24px;
-    border-radius: 12px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-    transition: transform 0.2s;
-    height: 100%;
-    color: white;
-    border: none;
-}
-
-.stat-card:hover {
-    transform: translateY(-5px);
-}
-
-.stat-content {
-    position: relative;
-    z-index: 2;
-}
-
-.stat-title {
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    opacity: 0.9;
-    margin-bottom: 8px;
-}
-
-.stat-number {
-    font-size: 22px;
-    font-weight: 700;
-    margin-bottom: 4px;
-    line-height: 1.2;
-}
-
-.stat-desc {
-    font-size: 13px;
-    opacity: 0.8;
-}
-
-.stat-icon-bg {
-    position: absolute;
-    right: 15px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 60px;
-    opacity: 0.15;
-    z-index: 1;
-}
-
-/* Gradients */
-.bg-gradient-blue { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.bg-gradient-green { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-.bg-gradient-purple { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); }
-.bg-gradient-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-
-/* Table & UI */
-.table thead th {
-    background: #f8f9fc;
-    color: #4e73df;
-    font-weight: 700;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    border-bottom: 2px solid #e3e6f0;
-}
-
-.chart-bar {
-    background: linear-gradient(to top, #4e73df, #224abe);
-    border-radius: 4px 4px 0 0;
-    transition: height 0.5s ease;
-    min-height: 2px;
-}
-
-.currency-font { font-family: 'Nunito', sans-serif; font-weight: 700; }
-</style>
-@endsection
-
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-<div class="container-fluid px-0">
+@php
+    $laporanRoute = request()->routeIs('bendahara.*') ? 'bendahara.laporan' : 'admin.keuangan.laporan';
+    $methodLabels = ['tunai' => 'Tunai', 'transfer' => 'Direct Transfer', 'paywuz' => 'Kanal Pembayaran'];
+    $classOptions = $kelasList->map(fn ($kelas) => [
+        'id' => (string) $kelas->id,
+        'name' => $kelas->nama_kelas,
+        'level' => $kelas->jenjang,
+        'branchId' => (string) $kelas->cabang_id,
+        'branch' => $kelas->cabang->nama_cabang ?? 'Cabang belum diatur',
+    ])->values();
+    $maxDaily = max(1, (float) $pembayaranPerHari->max());
+@endphp
 
-    {{-- FILTER SECTION --}}
-    <div class="card shadow mb-4">
-        <div class="card-body">
-            <form action="{{ route('admin.keuangan.laporan.index') }}" method="GET" class="row align-items-end">
-                <div class="col-md-2 mb-2">
-                    <label class="small fw-bold">BULAN</label>
-                    <select name="bulan" class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                        @foreach($bulanList as $key => $nama)
-                            <option value="{{ $key }}" {{ $bulan == $key ? 'selected' : '' }}>{{ $nama }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-2 mb-2">
-                    <label class="small fw-bold">TAHUN</label>
-                    <select name="tahun" class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                        @for($y = date('Y'); $y >= date('Y') - 5; $y--)
-                            <option value="{{ $y }}" {{ $tahun == $y ? 'selected' : '' }}>{{ $y }}</option>
-                        @endfor
-                    </select>
-                </div>
-                <div class="col-md-3 mb-2">
-                    <label class="small fw-bold">KELAS</label>
-                    <select name="kelas_id" class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                        <option value="">Semua Kelas</option>
-                        @foreach($kelasList as $kelas)
-                            <option value="{{ $kelas->id }}" {{ request('kelas_id') == $kelas->id ? 'selected' : '' }}>
-                                {{ $kelas->nama_kelas }} ({{ $kelas->jenjang }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-2 mb-2">
-                    <label class="small fw-bold">METODE</label>
-                    <select name="metode" class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                        <option value="">Semua Metode</option>
-                        <option value="tunai" {{ request('metode') == 'tunai' ? 'selected' : '' }}>Tunai</option>
-                        <option value="transfer" {{ request('metode') == 'transfer' ? 'selected' : '' }}>Transfer</option>
-                        <option value="midtrans" {{ request('metode') == 'midtrans' ? 'selected' : '' }}>Midtrans</option>
-                    </select>
-                </div>
-                <div class="col-md-3 mb-2 text-end">
-                    <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm fw-bold">
-                        <i class="fas fa-filter me-1"></i> Filter
-                    </button>
-                    <a href="{{ route('admin.keuangan.laporan.cetak', request()->query()) }}" target="_blank" class="btn btn-success btn-sm px-3 shadow-sm fw-bold">
-                        <i class="fas fa-print me-1"></i> Cetak
-                    </a>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- STATS GRID --}}
-    <div class="row mb-4">
-        <div class="col-xl-3 col-md-6 mb-3">
-            <div class="stat-card bg-gradient-green">
-                <div class="stat-content">
-                    <div class="stat-title">Total Pembayaran</div>
-                    <div class="stat-number">Rp {{ number_format($totalPembayaran, 0, ',', '.') }}</div>
-                    <div class="stat-desc">{{ $bulanList[$bulan] }} {{ $tahun }}</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-wallet"></i></div>
+<div
+    data-finance-report-index
+    class="min-w-0 w-full space-y-5"
+    x-data="{
+        classes: @js($classOptions),
+        branch: @js((string) request('cabang_id', '')),
+        level: @js((string) request('jenjang', '')),
+        classFilter: @js((string) request('kelas_id', '')),
+        get availableLevels() { return [...new Set(this.classes.filter(item => !this.branch || item.branchId === this.branch).map(item => item.level))].sort(); },
+        get availableClasses() { return this.classes.filter(item => (!this.branch || item.branchId === this.branch) && (!this.level || item.level === this.level)); },
+        resetLevel() { this.level = ''; this.classFilter = ''; },
+        resetClass() { this.classFilter = ''; }
+    }"
+>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 p-4 sm:p-5"><div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fas fa-sliders-h"></i></span><div><h2 class="text-lg font-extrabold text-slate-950">Filter laporan</h2><p class="mt-1 text-sm text-slate-500">Saring periode, kanal pembayaran, dan lokasi sekolah.</p></div></div></header>
+        <form action="{{ route($laporanRoute.'.index') }}" method="GET" class="p-4 sm:p-5">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                <label><span class="mb-1 block text-xs font-bold text-slate-600">Tahun</span><select name="tahun" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100">@for($year = date('Y'); $year >= date('Y') - 5; $year--)<option value="{{ $year }}" @selected($tahun == $year)>{{ $year }}</option>@endfor</select></label>
+                <label><span class="mb-1 block text-xs font-bold text-slate-600">Bulan</span><select name="bulan" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100">@foreach($bulanList as $key => $nama)<option value="{{ $key }}" @selected($bulan == $key)>{{ $nama }}</option>@endforeach</select></label>
+                <label><span class="mb-1 block text-xs font-bold text-slate-600">Metode</span><select name="metode" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"><option value="">Semua metode</option><option value="tunai" @selected(request('metode') === 'tunai')>Tunai</option><option value="transfer" @selected(request('metode') === 'transfer')>Direct Transfer</option><option value="paywuz" @selected(request('metode') === 'paywuz')>Kanal Pembayaran</option></select></label>
+                <label><span class="mb-1 block text-xs font-bold text-slate-600">Cabang</span><select name="cabang_id" x-model="branch" @change="resetLevel" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"><option value="">Semua cabang</option>@foreach($cabangList as $cabang)<option value="{{ $cabang->id }}">{{ $cabang->nama_cabang }}</option>@endforeach</select></label>
+                <label><span class="mb-1 block text-xs font-bold text-slate-600">Jenjang</span><select name="jenjang" x-model="level" @change="resetClass" :disabled="!branch" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none disabled:bg-slate-100 disabled:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"><option value="">Semua jenjang</option><template x-for="item in availableLevels" :key="item"><option :value="item" x-text="item"></option></template></select></label>
+                <label><span class="mb-1 block text-xs font-bold text-slate-600">Kelas</span><select name="kelas_id" x-model="classFilter" :disabled="!level" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none disabled:bg-slate-100 disabled:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100"><option value="">Semua kelas</option><template x-for="item in availableClasses" :key="item.id"><option :value="item.id" x-text="`${item.name} · ${item.level} · ${item.branch}`"></option></template></select></label>
             </div>
-        </div>
-        <div class="col-xl-3 col-md-6 mb-3">
-            <div class="stat-card bg-gradient-blue">
-                <div class="stat-content">
-                    <div class="stat-title">Jumlah Transaksi</div>
-                    <div class="stat-number">{{ $jumlahTransaksi }}</div>
-                    <div class="stat-desc">Transaksi Disetujui</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-exchange-alt"></i></div>
-            </div>
-        </div>
-        <div class="col-xl-3 col-md-6 mb-3">
-            <div class="stat-card bg-gradient-purple">
-                <div class="stat-content">
-                    <div class="stat-title">Total Tunai</div>
-                    <div class="stat-number">Rp {{ number_format($totalTunai, 0, ',', '.') }}</div>
-                    <div class="stat-desc">{{ $jumlahTunai }} Transaksi Kasir</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-money-bill-wave"></i></div>
-            </div>
-        </div>
-        <div class="col-xl-3 col-md-6 mb-3">
-            <div class="stat-card bg-gradient-orange">
-                <div class="stat-content">
-                    <div class="stat-title">Transfer & Digital</div>
-                    <div class="stat-number">Rp {{ number_format($totalNonTunai, 0, ',', '.') }}</div>
-                    <div class="stat-desc">{{ $jumlahNonTunai }} Transaksi Online</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-university"></i></div>
-            </div>
-        </div>
-    </div>
-
-    {{-- CHART VISUAL --}}
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 bg-white">
-            <h6 class="m-0 fw-bold text-primary"><i class="fas fa-chart-bar me-2 text-info"></i>Grafik Arus Kas Harian</h6>
-        </div>
-        <div class="card-body">
-            <div class="d-flex align-items-end justify-content-between" style="height: 180px; padding: 10px 0;">
-                @foreach($pembayaranPerHari as $hari => $jumlah)
-                    @php
-                        $maxJumlah = $pembayaranPerHari->max() ?: 1;
-                        $height = ($jumlah / $maxJumlah) * 100;
-                    @endphp
-                    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; padding: 0 2px;">
-                        <div class="chart-bar w-100 shadow-sm" style="height: {{ $height }}%;" 
-                             title="Tanggal {{ $hari }}: Rp {{ number_format($jumlah, 0, ',', '.') }}"></div>
-                        <span style="font-size: 9px; font-weight: 700; color: #4e73df; margin-top: 5px;">{{ $hari }}</span>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    </div>
-
-    {{-- DETAIL TABLE --}}
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 bg-white d-flex flex-row align-items-center justify-content-between">
-            <h6 class="m-0 fw-bold text-primary"><i class="fas fa-receipt me-2"></i>Rincian Transaksi Pembayaran</h6>
-            <span class="badge bg-info px-3 py-2 fw-bold shadow-sm">{{ $pembayaran->total() }} TRANSAKSI</span>
-        </div>
-        <div class="card-body p-0">
-            @if($pembayaran->count() > 0)
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead>
-                            <tr>
-                                <th class="text-center" width="50">No</th>
-                                <th>Tanggal</th>
-                                <th>Kode</th>
-                                <th>Nama Siswa</th>
-                                <th>Kelas</th>
-                                <th>Jenis Tagihan</th>
-                                <th>Jumlah</th>
-                                <th>Metode</th>
-                                <th>Validator</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($pembayaran as $index => $bayar)
-                                <tr>
-                                    <td class="text-center align-middle fw-bold text-gray-600">{{ $pembayaran->firstItem() + $index }}</td>
-                                    <td class="align-middle small fw-bold">{{ $bayar->tanggal_bayar->format('d/m/Y') }}</td>
-                                    <td class="align-middle"><code class="fw-bold text-primary">{{ $bayar->kode_pembayaran }}</code></td>
-                                    <td class="align-middle">
-                                        <div class="fw-bold text-gray-900">{{ $bayar->siswa->nama_lengkap ?? '-' }}</div>
-                                        <small class="text-muted fw-bold">{{ $bayar->siswa->nisn ?? '-' }}</small>
-                                    </td>
-                                    <td class="align-middle text-uppercase small fw-bold">{{ $bayar->siswa->kelas->nama_kelas ?? '-' }}</td>
-                                    <td class="align-middle small fw-bold text-muted">
-                                        @if($bayar->tagihan)
-                                            {{ $jenisTagihan[$bayar->tagihan->jenis_tagihan] ?? ucwords(str_replace('_', ' ', $bayar->tagihan->jenis_tagihan)) }}
-                                        @else
-                                            -
-                                        @endif
-                                    </td>
-                                    <td class="align-middle currency-font text-dark">Rp {{ number_format($bayar->jumlah_bayar, 0, ',', '.') }}</td>
-                                    <td class="align-middle">
-                                        @if($bayar->metode_pembayaran === 'tunai')
-                                            <span class="badge bg-primary px-2 py-1 shadow-sm fw-bold">TUNAI</span>
-                                        @elseif($bayar->metode_pembayaran === 'transfer')
-                                            <span class="badge bg-warning px-2 py-1 shadow-sm fw-bold text-white">TRANSFER</span>
-                                        @else
-                                            <span class="badge bg-success px-2 py-1 shadow-sm fw-bold">MIDTRANS</span>
-                                        @endif
-                                    </td>
-                                    <td class="align-middle small fw-bold text-gray-700">
-                                        <i class="fas fa-user-check me-1 text-success"></i>{{ $bayar->validator->name ?? '-' }}
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot class="bg-light fw-bold text-dark border-top">
-                            <tr>
-                                <td colspan="6" class="text-end py-3 pe-4">TOTAL HALAMAN INI:</td>
-                                <td class="currency-font text-primary">Rp {{ number_format($pembayaran->sum('jumlah_bayar'), 0, ',', '.') }}</td>
-                                <td colspan="2"></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-                <div class="px-4 py-3 bg-light border-top">
-                    {{ $pembayaran->withQueryString()->links() }}
-                </div>
-            @else
-                <div class="text-center py-5 text-muted">
-                    <i class="fas fa-folder-open fa-3x mb-3 text-gray-200"></i>
-                    <p>Tidak ada transaksi yang ditemukan pada periode ini.</p>
-                </div>
+            <div class="mt-4 grid grid-cols-3 gap-2 sm:flex sm:items-center"><button type="submit" class="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-600 px-2 text-[11px] font-bold text-white hover:bg-brand-700 sm:px-4 sm:text-sm"><i class="fas fa-filter"></i>Terapkan</button><a href="{{ route($laporanRoute.'.index') }}" class="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 px-2 text-[11px] font-bold text-slate-700 no-underline hover:bg-slate-50 sm:px-4 sm:text-sm"><i class="fas fa-undo"></i>Reset</a><a href="{{ route($laporanRoute.'.cetak', request()->query()) }}" target="_blank" class="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-2 text-[11px] font-bold text-emerald-700 no-underline hover:bg-emerald-100 sm:ml-auto sm:px-4 sm:text-sm"><i class="fas fa-print"></i><span>Cetak<span class="hidden min-[360px]:inline"> laporan</span></span></a></div>
+            @if(request('cabang_id') || request('jenjang') || request('kelas_id') || request('metode'))
+                <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4"><span class="text-xs font-bold text-slate-500">Filter aktif:</span>@if(request('metode'))<span class="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">{{ $methodLabels[request('metode')] ?? ucfirst(request('metode')) }}</span>@endif @if(request('cabang_id'))@php $branchName = $cabangList->firstWhere('id', request('cabang_id'))?->nama_cabang; @endphp @if($branchName)<span class="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">{{ $branchName }}</span>@endif @endif @if(request('jenjang'))<span class="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">{{ request('jenjang') }}</span>@endif @if(request('kelas_id'))@php $className = $kelasList->firstWhere('id', request('kelas_id'))?->nama_kelas; @endphp @if($className)<span class="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">{{ $className }}</span>@endif @endif</div>
             @endif
-        </div>
-    </div>
+        </form>
+    </section>
 
-    {{-- METHOD SUMMARY GRID --}}
-    <div class="row">
-        <div class="col-md-4 mb-4">
-            <div class="card border-start border-primary border-4 shadow h-100 py-2 bg-light">
-                <div class="card-body">
-                    <div class="row g-0 align-items-center">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-primary text-uppercase mb-1">Kasir (Tunai)</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800">Rp {{ number_format($totalTunai, 0, ',', '.') }}</div>
-                            <div class="text-xs text-muted mt-1">{{ $jumlahTunai }} Transaksi</div>
-                        </div>
-                        <div class="col-auto"><i class="fas fa-money-bill fa-2x text-gray-300"></i></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card border-start border-warning border-4 shadow h-100 py-2 bg-light">
-                <div class="card-body">
-                    <div class="row g-0 align-items-center">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-warning text-uppercase mb-1">Manual Transfer</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800">Rp {{ number_format($totalTransfer, 0, ',', '.') }}</div>
-                            <div class="text-xs text-muted mt-1">{{ $jumlahTransfer }} Transaksi</div>
-                        </div>
-                        <div class="col-auto"><i class="fas fa-university fa-2x text-gray-300"></i></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card border-start border-success border-4 shadow h-100 py-2 bg-light">
-                <div class="card-body">
-                    <div class="row g-0 align-items-center">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-success text-uppercase mb-1">Payment Gateway</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800">Rp {{ number_format($totalMidtrans, 0, ',', '.') }}</div>
-                            <div class="text-xs text-muted mt-1">{{ $jumlahMidtrans }} Transaksi</div>
-                        </div>
-                        <div class="col-auto"><i class="fas fa-credit-card fa-2x text-gray-300"></i></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <section class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:items-start sm:justify-between sm:gap-x-3"><div class="contents sm:block sm:min-w-0"><span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Total pembayaran</span><strong class="col-span-2 mt-2 block break-words leading-tight text-base tabular-nums text-slate-950 sm:text-xl">Rp {{ number_format($totalPembayaran, 0, ',', '.') }}</strong></div><span class="col-start-2 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><i class="fas fa-wallet"></i></span></div><p class="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">{{ $bulanList[$bulan] }} {{ $tahun }}</p></article>
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:items-start sm:justify-between sm:gap-x-3"><div class="contents sm:block sm:min-w-0"><span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Transaksi</span><strong class="col-span-2 mt-2 block text-xl text-slate-950">{{ $jumlahTransaksi }}</strong></div><span class="col-start-2 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><i class="fas fa-exchange-alt"></i></span></div><p class="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">Pembayaran disetujui</p></article>
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:items-start sm:justify-between sm:gap-x-3"><div class="contents sm:block sm:min-w-0"><span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pembayaran tunai</span><strong class="col-span-2 mt-2 block break-words leading-tight text-base tabular-nums text-slate-950 sm:text-xl">Rp {{ number_format($totalTunai, 0, ',', '.') }}</strong></div><span class="col-start-2 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><i class="fas fa-money-bill-wave"></i></span></div><p class="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">{{ $jumlahTunai }} transaksi kasir</p></article>
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:items-start sm:justify-between sm:gap-x-3"><div class="contents sm:block sm:min-w-0"><span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Pembayaran daring</span><strong class="col-span-2 mt-2 block break-words leading-tight text-base tabular-nums text-slate-950 sm:text-xl">Rp {{ number_format($totalNonTunai, 0, ',', '.') }}</strong></div><span class="col-start-2 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700"><i class="fas fa-university"></i></span></div><p class="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">{{ $jumlahNonTunai }} transaksi daring</p></article>
+    </section>
 
-</div>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><header class="border-b border-slate-200 p-4 sm:p-5"><div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700"><i class="fas fa-chart-column"></i></span><div><h2 class="text-lg font-extrabold text-slate-950">Arus kas harian</h2><p class="mt-1 text-sm text-slate-500">Perbandingan pembayaran yang disetujui setiap tanggal.</p></div></div></header><div class="overflow-x-auto p-4 sm:p-5"><div class="flex h-52 min-w-[720px] items-end gap-2 border-b border-slate-200 px-1">@foreach($pembayaranPerHari as $day => $amount)@php $height = $amount > 0 ? max(5, round(($amount / $maxDaily) * 100, 2)) : 2; @endphp<div class="group flex h-full min-w-4 flex-1 flex-col items-center justify-end" title="Tanggal {{ $day }}: Rp {{ number_format($amount, 0, ',', '.') }}"><span class="mb-1 hidden whitespace-nowrap rounded bg-slate-900 px-1.5 py-1 text-[9px] text-white group-hover:block">Rp {{ number_format($amount, 0, ',', '.') }}</span><svg viewBox="0 0 20 100" preserveAspectRatio="none" class="min-h-0 w-full flex-1 text-brand-500" aria-hidden="true"><rect x="1" y="{{ 100 - $height }}" width="18" height="{{ $height }}" rx="2" class="fill-current"></rect></svg><span class="mt-2 text-[9px] font-semibold text-slate-500">{{ $day }}</span></div>@endforeach</div></div></section>
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 sm:p-5"><div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><i class="fas fa-receipt"></i></span><div><h2 class="text-lg font-extrabold text-slate-950">Rincian transaksi</h2><p class="mt-1 text-sm text-slate-500">Pembayaran tervalidasi pada periode terpilih.</p></div></div><span class="rounded-xl bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700">{{ $pembayaran->total() }} transaksi</span></header>
+        @if($pembayaran->count())
+            <div class="divide-y divide-slate-100 lg:hidden">@foreach($pembayaran as $index => $payment)<article id="m-{{ $loop->iteration }}" class="p-4"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><strong class="block text-sm text-slate-950">{{ $payment->siswa->nama_lengkap ?? '-' }}</strong><span class="mt-1 block text-xs text-slate-500">{{ $payment->tanggal_bayar->format('d/m/Y') }} · {{ $payment->siswa->kelas->nama_kelas ?? '-' }} · {{ $payment->siswa->cabang->nama_cabang ?? '-' }}</span></div><strong class="shrink-0 text-sm tabular-nums text-slate-950">Rp {{ number_format($payment->jumlah_bayar, 0, ',', '.') }}</strong></div><div class="mt-3 flex flex-wrap items-center gap-2"><x-payment-method-badge :payment="$payment" /><span class="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">{{ $payment->kode_pembayaran }}</span><span class="text-[10px] text-slate-500">{{ $payment->validator->name ?? 'Validator -' }}</span></div></article>@endforeach</div>
+            <div class="hidden overflow-x-auto lg:block"><table class="w-full table-fixed border-collapse text-left"><colgroup><col class="w-12"><col class="w-24"><col class="w-32"><col class="w-[20%]"><col class="w-[10%]"><col class="w-[18%]"><col class="w-32"><col class="w-36"><col class="w-[13%]"></colgroup><thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3 text-center">No</th><th class="px-3 py-3">Tanggal</th><th class="px-3 py-3">Kode</th><th class="px-3 py-3">Siswa</th><th class="px-3 py-3">Kelas</th><th class="px-3 py-3">Jenis tagihan</th><th class="px-3 py-3 text-right">Jumlah</th><th class="px-3 py-3 text-center">Metode</th><th class="px-3 py-3">Validator</th></tr></thead><tbody class="divide-y divide-slate-100">@foreach($pembayaran as $index => $payment)<tr id="d-{{ $loop->iteration }}" class="hover:bg-slate-50"><td class="px-3 py-4 text-center text-xs text-slate-500">{{ $pembayaran->firstItem() + $index }}</td><td class="px-3 py-4 text-xs font-semibold text-slate-700">{{ $payment->tanggal_bayar->format('d/m/Y') }}</td><td class="px-3 py-4"><code class="text-[10px] font-bold text-brand-700">{{ $payment->kode_pembayaran }}</code></td><td class="px-3 py-4"><strong class="block truncate text-sm text-slate-950">{{ $payment->siswa->nama_lengkap ?? '-' }}</strong><span class="mt-1 block truncate text-xs text-slate-500">{{ $payment->siswa->nisn ?? '-' }}</span></td><td class="px-3 py-4 text-xs font-semibold text-slate-700">{{ $payment->siswa->kelas->nama_kelas ?? '-' }}</td><td class="px-3 py-4 text-xs text-slate-600">{{ $payment->tagihan ? ($jenisTagihan[$payment->tagihan->jenis_tagihan] ?? ucwords(str_replace('_', ' ', $payment->tagihan->jenis_tagihan))) : '-' }}</td><td class="px-3 py-4 text-right text-sm font-extrabold tabular-nums text-slate-950">Rp {{ number_format($payment->jumlah_bayar, 0, ',', '.') }}</td><td class="px-3 py-4 text-center"><x-payment-method-badge :payment="$payment" /></td><td class="px-3 py-4 text-xs font-semibold text-slate-700"><i class="fas fa-user-check mr-1 text-emerald-600"></i>{{ $payment->validator->name ?? '-' }}</td></tr>@endforeach</tbody><tfoot><tr class="bg-slate-50"><td colspan="6" class="px-3 py-3 text-right text-xs font-bold text-slate-600">Total halaman</td><td class="px-3 py-3 text-right text-sm font-extrabold tabular-nums text-brand-700">Rp {{ number_format($pembayaran->sum('jumlah_bayar'), 0, ',', '.') }}</td><td colspan="2"></td></tr></tfoot></table></div>
+            <x-cleanflow.muat-lagi :items="$pembayaran" />
+        @else
+            <div class="flex min-h-60 flex-col items-center justify-center p-8 text-center"><span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-xl text-slate-400"><i class="fas fa-folder-open"></i></span><h3 class="mt-4 text-base font-extrabold text-slate-950">Belum ada transaksi</h3><p class="mt-1 text-sm text-slate-500">Tidak ada pembayaran disetujui pada periode dan filter ini.</p></div>
+        @endif
+    </section>
+
+    <section class="grid gap-3 md:grid-cols-3"><article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><span class="text-[10px] font-bold uppercase text-slate-500">Kasir (tunai)</span><strong class="mt-2 block text-lg tabular-nums text-slate-950">Rp {{ number_format($totalTunai, 0, ',', '.') }}</strong><p class="mt-1 text-xs text-slate-500">{{ $jumlahTunai }} transaksi</p></article><article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><span class="text-[10px] font-bold uppercase text-slate-500">Direct Transfer</span><strong class="mt-2 block text-lg tabular-nums text-slate-950">Rp {{ number_format($totalTransfer, 0, ',', '.') }}</strong><p class="mt-1 text-xs text-slate-500">{{ $jumlahTransfer }} transaksi</p></article><article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><span class="text-[10px] font-bold uppercase text-slate-500">Kanal Pembayaran</span><strong class="mt-2 block text-lg tabular-nums text-slate-950">Rp {{ number_format($totalDigital, 0, ',', '.') }}</strong><p class="mt-1 text-xs text-slate-500">{{ $jumlahDigital }} transaksi</p></article></section>
 </div>
 @endsection

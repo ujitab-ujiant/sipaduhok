@@ -8,195 +8,58 @@
 @endsection
 
 @section('content')
-<style>
-    .materi-card {
-        background: white;
-        border-radius: 12px;
-        padding: 30px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-    }
-    .materi-header {
-        border-bottom: 2px solid #e5e7eb;
-        padding-bottom: 20px;
-        margin-bottom: 25px;
-    }
-    .materi-meta {
-        display: flex;
-        gap: 20px;
-        flex-wrap: wrap;
-        margin-top: 15px;
-    }
-    .meta-item {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: #666;
-        font-size: 14px;
-    }
-    .meta-item i {
-        color: #165fac;
-    }
-    .file-preview {
-        background: #f9fafb;
-        border: 2px dashed #d1d5db;
-        border-radius: 12px;
-        padding: 40px;
-        text-align: center;
-        margin: 25px 0;
-    }
-    .file-icon {
-        font-size: 64px;
-        color: #165fac;
-        margin-bottom: 15px;
-    }
-    .download-btn {
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-        padding: 12px 32px;
-        border-radius: 8px;
-        font-weight: 600;
-        text-decoration: none;
-        display: inline-block;
-        transition: all 0.3s;
-    }
-    .download-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 16px rgba(16, 185, 129, 0.3);
-        color: white;
-    }
-    .content-section {
-        background: white;
-        padding: 25px;
-        border-radius: 8px;
-        border-left: 4px solid #165fac;
-        margin: 20px 0;
-    }
-</style>
+<div class="min-w-0 w-full space-y-4">
+    <nav class="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-slate-500" aria-label="Breadcrumb">
+        <a href="{{ route('siswa.lms.dashboard') }}" class="inline-flex items-center gap-1.5 no-underline hover:text-indigo-700"><i class="fa-solid fa-house" aria-hidden="true"></i>Beranda LMS</a>
+        <i class="fa-solid fa-chevron-right text-[9px] text-slate-300" aria-hidden="true"></i>
+        <a href="{{ route('siswa.lms.mapel.show', $materi->mata_pelajaran_id) }}" class="no-underline hover:text-indigo-700">{{ $materi->mataPelajaran->nama_mapel }}</a>
+        <i class="fa-solid fa-chevron-right text-[9px] text-slate-300" aria-hidden="true"></i>
+        <span class="max-w-[16rem] truncate text-slate-800">{{ $materi->judul_materi }}</span>
+    </nav>
 
-<!-- Breadcrumb -->
-<nav aria-label="breadcrumb" style="margin-bottom: 20px;">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="{{ route('siswa.lms.dashboard') }}">Dashboard LMS</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('siswa.lms.mapel.show', $materi->mata_pelajaran_id) }}">{{ $materi->mataPelajaran->nama_mapel }}</a></li>
-        <li class="breadcrumb-item active">{{ $materi->judul_materi }}</li>
-    </ol>
-</nav>
+    <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-100 bg-gradient-to-br from-indigo-50 to-violet-50 p-4 sm:p-6">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 ring-1 ring-inset ring-indigo-200"><i class="fa-solid fa-book-open" aria-hidden="true"></i>Materi</span>
+            <h2 class="mt-2 text-lg font-extrabold leading-snug text-slate-900 sm:text-2xl">{{ $materi->judul_materi }}</h2>
+            <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-slate-600">
+                <div class="flex items-center gap-1.5"><dt><i class="fa-solid fa-user-tie text-indigo-400" aria-hidden="true"></i><span class="sr-only">Guru</span></dt><dd class="font-semibold">{{ $materi->guru->nama_lengkap }}</dd></div>
+                <div class="flex items-center gap-1.5"><dt><i class="fa-regular fa-calendar text-indigo-400" aria-hidden="true"></i><span class="sr-only">Tanggal</span></dt><dd class="font-semibold">{{ $materi->tanggal_upload->translatedFormat('d F Y') }}</dd></div>
+                @if($materi->tipe_file)
+                    <div class="flex items-center gap-1.5"><dt><i class="fa-solid fa-file text-indigo-400" aria-hidden="true"></i><span class="sr-only">Tipe</span></dt><dd class="font-semibold">{{ strtoupper($materi->tipe_file) }}</dd></div>
+                @endif
+            </dl>
+        </header>
 
-<div class="materi-card">
-    <!-- Header -->
-    <div class="materi-header">
-        <h2 style="color: #165fac; margin: 0 0 10px 0;">
-            <i class="fas fa-book-open"></i> {{ $materi->judul_materi }}
-        </h2>
-        
-        <div class="materi-meta">
-            <div class="meta-item">
-                <i class="fas fa-user-tie"></i>
-                <span><strong>Guru:</strong> {{ $materi->guru->nama_lengkap }}</span>
-            </div>
-            <div class="meta-item">
-                <i class="fas fa-calendar"></i>
-                <span><strong>Tanggal:</strong> {{ $materi->tanggal_upload->format('d F Y') }}</span>
-            </div>
-            @if($materi->tipe_file)
-            <div class="meta-item">
-                <i class="fas fa-file"></i>
-                <span><strong>Tipe:</strong> {{ strtoupper($materi->tipe_file) }}</span>
-            </div>
+        <div class="space-y-5 p-4 sm:p-6">
+            @if($materi->deskripsi)
+                <section>
+                    <h3 class="flex items-center gap-2 text-sm font-extrabold text-slate-900"><i class="fa-solid fa-align-left text-indigo-500" aria-hidden="true"></i>Deskripsi materi</h3>
+                    <p class="mt-2 whitespace-pre-line break-words text-sm leading-7 text-slate-700">{{ $materi->deskripsi }}</p>
+                </section>
             @endif
-        </div>
-    </div>
 
-    <!-- Deskripsi -->
-    @if($materi->deskripsi)
-    <div class="content-section">
-        <h4 style="color: #165fac; margin-bottom: 15px;">
-            <i class="fas fa-align-left"></i> Deskripsi Materi
-        </h4>
-        <p style="color: #333; line-height: 1.8; margin: 0;">
-            {{ $materi->deskripsi }}
-        </p>
-    </div>
-    @endif
-
-    <!-- File Preview/Download -->
-    @if($materi->file_materi)
-    <div class="file-preview">
-        <div class="file-icon">
-            @if($materi->tipe_file === 'pdf')
-                <i class="fas fa-file-pdf"></i>
-            @elseif($materi->tipe_file === 'video')
-                <i class="fas fa-file-video"></i>
-            @elseif(in_array($materi->tipe_file, ['ppt', 'pptx']))
-                <i class="fas fa-file-powerpoint"></i>
-            @elseif(in_array($materi->tipe_file, ['doc', 'docx']))
-                <i class="fas fa-file-word"></i>
-            @elseif($materi->tipe_file === 'link')
-                <i class="fas fa-link"></i>
+            @if($materi->file_materi)
+                <section class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/40 px-4 py-6 text-center">
+                    @if($materi->tipe_file === 'link')
+                        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-xl text-indigo-600 shadow-sm"><i class="fa-solid fa-link" aria-hidden="true"></i></span>
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-900">Link materi</h3>
+                            <p class="text-xs text-slate-500">Link eksternal ke materi pembelajaran</p>
+                        </div>
+                        <a href="{{ $materi->file_materi }}" target="_blank" rel="noopener" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white no-underline transition hover:bg-indigo-700"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i>Buka link</a>
+                    @else
+                        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-xl text-indigo-600 shadow-sm"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span>
+                        <x-file-preview :path="$materi->file_materi" :title="$materi->judul_materi" label="Lihat Materi" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700" />
+                    @endif
+                </section>
             @else
-                <i class="fas fa-file-alt"></i>
+                <p class="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>Belum ada file materi yang diunggah</p>
             @endif
+
+            <a href="{{ route('siswa.lms.mapel.show', $materi->mata_pelajaran_id) }}" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 no-underline transition hover:bg-slate-50">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Kembali ke mata pelajaran
+            </a>
         </div>
-
-        <h4 style="color: #1a1a1a; margin-bottom: 10px;">
-            {{ basename($materi->file_materi) }}
-        </h4>
-        
-        <p style="color: #666; margin-bottom: 20px;">
-            @if($materi->tipe_file === 'link')
-                Link eksternal ke materi pembelajaran
-            @else
-                File materi tersedia untuk diunduh
-            @endif
-        </p>
-
-        @if($materi->tipe_file === 'link')
-            <a href="{{ $materi->file_materi }}" target="_blank" class="download-btn">
-                <i class="fas fa-external-link-alt"></i> Buka Link
-            </a>
-        @else
-            <a href="{{ asset('storage/' . $materi->file_materi) }}" 
-               download 
-               class="download-btn">
-                <i class="fas fa-download"></i> Download Materi
-            </a>
-            
-            @if($materi->tipe_file === 'pdf')
-            <a href="{{ asset('storage/' . $materi->file_materi) }}" 
-               target="_blank" 
-               class="btn btn-info"
-               style="margin-left: 10px;">
-                <i class="fas fa-eye"></i> Preview PDF
-            </a>
-            @endif
-        @endif
-    </div>
-    @else
-    <div class="alert alert-warning" role="alert">
-        <i class="fas fa-exclamation-triangle"></i> Belum ada file materi yang diunggah
-    </div>
-    @endif
-
-    <!-- Navigation -->
-    <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-        <a href="{{ route('siswa.lms.mapel.show', $materi->mata_pelajaran_id) }}" 
-           class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> Kembali ke Mata Pelajaran
-        </a>
-    </div>
+    </article>
 </div>
-
-<!-- Info Box -->
-<div class="alert alert-info mt-4" role="alert">
-    <h5 class="alert-heading">
-        <i class="fas fa-lightbulb"></i> Tips Belajar
-    </h5>
-    <ul style="margin-bottom: 0; padding-left: 20px;">
-        <li>Baca materi dengan seksama sebelum mengerjakan tugas</li>
-        <li>Catat hal-hal penting untuk memudahkan belajar</li>
-        <li>Jika ada yang tidak dipahami, tanyakan di forum diskusi</li>
-        <li>Download materi untuk dipelajari secara offline</li>
-    </ul>
-</div>
-
 @endsection

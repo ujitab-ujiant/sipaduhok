@@ -1,595 +1,224 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Dashboard SIA')
 @section('page-title', 'Sistem Informasi Akademik')
 @section('page-subtitle', 'Selamat datang, ' . $siswa->nama_lengkap)
 
-@section('sidebar-menu')
-    @include('siswa.partials.sneat-sidebar-sia')
-@endsection
-
-@section('styles')
-<style>
-    /* === FIX SIDEBAR OVERLAP ISSUE === */
-    .layout-menu {
-        z-index: 1045 !important;
-    }
-
-    .menu-item .menu-link {
-        pointer-events: auto !important;
-    }
-
-    /* === 1. TATA LETAK & WELCOME ALERT === */
-    .dashboard-wrapper {
-        max-width: 1300px;
-        margin: 0 auto;
-        padding: 0;
-        background: transparent;
-    }
-
-    .welcome-alert {
-        background: #fff;
-        border: none;
-        border-left: 5px solid #4e73df !important;
-        border-radius: 12px;
-        box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.1);
-    }
-
-    /* === 2. PENGUMUMAN (BANNER ATAS) === */
-    .announcement-card {
-        background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
-        color: white;
-        border-radius: 15px;
-        border: none;
-    }
-
-    .announcement-item-box {
-        background: rgba(255, 255, 255, 0.15);
-        border-radius: 10px;
-        padding: 15px;
-        margin-bottom: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        backdrop-filter: blur(5px);
-    }
-
-    /* === 3. CARD CUSTOM (CHART & JADWAL) === */
-    .card-custom {
-        background: white;
-        border-radius: 15px;
-        border: none;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-        height: 100%;
-        overflow: hidden;
-    }
-
-    .card-header-custom {
-        padding: 15px 20px;
-        border-bottom: 1px solid #f1f5f9;
-        font-weight: 700;
-        color: #4e73df;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        background: #fff;
-    }
-
-    /* === 4. ABSENSI (STAT CARD VIBRANT) === */
-    .stat-card-vibrant {
-        padding: 20px;
-        border-radius: 12px;
-        position: relative;
-        overflow: hidden;
-        color: white !important;
-        border: none;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        transition: transform 0.3s ease;
-    }
-
-    .stat-card-vibrant:hover {
-        transform: translateY(-5px);
-    }
-
-    .stat-card-vibrant .stat-number {
-        font-size: 28px;
-        font-weight: 800;
-        line-height: 1;
-    }
-
-    .stat-card-vibrant .stat-title {
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        opacity: 0.9;
-    }
-
-    .stat-icon-bg {
-        position: absolute;
-        right: 10px;
-        top: 50%;
-        transform: translateY(-50%);
-        font-size: 45px;
-        opacity: 0.2;
-    }
-
-    .bg-grad-green  { background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important; }
-    .bg-grad-blue   { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important; }
-    .bg-grad-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important; }
-    .bg-grad-red    { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important; }
-
-    /* === 5. MENU CEPAT === */
-    .menu-item-quick {
-        background: white;
-        padding: 25px 15px;
-        border-radius: 15px;
-        text-align: center;
-        text-decoration: none !important;
-        border: 1px solid #f1f5f9;
-        transition: all 0.3s;
-        display: block;
-        height: 100%;
-    }
-
-    .menu-item-quick:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 12px 24px rgba(0,0,0,0.08);
-        border-color: #4e73df;
-    }
-
-    .menu-item-quick i {
-        font-size: 2rem;
-        margin-bottom: 15px;
-        display: block;
-    }
-
-    .menu-text {
-        font-weight: 700;
-        color: #333;
-        font-size: 0.85rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-
-    /* Flyer Modal */
-    .modal-flyer {
-        display: none;
-        position: fixed;
-        z-index: 9999;
-        left: 0;
-        top: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0,0,0,0.8);
-        justify-content: center;
-        align-items: center;
-        backdrop-filter: blur(5px);
-    }
-
-    .modal-flyer.show {
-        display: flex;
-    }
-
-    .modal-flyer-content {
-        background: white;
-        border-radius: 20px;
-        max-width: 450px;
-        width: 90%;
-        overflow: hidden;
-        position: relative;
-        animation: zoomIn 0.3s ease;
-    }
-
-    @keyframes zoomIn {
-        from { transform: scale(0.8); opacity: 0; }
-        to { transform: scale(1); opacity: 1; }
-    }
-
-    .flyer-close {
-        position: absolute;
-        right: 15px;
-        top: 15px;
-        background: #fff;
-        width: 30px;
-        height: 30px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        z-index: 10;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-    }
-</style>
-@endsection
-
 @section('content')
-<div class="dashboard-wrapper">
+@php
+    $lmsAktif = $lmsAktif ?? false;
 
-    {{-- ALERT SELAMAT DATANG --}}
-    <div class="alert welcome-alert shadow-sm mb-4">
-        <div class="row align-items-center">
-            <div class="col-12">
-                <h5 class="fw-bold text-primary mb-1">Halo, {{ $siswa->nama_lengkap }}! 👋</h5>
-                <p class="mb-0 text-muted small">Selamat belajar! Jangan lupa pantau progres akademik Anda hari ini.</p>
-            </div>
-        </div>
-    </div>
+    $statCards = [
+        ['label' => 'Hadir', 'value' => $absensi['hadir'] ?? 0, 'icon' => 'fa-circle-check', 'tone' => 'bg-emerald-50 text-emerald-600'],
+        ['label' => 'Sakit', 'value' => $absensi['sakit'] ?? 0, 'icon' => 'fa-notes-medical', 'tone' => 'bg-amber-50 text-amber-600'],
+        ['label' => 'Izin', 'value' => $absensi['izin'] ?? 0, 'icon' => 'fa-envelope-open-text', 'tone' => 'bg-sky-50 text-sky-600'],
+        ['label' => 'Alpha', 'value' => $absensi['alpha'] ?? 0, 'icon' => 'fa-circle-xmark', 'tone' => 'bg-rose-50 text-rose-600'],
+    ];
 
-    {{-- 1. PENGUMUMAN TERBARU (BAGIAN PERTAMA) --}}
-    @if(isset($pengumuman) && $pengumuman->count() > 0)
-    <div class="card announcement-card shadow mb-4">
-        <div class="card-body p-4">
-            <h6 class="fw-bold mb-3"><i class="fas fa-bullhorn me-2"></i>Pengumuman Instansi</h6>
-            <div class="row">
-                @foreach($pengumuman->take(2) as $item)
-                <div class="col-md-6 mb-2 mb-md-0">
-                    <div class="announcement-item-box">
-                        <div class="fw-bold small text-white">{{ $item->judul }}</div>
-                        <p class="small mb-1 opacity-75">{{ Str::limit($item->isi_pengumuman, 120) }}</p>
-                        <small class="fw-bold"><i class="far fa-calendar-alt me-1"></i>{{ $item->tanggal_pengumuman->format('d M Y') }}</small>
-                    </div>
-                </div>
-                @endforeach
-            </div>
-        </div>
-    </div>
-    @endif
+    $tugasTotal = (int) ($performa['tugas']['total'] ?? 0);
+    $tugasSelesai = (int) ($performa['tugas']['selesai'] ?? 0);
+    $tugasBelum = max($tugasTotal - $tugasSelesai, 0);
+    $tugasPersen = $tugasTotal > 0 ? min(100, round($tugasSelesai / $tugasTotal * 100)) : 0;
+@endphp
 
-    <div class="row mb-4">
-        {{-- 2. GRAFIK PERFORMA SISWA (KIRI) --}}
-        <div class="col-lg-5 mb-4">
-            <div class="card-custom shadow-sm">
-                <div class="card-header-custom">
-                    <span><i class="fas fa-chart-pie me-2"></i>Progres Belajar</span>
-                </div>
-                <div class="card-body">
-                    <div style="height: 200px;">
-                        <canvas id="performaChart"></canvas>
-                    </div>
-                    <div class="row text-center mt-4 g-0">
-                        <div class="col-4 border-end"><div class="text-xs fw-bold text-success">LULUS</div><div class="h5 mb-0 fw-bold">{{ $performa['tugas']['selesai'] ?? 0 }}</div></div>
-                        <div class="col-4 border-end"><div class="text-xs fw-bold text-warning">PROSES</div><div class="h5 mb-0 fw-bold">{{ ($performa['tugas']['total'] ?? 0) - ($performa['tugas']['selesai'] ?? 0) }}</div></div>
-                        <div class="col-4"><div class="text-xs fw-bold text-danger">TUNDA</div><div class="h5 mb-0 fw-bold">0</div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- 2. JADWAL HARI INI (KANAN) --}}
-        <div class="col-lg-7 mb-4">
-            <div class="card-custom shadow-sm">
-                <div class="card-header-custom">
-                    <span><i class="fas fa-clock me-2"></i>Jadwal Hari Ini ({{ \Carbon\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM Y') }})</span>
-                    @if($siswa->kelas && in_array($siswa->kelas->jenjang, ['SMP', 'SMA']))
-                    <a href="{{ route('siswa.lms.jadwal') }}" class="btn btn-sm btn-link text-primary fw-bold">Lihat Semua</a>
-                    @endif
-                </div>
-                @if(isset($jadwalHariIni) && $jadwalHariIni->count() > 0)
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="bg-light small fw-bold">
-                            <tr><th class="ps-4">JAM</th><th>MATA PELAJARAN</th><th>GURU PENGAJAR</th><th class="text-center">AKSI</th></tr>
-                        </thead>
-                        <tbody class="small">
-                            @foreach($jadwalHariIni as $jadwal)
-                            <tr>
-                                <td class="ps-4 fw-bold text-primary">{{ \Carbon\Carbon::parse($jadwal->jam_mulai)->format('H:i') }}</td>
-                                <td>
-                                    <span class="d-block fw-bold text-dark">{{ $jadwal->mataPelajaran->nama_mapel }}</span>
-                                    <span class="text-muted small">{{ $jadwal->mataPelajaran->kode_mapel }}</span>
-                                </td>
-                                <td>{{ $jadwal->guru ? $jadwal->guru->nama_lengkap : '-' }}</td>
-                                <td class="text-center">
-                                    @if($siswa->kelas && in_array($siswa->kelas->jenjang, ['SMP', 'SMA']))
-                                    <a href="{{ route('siswa.lms.mapel.show', $jadwal->mata_pelajaran_id) }}" class="btn btn-sm btn-primary rounded-pill px-3">Masuk</a>
-                                    @else
-                                    <span class="badge bg-secondary">-</span>
-                                    @endif
-                                </td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+<div class="min-w-0 w-full space-y-5">
+    <section class="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-blue-600 to-cyan-500 text-white shadow-lg shadow-brand-900/15">
+        <div class="flex items-center gap-4 p-5 sm:p-6">
+            <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/20 text-2xl font-extrabold text-white ring-2 ring-white/40 sm:h-20 sm:w-20">
+                @if(auth()->user()->foto_profil)
+                    <img src="{{ asset('storage/' . auth()->user()->foto_profil) }}" alt="Foto profil" class="h-full w-full object-cover">
+                @elseif($siswa->foto)
+                    <img src="{{ asset('storage/' . $siswa->foto) }}" alt="Foto siswa" class="h-full w-full object-cover">
                 @else
-                <div class="card-body text-center py-5">
-                    <i class="fas fa-calendar-times fa-3x text-muted mb-3 opacity-25"></i>
-                    <p class="text-muted mb-0">Tidak ada jadwal pelajaran hari ini</p>
-                    <small class="text-muted">Silakan hubungi wali kelas atau admin</small>
-                </div>
+                    {{ strtoupper(substr($siswa->nama_lengkap, 0, 1)) }}
                 @endif
             </div>
-        </div>
-    </div>
-
-    {{-- 3. TUGAS & DEADLINE + NILAI TERBARU --}}
-    @if($siswa->kelas && in_array($siswa->kelas->jenjang, ['SMP', 'SMA']))
-    <div class="row mb-4">
-        {{-- TUGAS & DEADLINE --}}
-        <div class="col-lg-6 mb-4">
-            <div class="card-custom shadow-sm">
-                <div class="card-header-custom">
-                    <span><i class="fas fa-tasks me-2"></i>Tugas & Deadline</span>
+            <div class="min-w-0">
+                <p class="text-xs font-bold text-blue-100">Semester {{ $semester }}</p>
+                <h2 class="mt-0.5 truncate text-xl font-extrabold !text-white sm:text-2xl">Halo, {{ explode(' ', $siswa->nama_lengkap)[0] }}!</h2>
+                <div class="mt-3 flex flex-wrap gap-2 text-[10px] font-bold">
+                    <span class="rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-inset ring-white/20"><i class="fa-solid fa-school mr-1.5" aria-hidden="true"></i>{{ $siswa->kelas->nama_kelas ?? '-' }}</span>
+                    <span class="rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-inset ring-white/20"><i class="fa-solid fa-calendar-days mr-1.5" aria-hidden="true"></i>{{ $siswa->kelas->tahunAjaran->nama_tahun_ajaran ?? '-' }}</span>
+                    <span class="rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-inset ring-white/20"><i class="fa-solid fa-id-card mr-1.5" aria-hidden="true"></i>{{ $siswa->nis ?? '-' }}</span>
                 </div>
-                <div class="card-body" style="max-height: 400px; overflow-y: auto;">
-                    @if($tugasList->count() > 0)
-                        @foreach($tugasList as $tugas)
+            </div>
+        </div>
+    </section>
+
+    @if(isset($pengumuman) && $pengumuman->count() > 0)
+        <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+            <h2 class="flex items-center gap-2 text-sm font-extrabold text-amber-900"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i>Pengumuman</h2>
+            <div class="mt-3 grid gap-3 md:grid-cols-2">
+                @foreach($pengumuman->take(2) as $item)
+                    <article class="min-w-0 rounded-xl border border-amber-100 bg-white p-4">
+                        <h3 class="truncate text-sm font-extrabold text-slate-900" title="{{ $item->judul }}">{{ $item->judul }}</h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-600">{{ Str::limit($item->isi_pengumuman, 100) }}</p>
+                        <p class="mt-2 text-[11px] font-semibold text-slate-500"><i class="fa-regular fa-calendar mr-1" aria-hidden="true"></i>{{ $item->tanggal_pengumuman->format('d M Y') }}</p>
+                    </article>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    <section class="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Rekap presensi bulan ini">
+        @foreach($statCards as $stat)
+            <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-xl font-extrabold text-slate-900 sm:text-2xl">{{ number_format($stat['value']) }}</p>
+                        <p class="mt-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-slate-500">{{ $stat['label'] }} bulan ini</p>
+                    </div>
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $stat['tone'] }}"><i class="fa-solid {{ $stat['icon'] }}" aria-hidden="true"></i></span>
+                </div>
+            </article>
+        @endforeach
+    </section>
+
+    <div class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
+        <div class="min-w-0 space-y-5">
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <header class="flex items-center justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
+                    <div class="min-w-0">
+                        <h2 class="flex items-center gap-2 text-base font-extrabold text-slate-900"><i class="fa-solid fa-clock text-brand-600" aria-hidden="true"></i>Jadwal hari ini</h2>
+                        <p class="mt-1 text-xs text-slate-500">{{ now()->locale('id')->translatedFormat('l, d F Y') }}</p>
+                    </div>
+                    @if($lmsAktif)
+                        <a href="{{ route('siswa.lms.jadwal') }}" class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold text-brand-700 no-underline hover:text-brand-800">Lihat semua<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                    @endif
+                </header>
+
+                @forelse($jadwalHariIni ?? [] as $jadwal)
+                    <article class="flex min-w-0 items-center gap-3 border-b border-slate-100 p-4 last:border-b-0 hover:bg-slate-50 sm:gap-4">
+                        <span class="w-12 shrink-0 text-center text-sm font-extrabold tabular-nums text-brand-700">{{ \Carbon\Carbon::parse($jadwal->jam_mulai)->format('H:i') }}</span>
+                        <span class="h-10 w-1 shrink-0 rounded-full bg-brand-200" aria-hidden="true"></span>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="truncate text-sm font-extrabold text-slate-900" title="{{ $jadwal->mataPelajaran->nama_mapel }}">{{ $jadwal->mataPelajaran->nama_mapel }}</h3>
+                            <p class="mt-0.5 truncate text-xs text-slate-500">{{ $jadwal->guru ? $jadwal->guru->nama_lengkap : '-' }}</p>
+                        </div>
+                        @if($lmsAktif)
+                            <a href="{{ route('siswa.lms.mapel.show', $jadwal->mata_pelajaran_id) }}" class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 px-3 text-xs font-bold text-brand-700 no-underline ring-1 ring-inset ring-brand-100 hover:bg-brand-100">Masuk</a>
+                        @endif
+                    </article>
+                @empty
+                    <div class="px-5 py-12 text-center">
+                        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><i class="fa-solid fa-mug-hot" aria-hidden="true"></i></span>
+                        <h3 class="mt-4 font-extrabold text-slate-900">Tidak ada jadwal</h3>
+                        <p class="mt-1 text-sm text-slate-500">Tidak ada pelajaran hari ini. Selamat beristirahat!</p>
+                    </div>
+                @endforelse
+            </section>
+
+            @if($lmsAktif)
+                <div class="grid min-w-0 gap-5 lg:grid-cols-2">
+                    <section class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <header class="border-b border-slate-200 p-4 sm:p-5">
+                            <h2 class="flex items-center gap-2 text-base font-extrabold text-slate-900"><i class="fa-solid fa-list-check text-rose-500" aria-hidden="true"></i>Tugas mendatang</h2>
+                        </header>
+
+                        @forelse($tugasList as $tugas)
                             @php
                                 $deadline = \Carbon\Carbon::parse($tugas->tanggal_deadline);
                                 $diffDays = now()->diffInDays($deadline, false);
                                 $isUrgent = $diffDays <= 1;
                                 $isWarning = $diffDays > 1 && $diffDays <= 3;
+                                $tugasTone = $isUrgent ? 'bg-rose-50 text-rose-600' : ($isWarning ? 'bg-amber-50 text-amber-600' : 'bg-sky-50 text-sky-600');
+                                $tugasIcon = $isUrgent ? 'fa-triangle-exclamation' : ($isWarning ? 'fa-clock' : 'fa-file-lines');
                             @endphp
+                            <article class="flex min-w-0 items-center gap-3 border-b border-slate-100 p-4 last:border-b-0 hover:bg-slate-50">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $tugasTone }}"><i class="fa-solid {{ $tugasIcon }}" aria-hidden="true"></i></span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="truncate text-sm font-extrabold text-slate-900" title="{{ $tugas->judul_tugas }}">{{ $tugas->judul_tugas }}</h3>
+                                    <p class="mt-0.5 flex min-w-0 items-center gap-2 text-[11px] text-slate-500">
+                                        <span class="truncate">{{ $tugas->mataPelajaran->nama_mapel }} · {{ $deadline->locale('id')->isoFormat('D MMM') }}</span>
+                                        @if($isUrgent)<span class="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[9px] font-extrabold text-rose-700">URGENT</span>@endif
+                                    </p>
+                                </div>
+                                <a href="{{ route('siswa.lms.mapel.show', $tugas->mata_pelajaran_id) }}" class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 px-3 text-xs font-bold text-slate-700 no-underline hover:bg-slate-200">Lihat</a>
+                            </article>
+                        @empty
+                            <div class="flex flex-1 flex-col items-center justify-center px-5 py-12 text-center">
+                                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+                                <h3 class="mt-4 font-extrabold text-slate-900">Semua selesai</h3>
+                                <p class="mt-1 text-sm text-slate-500">Tidak ada tugas yang harus dikerjakan.</p>
+                            </div>
+                        @endforelse
+                    </section>
 
-                            @if($isUrgent)
-                            <div class="alert alert-danger d-flex align-items-start mb-3">
-                                <i class="fas fa-exclamation-triangle me-2 mt-1"></i>
-                                <div class="flex-grow-1">
-                                    <h6 class="mb-1">{{ $tugas->mataPelajaran->nama_mapel }} - {{ $tugas->judul_tugas }}</h6>
-                                    <p class="mb-1 small">Deadline: <strong>{{ $deadline->locale('id')->isoFormat('dddd, D MMM Y - HH:mm') }}</strong></p>
-                                    <div class="d-flex gap-2">
-                                        <span class="badge bg-danger">Urgent</span>
-                                        <a href="{{ route('siswa.lms.mapel.show', $tugas->mata_pelajaran_id) }}" class="badge bg-white text-danger text-decoration-none">Kerjakan Sekarang</a>
-                                    </div>
+                    <section class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <header class="flex items-center justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
+                            <h2 class="flex items-center gap-2 text-base font-extrabold text-slate-900"><i class="fa-solid fa-trophy text-amber-500" aria-hidden="true"></i>Nilai terbaru</h2>
+                            <a href="{{ route('siswa.sia.penilaian') }}" class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold text-brand-700 no-underline hover:text-brand-800">Semua<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                        </header>
+
+                        @forelse($nilaiTerbaru as $nilai)
+                            <article class="flex min-w-0 items-center gap-3 border-b border-slate-100 p-4 last:border-b-0 hover:bg-slate-50">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="truncate text-sm font-extrabold text-slate-900" title="{{ $nilai->mataPelajaran->nama_mapel }}">{{ $nilai->mataPelajaran->nama_mapel }}</h3>
+                                    <span class="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-extrabold uppercase text-slate-600">Semester {{ $nilai->semester }}</span>
                                 </div>
+                                <strong class="shrink-0 text-lg font-extrabold tabular-nums {{ is_null($nilai->nilai_akhir) ? 'text-slate-400' : 'text-slate-900' }}" title="Nilai akhir">{{ is_null($nilai->nilai_akhir) ? '-' : number_format($nilai->nilai_akhir, 1) }}</strong>
+                            </article>
+                        @empty
+                            <div class="flex flex-1 flex-col items-center justify-center px-5 py-12 text-center">
+                                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span>
+                                <h3 class="mt-4 font-extrabold text-slate-900">Belum ada nilai</h3>
+                                <p class="mt-1 text-sm text-slate-500">Nilai akan muncul setelah guru menilai tugas Anda.</p>
                             </div>
-                            @elseif($isWarning)
-                            <div class="alert alert-warning d-flex align-items-start mb-3">
-                                <i class="fas fa-clock me-2 mt-1"></i>
-                                <div class="flex-grow-1">
-                                    <h6 class="mb-1">{{ $tugas->mataPelajaran->nama_mapel }} - {{ $tugas->judul_tugas }}</h6>
-                                    <p class="mb-1 small">Deadline: <strong>{{ $deadline->locale('id')->isoFormat('dddd, D MMM Y - HH:mm') }}</strong></p>
-                                    <div class="d-flex gap-2">
-                                        <span class="badge bg-warning text-dark">{{ $diffDays }} Hari Lagi</span>
-                                        <a href="{{ route('siswa.lms.mapel.show', $tugas->mata_pelajaran_id) }}" class="badge bg-white text-warning text-decoration-none">Lihat Tugas</a>
-                                    </div>
-                                </div>
-                            </div>
-                            @else
-                            <div class="card bg-light mb-2">
-                                <div class="card-body py-2">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <div>
-                                            <h6 class="mb-1">{{ $tugas->mataPelajaran->nama_mapel }} - {{ $tugas->judul_tugas }}</h6>
-                                            <small class="text-muted">Deadline: {{ $deadline->locale('id')->isoFormat('D MMM Y') }}</small>
-                                        </div>
-                                        <a href="{{ route('siswa.lms.mapel.show', $tugas->mata_pelajaran_id) }}" class="btn btn-sm btn-primary">Lihat</a>
-                                    </div>
-                                </div>
-                            </div>
-                            @endif
-                        @endforeach
-                    @else
-                        <div class="text-center py-5">
-                            <i class="fas fa-check-circle fa-3x text-success mb-3 opacity-25"></i>
-                            <p class="text-muted mb-0">Tidak ada tugas yang harus dikerjakan</p>
-                            <small class="text-muted">Semua tugas sudah selesai!</small>
+                        @endforelse
+                    </section>
+                </div>
+            @endif
+        </div>
+
+        <aside class="min-w-0 space-y-5">
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <header class="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 class="flex items-center gap-2 font-extrabold text-slate-950"><i class="fa-solid fa-bolt text-amber-500" aria-hidden="true"></i>Akses cepat</h2></header>
+                <div class="grid grid-cols-2 gap-3 p-4">
+                    @foreach([
+                        ['route' => route('siswa.sia.presensi.index'), 'icon' => 'fa-calendar-check', 'label' => 'Presensi', 'tone' => 'text-blue-700 bg-blue-50'],
+                        ['route' => route('siswa.sia.penilaian'), 'icon' => 'fa-chart-line', 'label' => 'Data penilaian', 'tone' => 'text-emerald-700 bg-emerald-50'],
+                    ] as $link)
+                        <a href="{{ $link['route'] }}" class="group flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 p-3 text-center no-underline transition hover:border-brand-300 hover:bg-blue-50/50">
+                            <span class="flex h-10 w-10 items-center justify-center rounded-xl {{ $link['tone'] }}"><i class="fa-solid {{ $link['icon'] }}" aria-hidden="true"></i></span>
+                            <span class="text-xs font-bold leading-5 text-slate-700 group-hover:text-brand-700">{{ $link['label'] }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
+
+            @if($lmsAktif)
+                <section class="flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white shadow-lg shadow-indigo-900/15">
+                    <span class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-xl sm:flex"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="text-base font-extrabold !text-white">HOK-LMS</h2>
+                        <p class="mt-0.5 text-xs leading-5 text-indigo-50">Kerjakan tugas dan materi online hari ini.</p>
+                    </div>
+                    <a href="{{ route('siswa.lms.dashboard') }}" class="inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-white px-4 text-xs font-extrabold text-indigo-700 no-underline shadow-sm transition hover:bg-indigo-50">Masuk LMS</a>
+                </section>
+
+                <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <header class="border-b border-slate-200 px-4 py-4 sm:px-5"><h2 class="flex items-center gap-2 font-extrabold text-slate-950"><i class="fa-solid fa-chart-pie text-violet-500" aria-hidden="true"></i>Progres tugas</h2></header>
+                    <div class="flex items-center gap-5 p-5">
+                        <div class="relative h-28 w-28 shrink-0">
+                            <svg viewBox="0 0 36 36" class="h-full w-full -rotate-90" role="img" aria-label="{{ $tugasPersen }} persen tugas selesai">
+                                <circle cx="18" cy="18" r="16" pathLength="100" class="fill-none stroke-slate-200 stroke-[3.5]" />
+                                @if($tugasPersen > 0)
+                                    <circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="{{ $tugasPersen }} 100" stroke-linecap="round" class="fill-none stroke-emerald-500 stroke-[3.5]" />
+                                @endif
+                            </svg>
+                            <span class="absolute inset-0 flex items-center justify-center text-xl font-extrabold tabular-nums text-slate-900">{{ $tugasPersen }}%</span>
                         </div>
-                    @endif
-                </div>
-                @if($tugasList->count() > 0)
-                <div class="card-footer bg-white">
-                    <a href="{{ route('siswa.lms.dashboard') }}" class="btn btn-sm btn-outline-primary w-100">Lihat Semua Tugas di LMS</a>
-                </div>
-                @endif
-            </div>
-        </div>
-
-        {{-- NILAI TERBARU --}}
-        <div class="col-lg-6 mb-4">
-            <div class="card-custom shadow-sm">
-                <div class="card-header-custom">
-                    <span><i class="fas fa-trophy me-2"></i>Nilai Terbaru</span>
-                    <a href="{{ route('siswa.sia.penilaian') }}" class="btn btn-sm btn-link text-primary fw-bold">Lihat Semua</a>
-                </div>
-                <div class="card-body">
-                    @if($nilaiTerbaru->count() > 0)
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light small fw-bold">
-                                <tr>
-                                    <th>Mata Pelajaran</th>
-                                    <th>Jenis</th>
-                                    <th class="text-center">Nilai</th>
-                                    <th class="text-center">Grade</th>
-                                </tr>
-                            </thead>
-                            <tbody class="small">
-                                @foreach($nilaiTerbaru as $nilai)
-                                <tr>
-                                    <td><strong>{{ $nilai->mataPelajaran->nama_mapel }}</strong></td>
-                                    <td>
-                                        @if($nilai->jenis_penilaian == 'tugas')
-                                            <span class="badge bg-info">Tugas</span>
-                                        @elseif($nilai->jenis_penilaian == 'uts')
-                                            <span class="badge bg-warning text-dark">UTS</span>
-                                        @elseif($nilai->jenis_penilaian == 'uas')
-                                            <span class="badge bg-danger">UAS</span>
-                                        @else
-                                            <span class="badge bg-secondary">{{ ucfirst($nilai->jenis_penilaian) }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="text-center"><strong>{{ $nilai->nilai ?? '-' }}</strong></td>
-                                    <td class="text-center">
-                                        @php
-                                            $nilaiAngka = $nilai->nilai ?? 0;
-                                            if ($nilaiAngka >= 90) {
-                                                $grade = 'A';
-                                                $badgeClass = 'bg-success';
-                                            } elseif ($nilaiAngka >= 85) {
-                                                $grade = 'A-';
-                                                $badgeClass = 'bg-success';
-                                            } elseif ($nilaiAngka >= 80) {
-                                                $grade = 'B+';
-                                                $badgeClass = 'bg-primary';
-                                            } elseif ($nilaiAngka >= 75) {
-                                                $grade = 'B';
-                                                $badgeClass = 'bg-primary';
-                                            } elseif ($nilaiAngka >= 70) {
-                                                $grade = 'B-';
-                                                $badgeClass = 'bg-info';
-                                            } elseif ($nilaiAngka >= 65) {
-                                                $grade = 'C+';
-                                                $badgeClass = 'bg-warning text-dark';
-                                            } elseif ($nilaiAngka >= 60) {
-                                                $grade = 'C';
-                                                $badgeClass = 'bg-warning text-dark';
-                                            } else {
-                                                $grade = 'D';
-                                                $badgeClass = 'bg-danger';
-                                            }
-                                        @endphp
-                                        <span class="badge {{ $badgeClass }}">{{ $grade }}</span>
-                                    </td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                        <dl class="min-w-0 flex-1 space-y-3">
+                            <div class="flex items-center justify-between gap-3"><dt class="flex items-center gap-2 text-xs font-bold text-slate-500"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true"></span>Selesai</dt><dd class="text-sm font-extrabold tabular-nums text-slate-900">{{ $tugasSelesai }}</dd></div>
+                            <div class="flex items-center justify-between gap-3"><dt class="flex items-center gap-2 text-xs font-bold text-slate-500"><span class="h-2.5 w-2.5 rounded-full bg-slate-300" aria-hidden="true"></span>Belum</dt><dd class="text-sm font-extrabold tabular-nums text-slate-900">{{ $tugasBelum }}</dd></div>
+                            <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3"><dt class="text-xs font-bold text-slate-500">Total tugas</dt><dd class="text-sm font-extrabold tabular-nums text-slate-900">{{ $tugasTotal }}</dd></div>
+                        </dl>
                     </div>
-                    @else
-                    <div class="text-center py-5">
-                        <i class="fas fa-file-alt fa-3x text-muted mb-3 opacity-25"></i>
-                        <p class="text-muted mb-0">Belum ada nilai yang tercatat</p>
-                        <small class="text-muted">Nilai akan muncul setelah guru menilai tugas Anda</small>
-                    </div>
-                    @endif
-                </div>
-            </div>
-        </div>
+                </section>
+            @endif
+        </aside>
     </div>
-    @endif
-
-    {{-- 4. REKAP ABSENSI (BAGIAN KEEMPAT) --}}
-    <h6 class="fw-bold text-muted mb-3 ms-1"><i class="fas fa-calendar-check me-2 text-primary"></i>Statistik Kehadiran Bulan Ini</h6>
-    <div class="row mb-4">
-        <div class="col-6 col-md-3 mb-3">
-            <div class="stat-card-vibrant bg-grad-green">
-                <div class="stat-content"><div class="stat-title">Hadir</div><div class="stat-number">{{ $absensi['hadir'] ?? 0 }}</div></div>
-                <div class="stat-icon-bg"><i class="fas fa-check-circle"></i></div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3 mb-3">
-            <div class="stat-card-vibrant bg-grad-blue">
-                <div class="stat-content"><div class="stat-title">Sakit</div><div class="stat-number">{{ $absensi['sakit'] ?? 0 }}</div></div>
-                <div class="stat-icon-bg"><i class="fas fa-notes-medical"></i></div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3 mb-3">
-            <div class="stat-card-vibrant bg-grad-orange">
-                <div class="stat-content"><div class="stat-title">Izin</div><div class="stat-number">{{ $absensi['izin'] ?? 0 }}</div></div>
-                <div class="stat-icon-bg"><i class="fas fa-envelope"></i></div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3 mb-3">
-            <div class="stat-card-vibrant bg-grad-red">
-                <div class="stat-content"><div class="stat-title">Alpha</div><div class="stat-number">{{ $absensi['alpha'] ?? 0 }}</div></div>
-                <div class="stat-icon-bg"><i class="fas fa-times-circle"></i></div>
-            </div>
-        </div>
-    </div>
-
-    {{-- 5. MENU CEPAT (DIPERBAIKI TATA LETAKNYA) --}}
-    <h6 class="fw-bold text-muted mb-3 ms-1"><i class="fas fa-th me-2 text-warning"></i>Akses Layanan Cepat</h6>
-    <div class="row mb-5">
-        <div class="col-6 col-lg-4 mb-3">
-            <a href="{{ route('siswa.sia.presensi.index') }}" class="menu-item-quick shadow-sm">
-                <i class="fas fa-user-check text-primary"></i>
-                <div class="menu-text">Presensi</div>
-            </a>
-        </div>
-        <div class="col-6 col-lg-4 mb-3">
-            <a href="{{ route('siswa.sia.penilaian') }}" class="menu-item-quick shadow-sm">
-                <i class="fas fa-chart-line text-success"></i>
-                <div class="menu-text">Nilai Saya</div>
-            </a>
-        </div>
-        @if($siswa->kelas && in_array($siswa->kelas->jenjang, ['SMP', 'SMA']))
-        <div class="col-6 col-lg-4 mb-3">
-            <a href="{{ route('siswa.lms.dashboard') }}" class="menu-item-quick shadow-sm">
-                <i class="fas fa-graduation-cap text-info"></i>
-                <div class="menu-text">LMS</div>
-            </a>
-        </div>
-        @endif
-    </div>
-
-    {{-- LMS BANNER --}}
-    @if($siswa->kelas && in_array($siswa->kelas->jenjang, ['SMP', 'SMA']))
-    <div class="card border-0 shadow-lg mb-5 overflow-hidden" style="border-radius: 20px; background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
-        <div class="card-body p-4 text-white d-flex align-items-center justify-content-between flex-wrap">
-            <div class="d-flex align-items-center mb-3 mb-md-0">
-                <i class="fas fa-graduation-cap fa-3x me-4 opacity-50 d-none d-md-block"></i>
-                <div>
-                    <h5 class="fw-bold mb-1">House Of Knowledge LMS</h5>
-                    <p class="mb-0 small opacity-75">Klik untuk mengerjakan tugas dan materi online hari ini.</p>
-                </div>
-            </div>
-            <a href="{{ route('siswa.lms.dashboard') }}" class="btn btn-light fw-bold text-success rounded-pill px-4 shadow">MASUK LMS</a>
-        </div>
-    </div>
-    @endif
 
 </div>
-
-{{-- FLYER POPUP (DIPERTAHANKAN) --}}
-@if(isset($flyers) && $flyers->count() > 0)
-<div class="modal-flyer" id="flyerModal">
-    <div class="modal-flyer-content shadow-lg">
-        <span class="flyer-close" onclick="closeFlyerModal()"><i class="fas fa-times"></i></span>
-        @foreach($flyers->take(1) as $flyer)
-            <img src="{{ $flyer->gambar_url }}" style="width: 100%; height: 250px; object-fit: cover;">
-            <div class="p-4 text-center">
-                <h5 class="fw-bold text-primary mb-2">{{ $flyer->judul }}</h5>
-                <p class="small text-muted mb-3">{{ $flyer->deskripsi }}</p>
-                @if($flyer->link_url)
-                    <a href="{{ $flyer->link_url }}" target="_blank" class="btn btn-primary btn-sm px-4 rounded-pill fw-bold">LIHAT SELENGKAPNYA</a>
-                @endif
-            </div>
-        @endforeach
-    </div>
-</div>
-@endif
-
-@endsection
-
-@section('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // 1. CHART LOGIC
-    const ctx = document.getElementById('performaChart');
-    if (ctx) {
-        new Chart(ctx, {
-            type: 'doughnut',
-            data: {
-                labels: ['Lulus', 'Proses', 'Tunda'],
-                datasets: [{
-                    data: [{{ $performa['tugas']['selesai'] ?? 0 }}, {{ ($performa['tugas']['total'] ?? 0) - ($performa['tugas']['selesai'] ?? 0) }}, 0],
-                    backgroundColor: ['#10b981', '#f6c23e', '#e74a3b'],
-                    borderWidth: 0,
-                    cutout: '75%'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } }
-            }
-        });
-    }
-
-    // 2. FLYER LOGIC (Muncul Sekali per User)
-    const userId = '{{ auth()->id() }}';
-    if (!localStorage.getItem('flyerShown_' + userId)) {
-        setTimeout(() => {
-            const modal = document.getElementById('flyerModal');
-            if(modal) modal.classList.add('show');
-        }, 1200);
-    }
-});
-
-function closeFlyerModal() {
-    document.getElementById('flyerModal').classList.remove('show');
-    localStorage.setItem('flyerShown_' + '{{ auth()->id() }}', 'true');
-}
-</script>
 @endsection

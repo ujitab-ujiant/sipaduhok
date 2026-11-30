@@ -1,431 +1,49 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Detail Tahun Ajaran')
-
 @section('page-title', 'Detail Tahun Ajaran')
-@section('page-subtitle', 'Informasi lengkap tahun ajaran')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
+@section('page-subtitle', $tahunAjaran->nama_tahun_ajaran)
 
 @section('content')
-<style>
-/* Styles copied from Index/Create for consistency */
-.card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    margin-bottom: 24px;
-}
-.card-header {
-    padding: 16px 20px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #f9fafb;
-    border-radius: 12px 12px 0 0;
-}
-.card-header h5 { margin: 0; font-size: 16px; font-weight: 600; }
-.card-body { padding: 20px; }
-.card-footer {
-    padding: 16px 20px;
-    border-top: 1px solid #e5e7eb;
-    background: white;
-    border-radius: 0 0 12px 12px;
-}
+@php
+    $start = \Carbon\Carbon::parse($tahunAjaran->tanggal_mulai);
+    $end = \Carbon\Carbon::parse($tahunAjaran->tanggal_selesai);
+    $periods = $tahunAjaran->getSemesterPeriods();
+    $currentSemester = \App\Models\TahunAjaran::getCurrentSemester();
+    $raporPeriods = [
+        ['label' => 'PTS Ganjil', 'period' => $tahunAjaran->getRaporPeriod('ganjil', 'tengah_semester'), 'tone' => 'border-violet-200 bg-violet-50 text-violet-900', 'automatic' => !$tahunAjaran->tanggal_akhir_pts_ganjil],
+        ['label' => 'PAS Ganjil', 'period' => $tahunAjaran->getRaporPeriod('ganjil', 'akhir_semester'), 'tone' => 'border-amber-200 bg-amber-50 text-amber-900', 'automatic' => false],
+        ['label' => 'PTS Genap', 'period' => $tahunAjaran->getRaporPeriod('genap', 'tengah_semester'), 'tone' => 'border-violet-200 bg-violet-50 text-violet-900', 'automatic' => !$tahunAjaran->tanggal_akhir_pts_genap],
+        ['label' => 'PAS Genap', 'period' => $tahunAjaran->getRaporPeriod('genap', 'akhir_semester'), 'tone' => 'border-blue-200 bg-blue-50 text-blue-900', 'automatic' => false],
+    ];
+@endphp
 
-/* Grid & Layout */
-.row { display: flex; flex-wrap: wrap; margin: -12px; }
-.col-md-8 { flex: 0 0 66.666667%; max-width: 66.666667%; padding: 12px; }
-.col-md-4 { flex: 0 0 33.333333%; max-width: 33.333333%; padding: 12px; }
+<div class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+    <div class="min-w-0 space-y-5">
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <header class="flex items-center justify-between gap-3 border-b border-slate-200 p-4 sm:p-5"><div class="min-w-0"><h2 class="truncate text-lg font-extrabold text-slate-900">{{ $tahunAjaran->nama_tahun_ajaran }}</h2><p class="mt-1 text-xs text-slate-500">Ringkasan periode akademik</p></div><span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold {{ $tahunAjaran->is_active ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200' }}"><i class="fas {{ $tahunAjaran->is_active ? 'fa-check-circle' : 'fa-pause-circle' }}" aria-hidden="true"></i>{{ $tahunAjaran->is_active ? 'Aktif' : 'Tidak Aktif' }}</span></header>
+            <dl class="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-4"><div class="p-4"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Mulai</dt><dd class="mt-1 text-sm font-bold text-slate-800">{{ $start->format('d M Y') }}</dd></div><div class="p-4"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Selesai</dt><dd class="mt-1 text-sm font-bold text-slate-800">{{ $end->format('d M Y') }}</dd></div><div class="p-4"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Durasi</dt><dd class="mt-1 text-sm font-bold text-slate-800">{{ $start->diffInMonths($end) }} bulan</dd></div><div class="p-4"><dt class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Diperbarui</dt><dd class="mt-1 text-sm font-bold text-slate-800">{{ $tahunAjaran->updated_at->format('d M Y') }}</dd></div></dl>
+        </section>
 
-/* Utilities */
-.d-flex { display: flex !important; }
-.justify-content-between { justify-content: space-between !important; }
-.align-items-center { align-items: center !important; }
-.gap-2 { gap: 8px !important; }
-.mb-0 { margin-bottom: 0; }
-.mb-3 { margin-bottom: 16px; }
-.text-muted { color: #6b7280; }
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div class="flex items-center justify-between gap-3"><div><h2 class="text-base font-extrabold text-slate-900"><i class="fas fa-calendar-alt mr-2 text-emerald-600" aria-hidden="true"></i>Periode Semester</h2><p class="mt-1 text-xs text-slate-500">Batas semester yang dipakai oleh jadwal dan laporan.</p></div><a href="{{ route('admin.tahun-ajaran.edit', $tahunAjaran->id) }}" class="text-xs font-bold text-brand-700 no-underline hover:underline">Atur</a></div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                @foreach(['ganjil' => ['Semester Ganjil', 'fa-sun', 'border-amber-200 bg-amber-50 text-amber-900'], 'genap' => ['Semester Genap', 'fa-snowflake', 'border-blue-200 bg-blue-50 text-blue-900']] as $semester => $meta)
+                    <article class="rounded-xl border p-4 {{ $meta[2] }}"><div class="flex items-center justify-between gap-2"><h3 class="text-sm font-extrabold"><i class="fas {{ $meta[1] }} mr-1.5" aria-hidden="true"></i>{{ $meta[0] }}</h3>@if($tahunAjaran->is_active && $currentSemester === $semester)<span class="rounded-full bg-emerald-600 px-2 py-0.5 text-[9px] font-bold uppercase text-white">Berjalan</span>@endif</div><p class="mt-3 text-xs font-semibold">{{ $periods[$semester]['start']->format('d M Y') }} - {{ $periods[$semester]['end']->format('d M Y') }}</p></article>
+                @endforeach
+            </div>
+            @if(!$tahunAjaran->tanggal_mulai_genap)<p class="mt-3 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-600"><i class="fas fa-info-circle mr-1 text-slate-400" aria-hidden="true"></i>Pembagian semester masih menggunakan perhitungan otomatis.</p>@endif
+        </section>
 
-/* Buttons & Badges */
-.btn {
-    display: inline-flex; align-items: center; justify-content: center;
-    padding: 8px 16px; font-size: 14px; font-weight: 500;
-    text-decoration: none; cursor: pointer; border-radius: 6px;
-    border: 1px solid transparent; transition: all .15s;
-}
-.btn-primary { background-color: #0d6efd; color: #fff; border-color: #0d6efd; }
-.btn-warning { background-color: #f59e0b; color: #fff; border-color: #f59e0b; }
-.btn-danger { background-color: #dc3545; color: #fff; border-color: #dc3545; }
-.btn-success { background-color: #10b981; color: #fff; border-color: #10b981; }
-.btn-secondary { background: #6b7280; color: white; border-color: #6b7280; }
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><h2 class="text-base font-extrabold text-slate-900"><i class="fas fa-flag-checkered mr-2 text-violet-600" aria-hidden="true"></i>Periode Rapor</h2><p class="mt-1 text-xs text-slate-500">Rentang PTS dan PAS untuk perhitungan kehadiran rapor.</p><div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">@foreach($raporPeriods as $item)<article class="min-w-0 rounded-xl border p-3 {{ $item['tone'] }}"><h3 class="text-xs font-extrabold">{{ $item['label'] }}</h3><p class="mt-2 text-[11px] font-semibold leading-5">{{ $item['period']['start']->format('d M Y') }}<br>{{ $item['period']['end']->format('d M Y') }}</p>@if($item['automatic'])<span class="mt-2 inline-flex rounded-full bg-white/70 px-2 py-0.5 text-[9px] font-bold">Otomatis</span>@endif</article>@endforeach</div></section>
 
-.badge {
-    padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 600;
-}
-.bg-success { background: #10b981 !important; color: white; }
-.bg-secondary { background: #6b7280 !important; color: white; }
-
-/* Table Styling for Details */
-.table-detail { width: 100%; border-collapse: collapse; }
-.table-detail th { text-align: left; padding: 12px 0; color: #6b7280; width: 35%; border-bottom: 1px solid #f3f4f6; }
-.table-detail td { padding: 12px 0; font-weight: 500; color: #111827; border-bottom: 1px solid #f3f4f6; }
-.table-detail tr:last-child th, .table-detail tr:last-child td { border-bottom: none; }
-
-/* Modal Styles */
-.modal {
-    display: none;
-    position: fixed;
-    z-index: 1055;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    overflow: auto;
-    background-color: rgba(0, 0, 0, 0.5);
-}
-
-.modal.show {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.modal-dialog {
-    position: relative;
-    width: auto;
-    max-width: 500px;
-    margin: 1.75rem auto;
-    animation: slideDown 0.3s;
-}
-
-@keyframes slideDown {
-    from { transform: translateY(-50px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
-}
-
-.modal-content {
-    position: relative;
-    background-color: #fff;
-    border-radius: 12px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-    padding: 0;
-}
-
-.modal-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5e7eb;
-    position: relative;
-}
-
-.modal-header .modal-title {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #111827;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1;
-}
-
-.modal-header .btn-close {
-    background: transparent;
-    border: none;
-    font-size: 24px;
-    line-height: 1;
-    color: #6b7280;
-    cursor: pointer;
-    padding: 8px;
-    width: 40px;
-    height: 40px;
-    transition: all 0.2s;
-    margin: 0 !important;
-    opacity: 1;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 300;
-}
-
-.modal-header .btn-close:hover {
-    opacity: 0.8 !important;
-    background: rgba(0, 0, 0, 0.1);
-    border-radius: 4px;
-}
-
-.modal-body {
-    padding: 24px;
-    color: #374151;
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-.modal-body strong {
-    color: #111827;
-}
-
-.modal-footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
-    padding: 16px 24px;
-    border-top: 1px solid #e5e7eb;
-}
-
-.modal-footer .btn-secondary {
-    background: #f3f4f6;
-    color: #374151;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 16px;
-    border-radius: 6px;
-    font-weight: 500;
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s;
-    border: none;
-}
-
-.modal-footer .btn-secondary:hover {
-    background: #e5e7eb;
-}
-
-.modal-footer .btn-success,
-.modal-footer .btn-danger {
-    color: white;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 16px;
-    border-radius: 6px;
-    font-weight: 500;
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s;
-    border: none;
-}
-
-.modal-footer .btn-success {
-    background: #16a34a;
-}
-
-.modal-footer .btn-success:hover {
-    background: #15803d;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
-}
-
-.modal-footer .btn-danger {
-    background: #dc2626;
-}
-
-.modal-footer .btn-danger:hover {
-    background: #b91c1c;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
-}
-</style>
-
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-    
-    {{-- Header Action --}}
-    <div class="d-flex justify-content-between align-items-center mb-3" style="padding: 0 12px;">
-        <h5 class="mb-0" style="font-size: 20px; font-weight: 700;">
-            Detail: {{ $tahunAjaran->nama_tahun_ajaran }}
-        </h5>
-        <a href="{{ route('admin.tahun-ajaran.index') }}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left" style="margin-right: 6px;"></i> Kembali
-        </a>
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><header class="flex items-center justify-between border-b border-slate-200 p-4 sm:p-5"><div><h2 class="text-base font-extrabold text-slate-900"><i class="fas fa-chalkboard mr-2 text-brand-600" aria-hidden="true"></i>Kelas Terkait</h2><p class="mt-1 text-xs text-slate-500">Kelas yang memakai tahun ajaran ini.</p></div><span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{{ $tahunAjaran->kelas->count() }} kelas</span></header>@if($tahunAjaran->kelas->isNotEmpty())<div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left text-sm"><thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Nama Kelas</th><th class="px-5 py-3">Jenjang</th><th class="px-5 py-3">Cabang</th></tr></thead><tbody class="divide-y divide-slate-100">@foreach($tahunAjaran->kelas as $kelas)<tr><td class="px-5 py-3 font-bold text-slate-800">{{ $kelas->nama_kelas }}</td><td class="px-5 py-3 text-xs text-slate-600">{{ $kelas->jenjang ?? '-' }}</td><td class="px-5 py-3 text-xs text-slate-600">{{ $kelas->cabang->nama_cabang ?? '-' }}</td></tr>@endforeach</tbody></table></div>@else<div class="p-10 text-center text-xs text-slate-500"><i class="fas fa-folder-open mb-3 block text-3xl text-slate-300" aria-hidden="true"></i>Belum ada kelas yang terkait.</div>@endif</section>
     </div>
 
-    <div class="row">
-        {{-- Kolom Kiri: Informasi Utama & Kelas --}}
-        <div class="col-md-8">
-            {{-- Card 1: Informasi Detail --}}
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-info-circle text-muted" style="margin-right: 8px;"></i> Informasi Umum</h5>
-                </div>
-                <div class="card-body">
-                    <table class="table-detail">
-                        <tr>
-                            <th>Tahun Ajaran</th>
-                            <td style="font-size: 16px;"><strong>{{ $tahunAjaran->nama_tahun_ajaran }}</strong></td>
-                        </tr>
-                        <tr>
-                            <th>Status</th>
-                            <td>
-                                @if($tahunAjaran->is_active)
-                                    <span class="badge bg-success">Aktif</span>
-                                @else
-                                    <span class="badge bg-secondary">Tidak Aktif</span>
-                                @endif
-                            </td>
-                        </tr>
-                        <tr>
-                            <th>Tanggal Mulai</th>
-                            <td>{{ \Carbon\Carbon::parse($tahunAjaran->tanggal_mulai)->format('d F Y') }}</td>
-                        </tr>
-                        <tr>
-                            <th>Tanggal Selesai</th>
-                            <td>{{ \Carbon\Carbon::parse($tahunAjaran->tanggal_selesai)->format('d F Y') }}</td>
-                        </tr>
-                        <tr>
-                            <th>Durasi</th>
-                            <td>
-                                {{ \Carbon\Carbon::parse($tahunAjaran->tanggal_mulai)->diffInDays(\Carbon\Carbon::parse($tahunAjaran->tanggal_selesai)) }} hari
-                                <span class="text-muted" style="font-weight: normal;">
-                                    ({{ \Carbon\Carbon::parse($tahunAjaran->tanggal_mulai)->diffInMonths(\Carbon\Carbon::parse($tahunAjaran->tanggal_selesai)) }} bulan)
-                                </span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <th>Terakhir Diupdate</th>
-                            <td>{{ $tahunAjaran->updated_at->format('d M Y, H:i') }}</td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-
-            {{-- Card 2: Data Kelas --}}
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0"><i class="fas fa-chalkboard text-muted" style="margin-right: 8px;"></i> Data Kelas Terkait</h5>
-                    <span class="badge bg-secondary" style="font-size: 11px;">{{ $tahunAjaran->kelas->count() }} Kelas</span>
-                </div>
-                <div class="card-body p-0">
-                    @if($tahunAjaran->kelas->count() > 0)
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0" style="width: 100%; border-collapse: collapse;">
-                                <thead style="background: #f9fafb;">
-                                    <tr>
-                                        <th style="padding: 12px 20px; text-align: left; border-bottom: 1px solid #e5e7eb;">Nama Kelas</th>
-                                        <th style="padding: 12px 20px; text-align: left; border-bottom: 1px solid #e5e7eb;">Tingkat</th>
-                                        <th style="padding: 12px 20px; text-align: left; border-bottom: 1px solid #e5e7eb;">Program</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach($tahunAjaran->kelas as $kelas)
-                                    <tr>
-                                        <td style="padding: 12px 20px; border-bottom: 1px solid #f3f4f6;">
-                                            <strong>{{ $kelas->nama_kelas }}</strong>
-                                        </td>
-                                        <td style="padding: 12px 20px; border-bottom: 1px solid #f3f4f6;">{{ $kelas->tingkat }}</td>
-                                        <td style="padding: 12px 20px; border-bottom: 1px solid #f3f4f6;">
-                                            <span class="badge bg-success">{{ $kelas->program }}</span>
-                                        </td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @else
-                        <div style="text-align: center; padding: 40px; color: #9ca3af;">
-                            <i class="fas fa-folder-open fa-3x mb-3"></i>
-                            <p class="mb-0">Belum ada kelas yang terkait.</p>
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        {{-- Kolom Kanan: Aksi & Danger Zone --}}
-        <div class="col-md-4">
-            
-            {{-- Aksi --}}
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0">Aksi</h5>
-                </div>
-                <div class="card-body d-grid" style="display: grid; gap: 10px;">
-                    <a href="{{ route('admin.tahun-ajaran.edit', $tahunAjaran->id) }}" class="btn btn-warning" style="width: 100%;">
-                        <i class="fas fa-edit" style="margin-right: 6px;"></i> Edit Data
-                    </a>
-                    
-                    @if(!$tahunAjaran->is_active)
-                        <button type="button" class="btn btn-success" style="width: 100%;" data-bs-toggle="modal" data-bs-target="#activateModal">
-                            <i class="fas fa-check" style="margin-right: 6px;"></i> Aktifkan
-                        </button>
-                    @endif
-                </div>
-            </div>
-
-            {{-- Danger Zone --}}
-            <div class="card" style="border: 1px solid #fca5a5;">
-                <div class="card-header" style="background: #fef2f2; border-bottom: 1px solid #fca5a5;">
-                    <h5 class="mb-0" style="color: #dc2626;"><i class="fas fa-exclamation-triangle"></i> Peringatan</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
-                        Menghapus tahun ajaran bersifat permanen. Data yang dihapus tidak dapat dikembalikan.
-                    </p>
-                    <button type="button" class="btn btn-danger" style="width: 100%;" data-bs-toggle="modal" data-bs-target="#deleteModal">
-                        <i class="fas fa-trash" style="margin-right: 6px;"></i> Hapus Tahun Ajaran
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+    <aside class="space-y-4">
+        <a href="{{ route('admin.tahun-ajaran.index') }}" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 no-underline hover:bg-slate-200"><i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali ke Daftar</a>
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><h2 class="text-sm font-extrabold text-slate-900">Tindakan</h2><div class="mt-3 grid gap-2"><a href="{{ route('admin.tahun-ajaran.edit', $tahunAjaran->id) }}" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-amber-50 text-xs font-bold text-amber-700 no-underline hover:bg-amber-100"><i class="fas fa-edit" aria-hidden="true"></i>Edit Data</a>@if(!$tahunAjaran->is_active)<form action="{{ route('admin.tahun-ajaran.activate', $tahunAjaran->id) }}" method="POST" data-confirm data-confirm-title="Aktifkan tahun ajaran?" data-confirm-message="Periode aktif saat ini akan dinonaktifkan." data-confirm-text="Ya, aktifkan">@csrf<button type="submit" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 text-xs font-bold text-emerald-700 hover:bg-emerald-100"><i class="fas fa-check" aria-hidden="true"></i>Aktifkan</button></form>@endif</div></section>
+        <section class="rounded-2xl border border-red-200 bg-red-50 p-4"><h2 class="text-sm font-extrabold text-red-900"><i class="fas fa-exclamation-triangle mr-1.5" aria-hidden="true"></i>Zona Berbahaya</h2><p class="mt-2 text-xs leading-5 text-red-800">Penghapusan permanen dan tidak dapat dibatalkan.</p><form action="{{ route('admin.tahun-ajaran.destroy', $tahunAjaran->id) }}" method="POST" class="mt-3" data-confirm data-confirm-title="Hapus tahun ajaran?" data-confirm-message="{{ $tahunAjaran->nama_tahun_ajaran }} akan dihapus permanen." data-confirm-text="Ya, hapus">@csrf @method('DELETE')<button type="submit" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-red-600 text-xs font-bold text-white hover:bg-red-700"><i class="fas fa-trash" aria-hidden="true"></i>Hapus Tahun Ajaran</button></form></section>
+    </aside>
 </div>
-
-{{-- MODALS (Menggunakan Bootstrap Standard seperti Index) --}}
-
-@if(!$tahunAjaran->is_active)
-<div class="modal fade" id="activateModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content" style="background: white; border-radius: 12px; border: none;">
-            <div class="modal-header">
-                <h5 class="modal-title">Konfirmasi Aktifkan</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" style="background: none; border: none; font-size: 20px;">×</button>
-            </div>
-            <div class="modal-body">
-                Aktifkan tahun ajaran <strong>{{ $tahunAjaran->nama_tahun_ajaran }}</strong>?
-                <div style="margin-top: 10px; background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px; font-size: 13px; color: #92400e;">
-                    <i class="fas fa-exclamation-triangle"></i> Tahun aktif saat ini akan otomatis dinonaktifkan.
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                <form action="{{ route('admin.tahun-ajaran.activate', $tahunAjaran->id) }}" method="POST">
-                    @csrf
-                    <button type="submit" class="btn btn-success">Ya, Aktifkan</button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-@endif
-
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content" style="background: white; border-radius: 12px; border: none;">
-            <div class="modal-header">
-                <h5 class="modal-title">Konfirmasi Hapus</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" style="background: none; border: none; font-size: 20px;">×</button>
-            </div>
-            <div class="modal-body">
-                Apakah Anda yakin ingin menghapus tahun ajaran <strong>{{ $tahunAjaran->nama_tahun_ajaran }}</strong>?
-                <div style="margin-top: 10px; background: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; font-size: 13px; color: #991b1b;">
-                    <i class="fas fa-exclamation-circle"></i> Tindakan ini tidak dapat dibatalkan.
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                <form action="{{ route('admin.tahun-ajaran.destroy', $tahunAjaran->id) }}" method="POST">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger">Ya, Hapus</button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
 @endsection

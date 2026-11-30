@@ -5,6 +5,7 @@ namespace App\Http\Requests\Auth;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -31,18 +32,62 @@ class LoginRequest extends FormRequest
     }
 
     /**
+     * Verifikasi Cloudflare Turnstile.
+     *
+     * Dicek eksplisit (bukan sebagai aturan closure) agar SELALU dijalankan —
+     * aturan closure bersifat non-implisit, sehingga bila field turnstile tidak
+     * dikirim sama sekali (POST manual) aturannya akan dilewati → celah bypass.
+     *
+     * Bila TURNSTILE_SECRET_KEY belum diisi (mis. lokal/dev), verifikasi dilewati
+     * agar tidak memblokir login sebelum kunci dikonfigurasi.
+     */
+    public function ensureTurnstileVerified(): void
+    {
+        $secret = config('services.turnstile.secret_key');
+
+        if (empty($secret)) {
+            return;
+        }
+
+        $token = $this->input('cf-turnstile-response');
+        $verified = false;
+
+        if (! empty($token)) {
+            $response = Http::asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                'secret' => $secret,
+                'response' => $token,
+                'remoteip' => $this->ip(),
+            ]);
+
+            $verified = (bool) ($response->json('success') ?? false);
+        }
+
+        if (! $verified) {
+            throw ValidationException::withMessages([
+                'cf-turnstile-response' => 'Verifikasi keamanan gagal. Silakan coba lagi.',
+            ]);
+        }
+    }
+
+    /**
      * Attempt to authenticate the request's credentials.
      */
     public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
+        $this->ensureTurnstileVerified();
 
-        // Detect if login is email or username
-        $loginType = filter_var($this->input('login'), FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $login = $this->input('login');
+        
+        // Cari user berdasarkan email ATAU username
+        $user = \App\Models\User::where('email', $login)
+            ->orWhere('username', $login)
+            ->first();
 
+        // Jika user tidak ditemukan, set default credentials (ini akan gagal di Auth::attempt)
         $credentials = [
-            $loginType => $this->input('login'),
-            'password' => $this->input('password'),
+            'email' => $user ? $user->email : $login, 
+            'password' => $this->input('password')
         ];
 
         if (! Auth::attempt($credentials, $this->boolean('remember'))) {
@@ -67,6 +112,7 @@ class LoginRequest extends FormRequest
 
     /**
      * Ensure the login request is not rate limited.
+     * Lockout: 5 attempts per 5 minutes for brute force protection.
      */
     public function ensureIsNotRateLimited(): void
     {
@@ -88,6 +134,8 @@ class LoginRequest extends FormRequest
 
     /**
      * Get the rate limiting throttle key for the request.
+     * Uses login + IP to prevent brute force per account.
+     * Decay time: 5 minutes (300 seconds).
      */
     public function throttleKey(): string
     {

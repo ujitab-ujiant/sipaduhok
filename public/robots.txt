@@ -1,2 +1,50 @@
+# robots.txt — app.sipaduhok.id
+# Halaman publik (beranda, profil, program, fasilitas, PPDB, galeri, berita, kontak) BOLEH diindeks.
+# Area login/akun (SIA, LMS, keuangan) tidak untuk mesin pencari.
+# Catatan: Google-Extended hanya untuk pelatihan AI Google, TIDAK memengaruhi Google Search.
+
+# Bot SEO tool agresif (hemat resource server)
+User-agent: AhrefsBot
+User-agent: SemrushBot
+User-agent: MJ12bot
+User-agent: BLEXBot
+User-agent: Baiduspider
+User-agent: Ezooms
+Disallow: /
+
+# Bot AI (lindungi konten & resource)
+User-agent: GPTBot
+User-agent: Google-Extended
+User-agent: CCBot
+User-agent: ChatGPT-User
+User-agent: anthropic-ai
+User-agent: Claude-Web
+User-agent: Omgilibot
+User-agent: PerplexityBot
+User-agent: Bytespider
+User-agent: Applebot-Extended
+User-agent: meta-externalagent
+Disallow: /
+
+# Mesin pencari (Google, Bing, dan lainnya)
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /ketua
+Disallow: /waka
+Disallow: /sekretaris
+Disallow: /bendahara
+Disallow: /guru
+Disallow: /wali
+Disallow: /siswa
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /account
+Disallow: /notifications
+Disallow: /view-document
+Disallow: /ai-chatbot
+Disallow: /login
+Disallow: /recovery
+Disallow: /_ignition
+Allow: /
+
+Sitemap: https://app.sipaduhok.id/sitemap.xml

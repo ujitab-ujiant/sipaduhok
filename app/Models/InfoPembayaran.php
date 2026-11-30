@@ -16,15 +16,23 @@ class InfoPembayaran extends Model
         'nama_bank',
         'rekening_bank',
         'atas_nama',
-        'midtrans_merchant_id',
-        'midtrans_server_key',
-        'midtrans_client_key',
-        'midtrans_is_production',
+        'direct_transfer_enabled',
+        'paywuz_sandbox_api_key',
+        'paywuz_production_api_key',
+        'paywuz_is_production',
+        'paywuz_enabled',
+        'paywuz_fee_by_merchant',
+        'tunai_lokasi',
+        'tunai_jam_operasional',
+        'tunai_deskripsi',
         'updated_by',
     ];
 
     protected $casts = [
-        'midtrans_is_production' => 'boolean',
+        'direct_transfer_enabled' => 'boolean',
+        'paywuz_is_production' => 'boolean',
+        'paywuz_enabled' => 'boolean',
+        'paywuz_fee_by_merchant' => 'boolean',
     ];
 
     /**
@@ -42,11 +50,11 @@ class InfoPembayaran extends Model
     public static function getInstance()
     {
         $info = self::first();
-        
-        if (!$info) {
+
+        if (! $info) {
             $info = self::create([]);
         }
-        
+
         return $info;
     }
 
@@ -55,43 +63,55 @@ class InfoPembayaran extends Model
      */
     public function hasRekeningBank()
     {
-        return !empty($this->rekening_bank) && 
-               !empty($this->nama_bank) && 
-               !empty($this->atas_nama);
+        return ! empty($this->rekening_bank) &&
+               ! empty($this->nama_bank) &&
+               ! empty($this->atas_nama);
     }
 
     /**
-     * Check apakah Midtrans sudah dikonfigurasi
+     * Direct Transfer hanya tersedia jika diaktifkan dan data rekening lengkap.
      */
-    public function hasMidtrans()
+    public function isDirectTransferEnabled(): bool
     {
-        return !empty($this->midtrans_merchant_id) && 
-               !empty($this->midtrans_server_key) && 
-               !empty($this->midtrans_client_key);
+        return (bool) $this->direct_transfer_enabled && $this->hasRekeningBank();
     }
 
     /**
-     * Get display text untuk mode Midtrans
+     * Cek kesiapan konfigurasi Paywuz untuk environment yang sedang aktif.
      */
-    public function getMidtransModeAttribute()
+    public function hasPaywuz(): bool
     {
-        return $this->midtrans_is_production ? 'Production' : 'Sandbox';
+        return filled($this->getPaywuzApiKey($this->paywuz_is_production ? 'production' : 'sandbox'));
     }
 
-    /**
-     * Get decrypted server key
-     */
-    public function getDecryptedServerKey()
+    public function isPaywuzEnabled(): bool
     {
-        if (empty($this->midtrans_server_key)) {
-            return null;
+        return $this->hasPaywuz() && (bool) $this->paywuz_enabled;
+    }
+
+    public function getPaywuzApiKey(string $environment): ?string
+    {
+        $column = $environment === 'production'
+            ? 'paywuz_production_api_key'
+            : 'paywuz_sandbox_api_key';
+        $encrypted = $this->{$column};
+
+        if (blank($encrypted)) {
+            return $environment === 'production'
+                ? config('services.paywuz.production_api_key')
+                : config('services.paywuz.sandbox_api_key');
         }
-        
+
         try {
-            return Crypt::decryptString($this->midtrans_server_key);
-        } catch (\Exception $e) {
+            return Crypt::decryptString($encrypted);
+        } catch (\Throwable) {
             return null;
         }
+    }
+
+    public function getPaywuzModeAttribute(): string
+    {
+        return $this->paywuz_is_production ? 'Production' : 'Sandbox';
     }
 
     /**
@@ -107,14 +127,24 @@ class InfoPembayaran extends Model
     }
 
     /**
-     * Accessor untuk mendapatkan info Midtrans dalam format array
+     * Check apakah info tunai sudah diatur
      */
-    public function getMidtransInfoAttribute()
+    public function hasTunaiInfo()
+    {
+        return ! empty($this->tunai_lokasi) ||
+               ! empty($this->tunai_jam_operasional) ||
+               ! empty($this->tunai_deskripsi);
+    }
+
+    /**
+     * Accessor untuk mendapatkan info tunai dalam format array
+     */
+    public function getTunaiInfoAttribute()
     {
         return [
-            'merchant_id' => $this->midtrans_merchant_id,
-            'client_key' => $this->midtrans_client_key,
-            'is_production' => $this->midtrans_is_production,
+            'lokasi' => $this->tunai_lokasi ?? 'Loket Pembayaran Sekolah',
+            'jam_operasional' => $this->tunai_jam_operasional ?? 'Senin - Jumat, 08:00 - 15:00 WIB',
+            'deskripsi' => $this->tunai_deskripsi ?? 'Harap membawa kartu siswa atau bukti identitas.',
         ];
     }
 }

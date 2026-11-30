@@ -1,279 +1,32 @@
-{{-- resources/views/ketua/monitoring/pengguna.blade.php --}}
-
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Monitoring Data Pengguna')
-
 @section('page-title', 'Monitoring Data Pengguna')
-@section('page-subtitle', 'Lihat status aktif dan data pengguna')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-.card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    margin-bottom: 24px;
-}
-
-.card-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5e7eb;
-}
-
-.card-header h5 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #1a1a1a;
-}
-
-.card-body {
-    padding: 24px;
-}
-
-.stats-mini {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-    margin-bottom: 24px;
-}
-
-.stat-mini-card {
-    padding: 16px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border-radius: 10px;
-    color: white;
-}
-
-.stat-mini-card:nth-child(2) {
-    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-}
-
-.stat-mini-card:nth-child(3) {
-    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-}
-
-.stat-mini-card:nth-child(4) {
-    background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
-}
-
-.stat-mini-label {
-    font-size: 13px;
-    opacity: 0.9;
-    margin-bottom: 8px;
-}
-
-.stat-mini-value {
-    font-size: 32px;
-    font-weight: 700;
-}
-
-.table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.table thead {
-    background: #f9fafb;
-}
-
-.table th {
-    padding: 12px 16px;
-    text-align: left;
-    font-weight: 600;
-    color: #374151;
-    border-bottom: 2px solid #e5e7eb;
-    font-size: 13px;
-    text-transform: uppercase;
-}
-
-.table td {
-    padding: 14px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    color: #374151;
-}
-
-.table tbody tr:hover {
-    background: #f9fafb;
-}
-
-.badge {
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-.badge-success {
-    background: #d1fae5;
-    color: #065f46;
-}
-
-.badge-warning {
-    background: #fef3c7;
-    color: #92400e;
-}
-
-.badge-secondary {
-    background: #e5e7eb;
-    color: #4b5563;
-}
-
-.empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: #9ca3af;
-}
-
-.empty-state i {
-    font-size: 48px;
-    color: #d1d5db;
-    margin-bottom: 16px;
-}
-</style>
-@endsection
+@section('page-subtitle', 'Pantau kelengkapan dan status akun warga sekolah')
 
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-    {{-- Stats Mini --}}
-    <div class="stats-mini">
-        <div class="stat-mini-card">
-            <div class="stat-mini-label">Total Tenaga Pendidik</div>
-            <div class="stat-mini-value">{{ $stats['totalTenagaPendidik'] }}</div>
-        </div>
-        <div class="stat-mini-card">
-            <div class="stat-mini-label">Total Siswa</div>
-            <div class="stat-mini-value">{{ $stats['totalSiswa'] }}</div>
-        </div>
-        <div class="stat-mini-card">
-            <div class="stat-mini-label">Total Users</div>
-            <div class="stat-mini-value">{{ $stats['totalUsers'] }}</div>
-        </div>
-        <div class="stat-mini-card">
-            <div class="stat-mini-label">User Aktif</div>
-            <div class="stat-mini-value">{{ $stats['userAktif'] }}</div>
-        </div>
-    </div>
+@php $routeName=request()->routeIs('ketua.*')?'ketua.monitoring.pengguna':'admin.monitoring.pengguna'; $activeRate=($stats['totalUsers']??0)>0?round(($stats['userAktif']/$stats['totalUsers'])*100):0; @endphp
+<div class="min-w-0 w-full space-y-4">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        @foreach([['value'=>$stats['totalTenagaPendidik']??0,'label'=>'Tenaga pendidik','icon'=>'fas fa-chalkboard-teacher','tone'=>'bg-blue-50 text-blue-700'],['value'=>$stats['totalSiswa']??0,'label'=>'Siswa','icon'=>'fas fa-user-graduate','tone'=>'bg-emerald-50 text-emerald-700'],['value'=>$stats['totalUsers']??0,'label'=>'Total akun','icon'=>'fas fa-users','tone'=>'bg-violet-50 text-violet-700'],['value'=>$stats['userAktif']??0,'label'=>'Akun aktif ('.$activeRate.'%)','icon'=>'fas fa-user-check','tone'=>'bg-amber-50 text-amber-700']] as $stat)<article class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-2xl sm:flex sm:items-center sm:gap-x-3 border border-slate-200 bg-white p-3 shadow-sm sm:p-4"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $stat['tone'] }}"><i class="{{ $stat['icon'] }}"></i></span><div class="contents sm:block sm:min-w-0"><strong class="block text-xl font-extrabold text-slate-950">{{ $stat['value'] }}</strong><span class="col-span-2 block break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500">{{ $stat['label'] }}</span></div></article>@endforeach
+    </section>
 
-    {{-- Tabel Tenaga Pendidik --}}
-    <div class="card">
-        <div class="card-header">
-            <h5><i class="fas fa-chalkboard-teacher"></i> Data Tenaga Pendidik</h5>
-        </div>
-        <div class="card-body">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>NIP</th>
-                        <th>Nama Lengkap</th>
-                        <th>Role</th>
-                        <th>Email</th>
-                        <th>Status Akun</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($tenagaPendidik as $tp)
-                    <tr>
-                        <td>{{ $tp->nip ?? '-' }}</td>
-                        <td><strong>{{ $tp->nama_lengkap }}</strong></td>
-                        <td>
-                            <span class="badge badge-success">
-                                {{ ucwords(str_replace('_', ' ', $tp->user->role)) }}
-                            </span>
-                        </td>
-                        <td>{{ $tp->email ?? $tp->user->email }}</td>
-                        <td>
-                            @if($tp->user->is_active)
-                                <span class="badge badge-success">✓ Aktif</span>
-                            @else
-                                <span class="badge badge-secondary">✗ Non-Aktif</span>
-                            @endif
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="5" style="text-align: center; padding: 40px;">
-                            <i class="fas fa-user-times fa-3x" style="color: #d1d5db; margin-bottom: 16px;"></i>
-                            <p style="color: #9ca3af; margin: 0;">Belum ada data tenaga pendidik</p>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-3"><div><h3 class="font-extrabold text-slate-950"><i class="fas fa-chalkboard-teacher mr-2 text-brand-600"></i>Tenaga pendidik</h3><p class="mt-1 text-xs text-slate-500">Cari berdasarkan nama, peran, atau status akun.</p></div>@if(request()->anyFilled(['search_tp','role_tp','status_tp']))<a href="{{ route($routeName,request()->except(['search_tp','role_tp','status_tp','tampil_tp'])) }}" class="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700 no-underline">Reset</a>@endif</div>
+            <form action="{{ route($routeName) }}" method="GET" class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_210px_150px_auto]">@foreach(request()->except(['search_tp','role_tp','status_tp','tampil_tp']) as $key=>$value)@if(!is_array($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach<label class="relative"><i class="fas fa-search absolute left-3.5 top-3.5 text-xs text-slate-400"></i><input name="search_tp" value="{{ request('search_tp') }}" placeholder="Cari tenaga pendidik..." class="h-11 w-full rounded-xl border border-slate-300 !pl-10 pr-3 text-sm"></label><select name="role_tp" @change="$el.form.submit()" class="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm"><option value="">Semua peran</option>@foreach(['ketua_pkbm'=>'Ketua PKBM','sekretaris'=>'Sekretaris','bendahara'=>'Bendahara','wakil_kepala_sekolah'=>'Wakil Kepala Sekolah','wali_kelas'=>'Wali Kelas','guru_pengajar'=>'Guru Pengajar'] as $value=>$label)<option value="{{ $value }}" @selected(request('role_tp')===$value)>{{ $label }}</option>@endforeach</select><select name="status_tp" @change="$el.form.submit()" class="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm"><option value="">Semua status akun</option><option value="aktif" @selected(request('status_tp')==='aktif')>Aktif</option><option value="nonaktif" @selected(request('status_tp')==='nonaktif')>Nonaktif</option></select><button class="h-11 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white">Cari</button></form>
+        </header>
+        <div class="divide-y divide-slate-100 lg:hidden">@forelse($tenagaPendidik as $tp)<article id="tp-m-{{ $loop->iteration }}" class="flex items-center gap-3 p-4"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xs font-extrabold text-blue-700">{{ strtoupper(substr($tp->nama_lengkap,0,1)) }}</span><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-slate-950">{{ $tp->nama_lengkap }}</strong><span class="block truncate text-xs text-slate-500">{{ $tp->nip ?: 'Tanpa NIP' }} &middot; {{ ucwords(str_replace('_',' ',$tp->user->role??'-')) }}</span><span class="block truncate text-xs text-slate-400">{{ $tp->email ?: $tp->user?->email ?: '-' }}</span></div><span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $tp->user?->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">{{ $tp->user?->is_active ? 'Aktif' : 'Nonaktif' }}</span></article>@empty<p class="p-10 text-center text-sm text-slate-500">Belum ada tenaga pendidik.</p>@endforelse</div>
+        <div class="hidden overflow-x-auto lg:block"><table class="w-full table-fixed text-left text-sm"><colgroup><col class="w-44"><col class="w-[27%]"><col class="w-[19%]"><col><col class="w-28"></colgroup><thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">NIP</th><th class="px-3 py-3">Nama</th><th class="px-3 py-3">Peran</th><th class="px-3 py-3">Email</th><th class="px-5 py-3">Status</th></tr></thead><tbody class="divide-y divide-slate-100">@forelse($tenagaPendidik as $tp)<tr id="tp-d-{{ $loop->iteration }}"><td class="whitespace-nowrap px-5 py-3 text-xs text-slate-500">{{ $tp->nip ?: '-' }}</td><td class="px-3 py-3"><strong class="block truncate text-slate-950">{{ $tp->nama_lengkap }}</strong></td><td class="px-3 py-3"><span class="block truncate text-xs text-slate-600">{{ ucwords(str_replace('_',' ',$tp->user->role??'-')) }}</span></td><td class="px-3 py-3"><span class="block truncate text-xs text-slate-600" title="{{ $tp->email ?: $tp->user?->email ?: '-' }}">{{ $tp->email ?: $tp->user?->email ?: '-' }}</span></td><td class="px-5 py-3"><span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $tp->user?->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">{{ $tp->user?->is_active ? 'Aktif' : 'Nonaktif' }}</span></td></tr>@empty<tr><td colspan="5" class="p-10 text-center text-sm text-slate-500">Belum ada tenaga pendidik.</td></tr>@endforelse</tbody></table></div>
+        <x-cleanflow.muat-lagi :items="$tenagaPendidik" param="tampil_tp" jangkar="tp-" />
+    </section>
 
-            @if($tenagaPendidik->hasPages())
-                <div style="margin-top: 20px;">
-                    {{ $tenagaPendidik->links() }}
-                </div>
-            @endif
-        </div>
-    </div>
-
-    {{-- Tabel Siswa --}}
-    <div class="card">
-        <div class="card-header">
-            <h5><i class="fas fa-user-graduate"></i> Data Siswa</h5>
-        </div>
-        <div class="card-body">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>NISN</th>
-                        <th>Nama Lengkap</th>
-                        <th>Kelas</th>
-                        <th>Status Siswa</th>
-                        <th>Status Akun</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($siswa as $s)
-                    <tr>
-                        <td>{{ $s->nisn }}</td>
-                        <td><strong>{{ $s->nama_lengkap }}</strong></td>
-                        <td>
-                            @if($s->kelas)
-                                <span class="badge badge-success">{{ $s->kelas->nama_kelas }}</span>
-                            @else
-                                <span class="badge badge-warning">Belum ada kelas</span>
-                            @endif
-                        </td>
-                        <td>
-                            @if($s->status === 'aktif')
-                                <span class="badge badge-success">✓ Aktif</span>
-                            @else
-                                <span class="badge badge-secondary">{{ ucfirst($s->status) }}</span>
-                            @endif
-                        </td>
-                        <td>
-                            @if($s->user->is_active)
-                                <span class="badge badge-success">✓ Aktif</span>
-                            @else
-                                <span class="badge badge-secondary">✗ Non-Aktif</span>
-                            @endif
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="5" style="text-align: center; padding: 40px;">
-                            <i class="fas fa-user-times fa-3x" style="color: #d1d5db; margin-bottom: 16px;"></i>
-                            <p style="color: #9ca3af; margin: 0;">Belum ada data siswa</p>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-
-            @if($siswa->hasPages())
-                <div style="margin-top: 20px;">
-                    {{ $siswa->links() }}
-                </div>
-            @endif
-        </div>
-    </div>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-3"><div><h3 class="font-extrabold text-slate-950"><i class="fas fa-user-graduate mr-2 text-brand-600"></i>Siswa</h3><p class="mt-1 text-xs text-slate-500">Pantau status siswa dan akun aksesnya.</p></div>@if(request()->anyFilled(['search_siswa','status_siswa']))<a href="{{ route($routeName,request()->except(['search_siswa','status_siswa','tampil_siswa'])) }}" class="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700 no-underline">Reset</a>@endif</div>
+            <form action="{{ route($routeName) }}" method="GET" class="mt-4 grid gap-2 sm:grid-cols-[minmax(220px,1fr)_180px_auto]">@foreach(request()->except(['search_siswa','status_siswa','tampil_siswa']) as $key=>$value)@if(!is_array($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach<label class="relative"><i class="fas fa-search absolute left-3.5 top-3.5 text-xs text-slate-400"></i><input name="search_siswa" value="{{ request('search_siswa') }}" placeholder="Cari siswa..." class="h-11 w-full rounded-xl border border-slate-300 !pl-10 pr-3 text-sm"></label><select name="status_siswa" @change="$el.form.submit()" class="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm"><option value="">Semua status siswa</option>@foreach(['aktif'=>'Aktif','lulus'=>'Lulus','pindah'=>'Pindah','keluar'=>'Keluar'] as $value=>$label)<option value="{{ $value }}" @selected(request('status_siswa')===$value)>{{ $label }}</option>@endforeach</select><button class="h-11 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white">Cari</button></form>
+        </header>
+        <div class="divide-y divide-slate-100 lg:hidden">@forelse($siswa as $student)<article id="siswa-m-{{ $loop->iteration }}" class="flex items-center gap-3 p-4"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xs font-extrabold text-emerald-700">{{ strtoupper(substr($student->nama_lengkap,0,1)) }}</span><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-slate-950">{{ $student->nama_lengkap }}</strong><span class="block truncate text-xs text-slate-500">NISN {{ $student->nisn ?: '-' }} &middot; {{ $student->kelas?->nama_kelas ?? 'Belum ada kelas' }}</span></div><div class="text-right"><span class="block rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700">{{ ucfirst($student->status) }}</span><small class="mt-1 block {{ $student->user?->is_active ? 'text-emerald-600' : 'text-red-600' }}">Akun {{ $student->user?->is_active ? 'aktif' : 'nonaktif' }}</small></div></article>@empty<p class="p-10 text-center text-sm text-slate-500">Belum ada siswa.</p>@endforelse</div>
+        <div class="hidden overflow-x-auto lg:block"><table class="w-full table-fixed text-left text-sm"><colgroup><col class="w-36"><col class="w-[30%]"><col><col class="w-28"><col class="w-28"></colgroup><thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">NISN</th><th class="px-3 py-3">Nama</th><th class="px-3 py-3">Kelas</th><th class="px-3 py-3">Siswa</th><th class="px-5 py-3">Akun</th></tr></thead><tbody class="divide-y divide-slate-100">@forelse($siswa as $student)<tr id="siswa-d-{{ $loop->iteration }}"><td class="whitespace-nowrap px-5 py-3 text-xs text-slate-500">{{ $student->nisn ?: '-' }}</td><td class="px-3 py-3"><strong class="block truncate text-slate-950">{{ $student->nama_lengkap }}</strong></td><td class="px-3 py-3"><span class="block truncate whitespace-nowrap text-xs text-slate-600">{{ $student->kelas?->nama_kelas ?? 'Belum ada kelas' }}</span></td><td class="px-3 py-3"><span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700">{{ ucfirst($student->status) }}</span></td><td class="px-5 py-3"><span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $student->user?->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">{{ $student->user?->is_active ? 'Aktif' : 'Nonaktif' }}</span></td></tr>@empty<tr><td colspan="5" class="p-10 text-center text-sm text-slate-500">Belum ada siswa.</td></tr>@endforelse</tbody></table></div>
+        <x-cleanflow.muat-lagi :items="$siswa" param="tampil_siswa" jangkar="siswa-" />
+    </section>
 </div>
 @endsection

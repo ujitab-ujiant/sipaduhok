@@ -1,252 +1,52 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jadwal Pelajaran - {{ $kelas->nama_kelas }}</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+@php
+    $routePrefix = request()->routeIs('waka.*') ? 'waka' : 'admin';
+@endphp
+@extends('layouts.print')
+@section('title', 'Jadwal ' . $kelas->nama_kelas)
+@section('back-url', route($routePrefix . '.jadwal-pelajaran.show', ['kelas' => $kelas->id, 'tahun_ajaran_id' => $currentTahunAjaran->id]))
+@section('report-title', 'Jadwal Pelajaran')
+@section('report-meta')<p class="mt-1 text-xs text-slate-600 print:text-[8pt]">Kelas {{ $kelas->nama_kelas }} · {{ $kelas->jenjang }} · Tahun ajaran {{ $currentTahunAjaran->nama_tahun_ajaran }}</p>@endsection
 
-        body {
-            font-family: 'Arial', sans-serif;
-            padding: 20px;
-            font-size: 12px;
-        }
-
-        .header {
-            text-align: center;
-            margin-bottom: 30px;
-            border-bottom: 3px solid #000;
-            padding-bottom: 15px;
-        }
-
-        .header h1 {
-            font-size: 20px;
-            margin-bottom: 5px;
-        }
-
-        .header h2 {
-            font-size: 16px;
-            font-weight: normal;
-            margin-bottom: 10px;
-        }
-
-        .kelas-info {
-            margin-bottom: 20px;
-        }
-
-        .kelas-info table {
-            width: 100%;
-            margin-bottom: 10px;
-        }
-
-        .kelas-info td {
-            padding: 3px 0;
-        }
-
-        .kelas-info td:first-child {
-            width: 150px;
-            font-weight: bold;
-        }
-
-        .schedule-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 20px;
-        }
-
-        .schedule-table th,
-        .schedule-table td {
-            border: 1px solid #000;
-            padding: 8px;
-            text-align: left;
-            vertical-align: top;
-        }
-
-        .schedule-table th {
-            background-color: #e0e0e0;
-            font-weight: bold;
-            text-align: center;
-        }
-
-        .schedule-table th.hari {
-            width: 12%;
-        }
-
-        .schedule-item {
-            margin-bottom: 10px;
-            padding: 5px;
-            background: #f9f9f9;
-            border-left: 3px solid #3b82f6;
-        }
-
-        .schedule-item:last-child {
-            margin-bottom: 0;
-        }
-
-        .mapel {
-            font-weight: bold;
-            font-size: 13px;
-            margin-bottom: 3px;
-        }
-
-        .guru {
-            font-size: 11px;
-            color: #333;
-            margin-bottom: 2px;
-        }
-
-        .jam {
-            font-size: 10px;
-            color: #666;
-            font-family: 'Courier New', monospace;
-        }
-
-        .empty-cell {
-            text-align: center;
-            color: #999;
-            font-style: italic;
-        }
-
-        .footer {
-            margin-top: 30px;
-            display: flex;
-            justify-content: space-between;
-        }
-
-        .signature {
-            width: 45%;
-            text-align: center;
-        }
-
-        .signature-line {
-            margin-top: 60px;
-            border-top: 1px solid #000;
-            padding-top: 5px;
-        }
-
-        @media print {
-            body {
-                padding: 0;
-            }
-
-            .no-print {
-                display: none !important;
-            }
-
-            @page {
-                size: landscape;
-                margin: 15mm;
+@section('report-content')
+@if(!isset($preview) || !$preview)<span data-auto-print class="hidden"></span>@endif
+@php
+    $days = $scheduleGrid['days'];
+    $rows = $scheduleGrid['rows'];
+@endphp
+<div class="mb-4 grid grid-cols-3 gap-3 rounded-xl border border-slate-300 p-3 text-[10px] print:text-[8pt]"><p><span class="block font-bold uppercase text-slate-500">Kelas</span>{{ $kelas->nama_kelas }}</p><p><span class="block font-bold uppercase text-slate-500">Cabang</span>{{ $kelas->cabang->nama_cabang ?? '-' }}</p><p><span class="block font-bold uppercase text-slate-500">Wali kelas</span>{{ $kelas->waliKelas->nama_lengkap ?? '-' }}</p></div>
+<table class="w-full table-fixed border-collapse text-[10px] print:text-[7.5pt]"><thead><tr class="bg-slate-800 text-white"><th class="w-28 border border-slate-500 px-2 py-2">Jam</th>@foreach($days as $day)<th class="border border-slate-500 px-2 py-2">{{ strtoupper($day) }}</th>@endforeach</tr></thead><tbody>
+@foreach($rows as $row)
+    @php
+        $endTime = '...';
+        foreach ($days as $dayName) {
+            if (!isset($row['days'][$dayName]['data'])) continue;
+            foreach ((array) $row['days'][$dayName]['data'] as $entry) {
+                if (!is_object($entry) || !isset($entry->jam_selesai)) continue;
+                $candidate = $entry->jam_selesai instanceof \Carbon\Carbon ? $entry->jam_selesai->format('H:i') : substr($entry->jam_selesai, 0, 5);
+                if ($endTime === '...' || $candidate > $endTime) $endTime = $candidate;
             }
         }
-    </style>
-</head>
-<body>
-    {{-- Header --}}
-    <div class="header">
-        <h1>JADWAL PELAJARAN</h1>
-        <h2>{{ $kelas->cabang->nama_cabang }}</h2>
-        <p>{{ $currentTahunAjaran->nama_tahun_ajaran }}</p>
-    </div>
-
-    {{-- Kelas Info --}}
-    <div class="kelas-info">
-        <table>
-            <tr>
-                <td>Kelas</td>
-                <td>: {{ $kelas->nama_kelas }}</td>
-            </tr>
-            <tr>
-                <td>Jenjang</td>
-                <td>: {{ $kelas->jenjang }}</td>
-            </tr>
-            @if($kelas->waliKelas)
-            <tr>
-                <td>Wali Kelas</td>
-                <td>: {{ $kelas->waliKelas->nama_lengkap }}</td>
-            </tr>
-            @endif
-            <tr>
-                <td>Tahun Ajaran</td>
-                <td>: {{ $currentTahunAjaran->nama_tahun_ajaran }}</td>
-            </tr>
-        </table>
-    </div>
-
-    {{-- Schedule Table --}}
-    <table class="schedule-table">
-        <thead>
-            <tr>
-                @foreach($hariList as $hari)
-                    <th class="hari">{{ $hari }}</th>
-                @endforeach
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                @foreach($hariList as $hari)
-                    <td>
-                        @if($jadwalByHari[$hari]->count() > 0)
-                            @foreach($jadwalByHari[$hari] as $jadwal)
-                                <div class="schedule-item">
-                                    <div class="mapel">{{ $jadwal->mataPelajaran->nama_mapel }}</div>
-                                    <div class="guru">
-                                        {{ $jadwal->guru ? $jadwal->guru->nama_lengkap : 'Belum ditentukan' }}
-                                    </div>
-                                    <div class="jam">
-                                        {{ \Carbon\Carbon::parse($jadwal->jam_mulai)->format('H:i') }} -
-                                        {{ \Carbon\Carbon::parse($jadwal->jam_selesai)->format('H:i') }}
-                                    </div>
-                                </div>
-                            @endforeach
-                        @else
-                            <div class="empty-cell">-</div>
-                        @endif
-                    </td>
-                @endforeach
-            </tr>
-        </tbody>
-    </table>
-
-    {{-- Footer with Signatures --}}
-    <div class="footer">
-        <div class="signature">
-            <p>Mengetahui,</p>
-            <p><strong>Kepala Sekolah</strong></p>
-            <div class="signature-line">
-                <p>(...........................)</p>
-            </div>
-        </div>
-        <div class="signature">
-            <p>Wali Kelas</p>
-            <p><strong>{{ $kelas->waliKelas ? $kelas->waliKelas->nama_lengkap : '.............................' }}</strong></p>
-            <div class="signature-line">
-                <p>(...........................)</p>
-            </div>
-        </div>
-    </div>
-
-    @if(!isset($preview) || !$preview)
-    <script>
-        // Auto print when page loads
-        window.onload = function() {
-            window.print();
-        }
-    </script>
-    @else
-    {{-- Preview mode: Add print button --}}
-    <div class="no-print" style="position: fixed; top: 20px; right: 20px; z-index: 1000;">
-        <button onclick="window.print()" style="padding: 12px 24px; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-            <i class="fas fa-print" style="margin-right: 8px;"></i>Cetak Sekarang
-        </button>
-        <button onclick="window.close()" style="padding: 12px 24px; background: #6b7280; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-left: 8px;">
-            <i class="fas fa-times" style="margin-right: 8px;"></i>Tutup
-        </button>
-    </div>
-    @endif
-</body>
-</html>
+    @endphp
+    <tr><td class="border border-slate-300 bg-slate-50 px-2 py-2 text-center font-bold">{{ $row['time_start'] }}–{{ $endTime }}</td>
+    @for($i = 0; $i < count($days); $i++)
+        @php
+            $cell = $row['days'][$days[$i]];
+        @endphp
+        @if($cell['type'] === 'taken') @continue @endif
+        @php
+            $colspan = 1;
+            if ($cell['type'] === 'break') {
+                for ($next = $i + 1; $next < count($days); $next++) {
+                    $nextCell = $row['days'][$days[$next]];
+                    if ($nextCell['type'] === 'break' && $nextCell['data']->nama_istirahat === $cell['data']->nama_istirahat && $nextCell['data']->jam_mulai === $cell['data']->jam_mulai) $colspan++; else break;
+                }
+            }
+            $i += $colspan - 1;
+        @endphp
+        <td @if(($cell['rowspan'] ?? 1) > 1) rowspan="{{ $cell['rowspan'] }}" @endif @if($colspan > 1) colspan="{{ $colspan }}" @endif @class(['border border-slate-300 px-2 py-2 text-center align-middle', 'bg-amber-50 font-bold text-amber-800' => $cell['type'] === 'break'])>
+            @if($cell['type'] === 'break'){{ $cell['data']->nama_istirahat }}@elseif($cell['type'] === 'lesson')@foreach($cell['data'] as $lesson)<p class="font-extrabold text-slate-950">{{ $lesson->mataPelajaran->nama_mapel }}</p><p class="mt-0.5 text-[9px] text-slate-600 print:text-[6.5pt]">{{ $lesson->guru->nama_lengkap ?? 'Belum ada guru' }}</p>@endforeach @else &nbsp; @endif
+        </td>
+    @endfor</tr>
+@endforeach
+</tbody></table>
+@endsection

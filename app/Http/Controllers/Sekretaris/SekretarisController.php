@@ -3,26 +3,26 @@
 namespace App\Http\Controllers\Sekretaris;
 
 use App\Http\Controllers\Controller;
+use App\Models\Berita;
+use App\Models\Flyer;
 use App\Models\KalenderAkademik;
 use App\Models\Pengumuman;
-use App\Models\Flyer;
-use App\Models\Berita;
 use App\Models\TahunAjaran;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Carbon\Carbon;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class SekretarisController extends Controller
 {
     // ============================================
     // DASHBOARD
     // ============================================
-    
+
     public function dashboard()
     {
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        
+
         // Stats
         $stats = [
             'totalKalender' => KalenderAkademik::where('tahun_ajaran_id', $tahunAjaranAktif?->id)->count(),
@@ -46,27 +46,264 @@ class SekretarisController extends Controller
     // KALENDER AKADEMIK
     // ============================================
 
-    public function kalenderIndex()
+    /**
+     * Get view path (can be overridden by child controller)
+     */
+    protected function viewPath($view)
     {
-        $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        
-        // Jika tidak ada tahun ajaran aktif, buat default
-        if (!$tahunAjaranAktif) {
-            $tahunAjaranAktif = (object) ['nama_tahun_ajaran' => 'Belum Ada'];
+        return str_replace('sekretaris.', 'admin.akademik.', $view);
+    }
+
+    // Kalender Akademik
+
+    public function kalenderToggleVisibility($id)
+    {
+        try {
+            \Log::info('Toggle Visibility Request for ID: '.$id);
+            $kalender = \App\Models\KalenderAkademik::findOrFail($id);
+            \Log::info('Current status: '.$kalender->is_hidden_siswa);
+
+            $kalender->is_hidden_siswa = ! $kalender->is_hidden_siswa;
+            $saved = $kalender->save();
+
+            \Log::info('New status: '.$kalender->is_hidden_siswa.' | Saved: '.($saved ? 'Yes' : 'No'));
+
+            return response()->json([
+                'success' => true,
+                'is_hidden' => $kalender->is_hidden_siswa,
+                'message' => $kalender->is_hidden_siswa ? 'Kegiatan disembunyikan dari siswa' : 'Kegiatan ditampilkan ke siswa',
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Toggle Error: '.$e->getMessage());
+
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
-        
+    }
+
+    public function kalenderIndex(Request $request)
+    {
+
+        \Carbon\Carbon::setLocale('id');
+        $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
+
+        // Jika tidak ada tahun ajaran aktif, buat default
+        if (! $tahunAjaranAktif) {
+            $tahunAjaranAktif = (object) ['nama_tahun_ajaran' => 'Belum Ada', 'id' => null];
+        }
+
+        // --- LIST VIEW DATA (Legacy/Existing with Pagination) ---
         $kalender = KalenderAkademik::with('tahunAjaran')
             ->where('tahun_ajaran_id', $tahunAjaranAktif->id ?? null)
             ->orderBy('tanggal_mulai', 'desc')
             ->paginate(15);
 
-        return view('sekretaris.kalender.index', compact('kalender', 'tahunAjaranAktif'));
+        // --- ALL EVENTS FOR JAVASCRIPT VISUAL CALENDAR (without pagination) ---
+        $allCalendarEvents = KalenderAkademik::with('tahunAjaran')
+            ->where('tahun_ajaran_id', $tahunAjaranAktif->id ?? null)
+            ->orderBy('tanggal_mulai', 'asc')
+            ->get();
+
+        // --- VISUAL CALENDAR LOGIC (New) ---
+        // View Mode: 'bulan' (default), 'minggu', 'tahun'
+        $viewMode = $request->get('mode', 'bulan');
+
+        // Parameter Tanggal/Bulan/Tahun
+        $month = $request->get('month', now()->month);
+        $year = $request->get('year', now()->year);
+
+        // Base Date untuk navigasi Mingguan (jika mode minggu)
+        $dateParam = $request->get('date');
+        $baseDate = $dateParam ? Carbon::parse($dateParam) : Carbon::createFromDate($year, $month, 1);
+
+        if ($viewMode === 'minggu') {
+            $month = $baseDate->month;
+            $year = $baseDate->year;
+        }
+
+        // Query Utama Visual (Tanpa scope aktif agar admin bisa lihat draft)
+        // Adjust for visibility: Admin/Sekretaris should see everything.
+        // If we strictly want what Students see, use scopeAktif().
+        // But Admins need to see everything.
+        $queryEvents = KalenderAkademik::where('tahun_ajaran_id', $tahunAjaranAktif->id);
+
+        // --- DATA LOGIC: TAHUNAN ---
+        $eventsTahun = collect([]);
+        if ($viewMode === 'tahun') {
+            $startOfYear = Carbon::createFromDate($year, 1, 1)->startOfYear();
+            $endOfYear = Carbon::createFromDate($year, 12, 31)->endOfYear();
+
+            $eventsTahun = (clone $queryEvents)->where(function ($q) use ($startOfYear, $endOfYear) {
+                $q->whereBetween('tanggal_mulai', [$startOfYear, $endOfYear])
+                    ->orWhereBetween('tanggal_selesai', [$startOfYear, $endOfYear])
+                    ->orWhere(function ($sq) use ($startOfYear, $endOfYear) {
+                        $sq->where('tanggal_mulai', '<=', $startOfYear)
+                            ->where('tanggal_selesai', '>=', $endOfYear);
+                    });
+            })->orderBy('tanggal_mulai')->get();
+        }
+
+        // --- DATA LOGIC: MINGGUAN ---
+        $eventsMinggu = collect([]);
+        $startOfWeek = $baseDate->copy()->startOfWeek();
+        $endOfWeek = $baseDate->copy()->endOfWeek();
+        $weekDays = [];
+
+        if ($viewMode === 'minggu') {
+            $eventsMinggu = (clone $queryEvents)->where(function ($q) use ($startOfWeek, $endOfWeek) {
+                $q->whereBetween('tanggal_mulai', [$startOfWeek, $endOfWeek])
+                    ->orWhereBetween('tanggal_selesai', [$startOfWeek, $endOfWeek])
+                    ->orWhere(function ($sq) use ($startOfWeek, $endOfWeek) {
+                        $sq->where('tanggal_mulai', '<=', $startOfWeek)
+                            ->where('tanggal_selesai', '>=', $endOfWeek);
+                    });
+            })->orderBy('tanggal_mulai')->get();
+
+            $tmpDate = $startOfWeek->copy();
+            while ($tmpDate->lte($endOfWeek)) {
+                $weekDays[] = $tmpDate->copy();
+                $tmpDate->addDay();
+            }
+        }
+
+        // --- DATA LOGIC: BULANAN (Default & Sidebar) ---
+        $startOfMonth = Carbon::createFromDate($year, $month, 1)->startOfMonth();
+        $endOfMonth = Carbon::createFromDate($year, $month, 1)->endOfMonth();
+
+        $events = (clone $queryEvents)->where(function ($q) use ($startOfMonth, $endOfMonth) {
+            $q->whereBetween('tanggal_mulai', [$startOfMonth, $endOfMonth])
+                ->orWhereBetween('tanggal_selesai', [$startOfMonth, $endOfMonth])
+                ->orWhere(function ($q2) use ($startOfMonth, $endOfMonth) {
+                    $q2->where('tanggal_mulai', '<=', $startOfMonth)
+                        ->where('tanggal_selesai', '>=', $endOfMonth);
+                });
+        })->orderBy('tanggal_mulai')->get();
+
+        // --- GRID GENERATION ---
+        $calendarDays = [];
+        if ($viewMode === 'bulan') {
+            $firstDayOfWeek = $startOfMonth->dayOfWeek; // 0 (Minggu)
+
+            // Add empty cells
+            for ($i = 0; $i < $firstDayOfWeek; $i++) {
+                $prevDate = $startOfMonth->copy()->subDays($firstDayOfWeek - $i);
+                $calendarDays[] = [
+                    'day' => $prevDate->day,
+                    'fullDate' => $prevDate->format('Y-m-d'),
+                    'isOtherMonth' => true,
+                    'isToday' => false,
+                    'events' => collect([]),
+                ];
+            }
+
+            for ($day = 1; $day <= $endOfMonth->day; $day++) {
+                $currentDate = Carbon::createFromDate($year, $month, $day);
+
+                $dayEvents = $events->filter(function ($event) use ($currentDate) {
+                    $start = Carbon::parse($event->tanggal_mulai)->startOfDay();
+                    $end = $event->tanggal_selesai
+                        ? Carbon::parse($event->tanggal_selesai)->endOfDay()
+                        : $start->copy()->endOfDay();
+
+                    return $currentDate->between($start, $end);
+                });
+
+                $calendarDays[] = [
+                    'day' => $day,
+                    'fullDate' => $currentDate->format('Y-m-d'),
+                    'isOtherMonth' => false,
+                    'isToday' => $currentDate->isToday(),
+                    'events' => $dayEvents,
+                ];
+            }
+
+            // Fill remaining
+            $remaining = 7 - (count($calendarDays) % 7);
+            if ($remaining < 7) {
+                for ($i = 1; $i <= $remaining; $i++) {
+                    $nextDate = $endOfMonth->copy()->addDays($i);
+                    $calendarDays[] = [
+                        'day' => $nextDate->day,
+                        'fullDate' => $nextDate->format('Y-m-d'),
+                        'isOtherMonth' => true,
+                        'isToday' => false,
+                        'events' => collect([]),
+                    ];
+                }
+            }
+        }
+
+        // --- NAVIGATION HELPERS ---
+        $prevMonth = [
+            'month' => $startOfMonth->copy()->subMonth()->month,
+            'year' => $startOfMonth->copy()->subMonth()->year,
+        ];
+        $nextMonth = [
+            'month' => $startOfMonth->copy()->addMonth()->month,
+            'year' => $startOfMonth->copy()->addMonth()->year,
+        ];
+
+        $prevWeekDate = $startOfWeek->copy()->subWeek()->format('Y-m-d');
+        $nextWeekDate = $startOfWeek->copy()->addWeek()->format('Y-m-d');
+        $prevYear = $year - 1;
+        $nextYear = $year + 1;
+
+        // AJAX Response for Navigation
+        if ($request->ajax()) {
+            return response()->json([
+                'html' => view($this->viewPath('sekretaris.kalender.index'), compact( // Use dynamic viewPath
+                    'kalender',
+                    'allCalendarEvents',
+                    'tahunAjaranAktif',
+                    'year',
+                    'month',
+                    'calendarDays',
+                    'prevMonth',
+                    'nextMonth',
+                    'events',
+                    'viewMode',
+                    'eventsMinggu',
+                    'eventsTahun',
+                    'startOfWeek',
+                    'endOfWeek',
+                    'prevWeekDate',
+                    'nextWeekDate',
+                    'prevYear',
+                    'nextYear',
+                    'baseDate',
+                    'weekDays'
+                ))->render(),
+            ]);
+        }
+
+        return view($this->viewPath('sekretaris.kalender.index'), compact(
+            'kalender',
+            'allCalendarEvents',
+            'tahunAjaranAktif',
+            'year',
+            'month',
+            'calendarDays',
+            'prevMonth',
+            'nextMonth',
+            'events',
+            'viewMode',
+            'eventsMinggu',
+            'eventsTahun',
+            'startOfWeek',
+            'endOfWeek',
+            'prevWeekDate',
+            'nextWeekDate',
+            'prevYear',
+            'nextYear',
+            'baseDate',
+            'weekDays'
+        ));
     }
 
     public function kalenderCreate()
     {
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        return view('sekretaris.kalender.form', compact('tahunAjaranAktif'));
+
+        return view($this->viewPath('sekretaris.kalender.form'), compact('tahunAjaranAktif'));
     }
 
     public function kalenderStore(Request $request)
@@ -78,10 +315,16 @@ class SekretarisController extends Controller
             'waktu_mulai' => 'nullable|date_format:H:i',
             'waktu_selesai' => 'nullable|date_format:H:i|after:waktu_mulai',
             'keterangan' => 'nullable|string',
-            'jenis_kegiatan' => 'required|in:field_trip,outing,live_in,hokfest,pts,pas,libur,ujian,acara_sekolah,lainnya',
+            'jenis_kegiatan' => 'required|string|max:100',
+            'custom_jenis_kegiatan' => 'nullable|string|max:50',
             'lampiran_surat' => 'nullable|file|mimes:pdf|max:5120',
             'status' => 'required|in:draft,aktif,selesai',
         ]);
+
+        // Process custom event type
+        if ($request->jenis_kegiatan === 'lainnya' && $request->custom_jenis_kegiatan) {
+            $validated['jenis_kegiatan'] = $request->custom_jenis_kegiatan;
+        }
 
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
         $validated['tahun_ajaran_id'] = $tahunAjaranAktif->id;
@@ -93,8 +336,15 @@ class SekretarisController extends Controller
 
         KalenderAkademik::create($validated);
 
-        return redirect()->route('sekretaris.kalender.index')
+        return redirect_to_previous('sekretaris.kalender.index')
             ->with('success', 'Kalender akademik berhasil ditambahkan!');
+    }
+
+    public function kalenderShow($id)
+    {
+        $kalender = KalenderAkademik::findOrFail($id);
+
+        return view($this->viewPath('sekretaris.kalender.show'), compact('kalender'));
     }
 
     public function kalenderEdit($id)
@@ -102,7 +352,7 @@ class SekretarisController extends Controller
         $kalender = KalenderAkademik::findOrFail($id);
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
 
-        return view('sekretaris.kalender.form', compact('kalender', 'tahunAjaranAktif'));
+        return view($this->viewPath('sekretaris.kalender.form'), compact('kalender', 'tahunAjaranAktif'));
     }
 
     public function kalenderUpdate(Request $request, $id)
@@ -116,16 +366,22 @@ class SekretarisController extends Controller
             'waktu_mulai' => 'nullable|date_format:H:i',
             'waktu_selesai' => 'nullable|date_format:H:i|after:waktu_mulai',
             'keterangan' => 'nullable|string',
-            'jenis_kegiatan' => 'required|in:field_trip,outing,live_in,hokfest,pts,pas,libur,ujian,acara_sekolah,lainnya',
+            'jenis_kegiatan' => 'required|string|max:100',
+            'custom_jenis_kegiatan' => 'nullable|string|max:50',
             'lampiran_surat' => 'nullable|file|mimes:pdf|max:5120',
             'status' => 'required|in:draft,aktif,selesai',
         ]);
+
+        // Process custom event type
+        if ($request->jenis_kegiatan === 'lainnya' && $request->custom_jenis_kegiatan) {
+            $validated['jenis_kegiatan'] = $request->custom_jenis_kegiatan;
+        }
 
         if ($request->hasFile('lampiran_surat')) {
             if ($kalender->lampiran_surat) {
                 Storage::disk('public')->delete($kalender->lampiran_surat);
             }
-            
+
             $validated['lampiran_surat'] = $request->file('lampiran_surat')
                 ->store('kalender/lampiran', 'public');
         }
@@ -135,13 +391,13 @@ class SekretarisController extends Controller
         // Update pengumuman terkait
         if ($kalender->pengumuman()->exists()) {
             $kalender->pengumuman()->update([
-                'judul' => 'Pengingat: ' . $validated['nama_kegiatan'],
-                'isi_pengumuman' => "Kegiatan {$validated['nama_kegiatan']} akan dilaksanakan pada tanggal " . 
-                    Carbon::parse($validated['tanggal_mulai'])->format('d F Y') . ". " . ($validated['keterangan'] ?? ''),
+                'judul' => 'Pengingat: '.$validated['nama_kegiatan'],
+                'isi_pengumuman' => "Kegiatan {$validated['nama_kegiatan']} akan dilaksanakan pada tanggal ".
+                    Carbon::parse($validated['tanggal_mulai'])->format('d F Y').'. '.($validated['keterangan'] ?? ''),
             ]);
         }
 
-        return redirect()->route('sekretaris.kalender.index')
+        return redirect_to_previous('sekretaris.kalender.index')
             ->with('success', 'Kalender akademik berhasil diperbarui!');
     }
 
@@ -155,7 +411,7 @@ class SekretarisController extends Controller
 
         $kalender->delete();
 
-        return redirect()->route('sekretaris.kalender.index')
+        return redirect_to_previous('sekretaris.kalender.index')
             ->with('success', 'Kalender akademik berhasil dihapus!');
     }
 
@@ -163,43 +419,43 @@ class SekretarisController extends Controller
     {
         try {
             $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-            
-            if (!$tahunAjaranAktif) {
+
+            if (! $tahunAjaranAktif) {
                 return response()->json([]);
             }
-            
+
             // Get bulan parameter (format: YYYY-MM)
             $bulan = $request->get('bulan', now()->format('Y-m'));
-            
+
             // Parse tanggal
-            $startOfMonth = Carbon::parse($bulan . '-01')->startOfMonth();
-            $endOfMonth = Carbon::parse($bulan . '-01')->endOfMonth();
+            $startOfMonth = Carbon::parse($bulan.'-01')->startOfMonth();
+            $endOfMonth = Carbon::parse($bulan.'-01')->endOfMonth();
 
             // Query dengan kondisi yang lebih fleksibel
             $kegiatan = KalenderAkademik::where('tahun_ajaran_id', $tahunAjaranAktif->id)
                 ->where('status', 'aktif')
-                ->where(function($q) use ($startOfMonth, $endOfMonth) {
+                ->where(function ($q) use ($startOfMonth, $endOfMonth) {
                     // Event yang mulai dalam bulan ini
                     $q->whereBetween('tanggal_mulai', [$startOfMonth, $endOfMonth])
-                      // ATAU event yang selesai dalam bulan ini
-                      ->orWhereBetween('tanggal_selesai', [$startOfMonth, $endOfMonth])
-                      // ATAU event yang melewati bulan ini (mulai sebelum, selesai sesudah)
-                      ->orWhere(function($q2) use ($startOfMonth, $endOfMonth) {
-                          $q2->where('tanggal_mulai', '<=', $startOfMonth)
-                             ->where('tanggal_selesai', '>=', $endOfMonth);
-                      });
+                        // ATAU event yang selesai dalam bulan ini
+                        ->orWhereBetween('tanggal_selesai', [$startOfMonth, $endOfMonth])
+                        // ATAU event yang melewati bulan ini (mulai sebelum, selesai sesudah)
+                        ->orWhere(function ($q2) use ($startOfMonth, $endOfMonth) {
+                            $q2->where('tanggal_mulai', '<=', $startOfMonth)
+                                ->where('tanggal_selesai', '>=', $endOfMonth);
+                        });
                 })
                 ->orderBy('tanggal_mulai')
                 ->get();
 
             // Map ke format FullCalendar
-            $events = $kegiatan->map(function($k) {
+            $events = $kegiatan->map(function ($k) {
                 // FullCalendar menggunakan exclusive end date
                 // Jadi tanggal_selesai harus ditambah 1 hari
-                $endDate = $k->tanggal_selesai 
-                    ? Carbon::parse($k->tanggal_selesai)->addDay()->format('Y-m-d') 
+                $endDate = $k->tanggal_selesai
+                    ? Carbon::parse($k->tanggal_selesai)->addDay()->format('Y-m-d')
                     : null;
-                
+
                 return [
                     'id' => $k->id,
                     'title' => $k->nama_kegiatan,
@@ -210,21 +466,21 @@ class SekretarisController extends Controller
                     'extendedProps' => [
                         'jenis' => $k->jenis_label,
                         'keterangan' => $k->keterangan,
-                    ]
+                    ],
                 ];
             });
 
             return response()->json($events);
-            
+
         } catch (\Exception $e) {
             \Log::error('❌ Kalender Bulanan Error', [
                 'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
+
             return response()->json([
                 'error' => true,
-                'message' => 'Gagal memuat kalender: ' . $e->getMessage()
+                'message' => 'Gagal memuat kalender: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -235,14 +491,14 @@ class SekretarisController extends Controller
     public function kalenderCetak(Request $request)
     {
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        
-        if (!$tahunAjaranAktif) {
+
+        if (! $tahunAjaranAktif) {
             return back()->with('error', 'Tidak ada tahun ajaran aktif.');
         }
 
         $jenisCetak = $request->get('jenis', 'bulanan'); // bulanan atau tahunan
         $bulan = $request->get('bulan', now()->format('Y-m'));
-        
+
         if ($jenisCetak === 'bulanan') {
             return $this->cetakBulanan($tahunAjaranAktif, $bulan);
         } else {
@@ -250,77 +506,77 @@ class SekretarisController extends Controller
         }
     }
 
-/**
- * Cetak Kalender Bulanan
- */
-private function cetakBulanan($tahunAjaran, $bulan)
-{
-    $tanggal = Carbon::parse($bulan . '-01');
-    $startOfMonth = $tanggal->copy()->startOfMonth();
-    $endOfMonth = $tanggal->copy()->endOfMonth();
-    
-    // Get all events in this month
-    $kegiatan = KalenderAkademik::where('tahun_ajaran_id', $tahunAjaran->id)
-        ->where('status', 'aktif')
-        ->where(function($q) use ($startOfMonth, $endOfMonth) {
-            $q->whereBetween('tanggal_mulai', [$startOfMonth, $endOfMonth])
-              ->orWhereBetween('tanggal_selesai', [$startOfMonth, $endOfMonth])
-              ->orWhere(function($q2) use ($startOfMonth, $endOfMonth) {
-                  $q2->where('tanggal_mulai', '<=', $startOfMonth)
-                     ->where('tanggal_selesai', '>=', $endOfMonth);
-              });
-        })
-        ->orderBy('tanggal_mulai')
-        ->get();
+    /**
+     * Cetak Kalender Bulanan
+     */
+    private function cetakBulanan($tahunAjaran, $bulan)
+    {
+        $tanggal = Carbon::parse($bulan.'-01');
+        $startOfMonth = $tanggal->copy()->startOfMonth();
+        $endOfMonth = $tanggal->copy()->endOfMonth();
 
-    // Build calendar grid
-    $calendarGrid = $this->buildCalendarGrid($tanggal, $kegiatan);
-    
-    $data = [
-        'tahunAjaran' => $tahunAjaran,
-        'bulan' => $tanggal->translatedFormat('F Y'),
-        'tanggal' => $tanggal,
-        'kegiatan' => $kegiatan,
-        'calendarGrid' => $calendarGrid,
-        'namaBulan' => $tanggal->translatedFormat('F'),
-        'tahun' => $tanggal->year,
-    ];
+        // Get all events in this month
+        $kegiatan = KalenderAkademik::where('tahun_ajaran_id', $tahunAjaran->id)
+            ->where('status', 'aktif')
+            ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                $q->whereBetween('tanggal_mulai', [$startOfMonth, $endOfMonth])
+                    ->orWhereBetween('tanggal_selesai', [$startOfMonth, $endOfMonth])
+                    ->orWhere(function ($q2) use ($startOfMonth, $endOfMonth) {
+                        $q2->where('tanggal_mulai', '<=', $startOfMonth)
+                            ->where('tanggal_selesai', '>=', $endOfMonth);
+                    });
+            })
+            ->orderBy('tanggal_mulai')
+            ->get();
 
-    $pdf = Pdf::loadView('sekretaris.kalender.cetak-bulanan', $data)
-        ->setPaper('a4', 'landscape');
+        // Build calendar grid
+        $calendarGrid = $this->buildCalendarGrid($tanggal, $kegiatan);
 
-    // ⭐ FIX: Replace slash dengan dash
-    $fileName = 'Kalender-' . $tanggal->format('F-Y') . '.pdf';
-    
-    return $pdf->stream($fileName);
-}
+        $data = [
+            'tahunAjaran' => $tahunAjaran,
+            'bulan' => $tanggal->translatedFormat('F Y'),
+            'tanggal' => $tanggal,
+            'kegiatan' => $kegiatan,
+            'calendarGrid' => $calendarGrid,
+            'namaBulan' => $tanggal->translatedFormat('F'),
+            'tahun' => $tanggal->year,
+        ];
 
-/**
- * Cetak Kalender Tahunan (List)
- */
-private function cetakTahunan($tahunAjaran)
-{
-    $kegiatan = KalenderAkademik::where('tahun_ajaran_id', $tahunAjaran->id)
-        ->where('status', 'aktif')
-        ->orderBy('tanggal_mulai')
-        ->get()
-        ->groupBy(function($item) {
-            return Carbon::parse($item->tanggal_mulai)->format('Y-m');
-        });
+        $pdf = Pdf::loadView('sekretaris.kalender.cetak-bulanan', $data)
+            ->setPaper('a4', 'landscape');
 
-    $data = [
-        'tahunAjaran' => $tahunAjaran,
-        'kegiatanPerBulan' => $kegiatan,
-    ];
+        // ⭐ FIX: Replace slash dengan dash
+        $fileName = 'Kalender-'.$tanggal->format('F-Y').'.pdf';
 
-    $pdf = Pdf::loadView('sekretaris.kalender.cetak-tahunan', $data)
-        ->setPaper('a4', 'portrait');
+        return $pdf->stream($fileName);
+    }
 
-    // ⭐ FIX: Replace slash dengan dash
-    $fileName = 'Kalender-Akademik-' . str_replace('/', '-', $tahunAjaran->nama_tahun_ajaran) . '.pdf';
-    
-    return $pdf->stream($fileName);
-}
+    /**
+     * Cetak Kalender Tahunan (List)
+     */
+    private function cetakTahunan($tahunAjaran)
+    {
+        $kegiatan = KalenderAkademik::where('tahun_ajaran_id', $tahunAjaran->id)
+            ->where('status', 'aktif')
+            ->orderBy('tanggal_mulai')
+            ->get()
+            ->groupBy(function ($item) {
+                return Carbon::parse($item->tanggal_mulai)->format('Y-m');
+            });
+
+        $data = [
+            'tahunAjaran' => $tahunAjaran,
+            'kegiatanPerBulan' => $kegiatan,
+        ];
+
+        $pdf = Pdf::loadView('sekretaris.kalender.cetak-tahunan', $data)
+            ->setPaper('a4', 'portrait');
+
+        // ⭐ FIX: Replace slash dengan dash
+        $fileName = 'Kalender-Akademik-'.str_replace('/', '-', $tahunAjaran->nama_tahun_ajaran).'.pdf';
+
+        return $pdf->stream($fileName);
+    }
 
     /**
      * Build calendar grid untuk tampilan kalender
@@ -329,41 +585,41 @@ private function cetakTahunan($tahunAjaran)
     {
         $startOfMonth = $tanggal->copy()->startOfMonth();
         $endOfMonth = $tanggal->copy()->endOfMonth();
-        
+
         // Get first day of week (0 = Sunday, 1 = Monday)
         $firstDayOfWeek = $startOfMonth->dayOfWeek;
-        
+
         // Adjust untuk mulai dari Senin (0 = Senin)
         $firstDayOfWeek = ($firstDayOfWeek === 0) ? 6 : $firstDayOfWeek - 1;
-        
+
         $daysInMonth = $startOfMonth->daysInMonth;
-        
+
         // Build grid
         $grid = [];
         $week = 0;
-        
+
         // Initialize first week with empty cells
         $grid[$week] = array_fill(0, 7, null);
-        
+
         // Fill calendar
         for ($day = 1; $day <= $daysInMonth; $day++) {
             $dayOfWeek = ($firstDayOfWeek + $day - 1) % 7;
-            
+
             if ($dayOfWeek === 0 && $day > 1) {
                 $week++;
                 $grid[$week] = array_fill(0, 7, null);
             }
-            
+
             $currentDate = $startOfMonth->copy()->day($day);
-            
+
             // Get events for this day
-            $eventsForDay = $kegiatan->filter(function($event) use ($currentDate) {
+            $eventsForDay = $kegiatan->filter(function ($event) use ($currentDate) {
                 $start = Carbon::parse($event->tanggal_mulai);
                 $end = $event->tanggal_selesai ? Carbon::parse($event->tanggal_selesai) : $start;
-                
+
                 return $currentDate->between($start, $end);
             });
-            
+
             $grid[$week][$dayOfWeek] = [
                 'date' => $day,
                 'fullDate' => $currentDate,
@@ -371,7 +627,7 @@ private function cetakTahunan($tahunAjaran)
                 'isToday' => $currentDate->isToday(),
             ];
         }
-        
+
         return $grid;
     }
 
@@ -403,9 +659,9 @@ private function cetakTahunan($tahunAjaran)
     {
         $pengumuman = Pengumuman::with(['kalenderAkademik', 'pembuat'])
             ->orderBy('tanggal_pengumuman', 'desc')
-            ->paginate(15);
+            ->tampil(15);
 
-        return view('sekretaris.pengumuman.index', compact('pengumuman'));
+        return view($this->viewPath('sekretaris.pengumuman.index'), compact('pengumuman'));
     }
 
     public function pengumumanCreate()
@@ -415,7 +671,7 @@ private function cetakTahunan($tahunAjaran)
             ->orderBy('tanggal_mulai')
             ->get();
 
-        return view('sekretaris.pengumuman.form', compact('kalender'));
+        return view($this->viewPath('sekretaris.pengumuman.form'), compact('kalender'));
     }
 
     public function pengumumanStore(Request $request)
@@ -440,7 +696,7 @@ private function cetakTahunan($tahunAjaran)
 
         Pengumuman::create($validated);
 
-        return redirect()->route('sekretaris.pengumuman.index')
+        return redirect_to_previous('sekretaris.pengumuman.index')
             ->with('success', 'Pengumuman berhasil ditambahkan!');
     }
 
@@ -452,7 +708,7 @@ private function cetakTahunan($tahunAjaran)
             ->orderBy('tanggal_mulai')
             ->get();
 
-        return view('sekretaris.pengumuman.form', compact('pengumuman', 'kalender'));
+        return view($this->viewPath('sekretaris.pengumuman.form'), compact('pengumuman', 'kalender'));
     }
 
     public function pengumumanUpdate(Request $request, $id)
@@ -473,14 +729,14 @@ private function cetakTahunan($tahunAjaran)
             if ($pengumuman->lampiran_surat) {
                 Storage::disk('public')->delete($pengumuman->lampiran_surat);
             }
-            
+
             $validated['lampiran_surat'] = $request->file('lampiran_surat')
                 ->store('pengumuman/lampiran', 'public');
         }
 
         $pengumuman->update($validated);
 
-        return redirect()->route('sekretaris.pengumuman.index')
+        return redirect_to_previous('sekretaris.pengumuman.index')
             ->with('success', 'Pengumuman berhasil diperbarui!');
     }
 
@@ -494,7 +750,7 @@ private function cetakTahunan($tahunAjaran)
 
         $pengumuman->delete();
 
-        return redirect()->route('sekretaris.pengumuman.index')
+        return redirect_to_previous('sekretaris.pengumuman.index')
             ->with('success', 'Pengumuman berhasil dihapus!');
     }
 
@@ -506,14 +762,14 @@ private function cetakTahunan($tahunAjaran)
     {
         $flyer = Flyer::with('pembuat')
             ->orderBy('urutan_tampil')
-            ->paginate(15);
+            ->tampil(15);
 
-        return view('sekretaris.flyer.index', compact('flyer'));
+        return view($this->viewPath('sekretaris.flyer.index'), compact('flyer'));
     }
 
     public function flyerCreate()
     {
-        return view('sekretaris.flyer.form');
+        return view($this->viewPath('sekretaris.flyer.form'));
     }
 
     public function flyerStore(Request $request)
@@ -539,14 +795,15 @@ private function cetakTahunan($tahunAjaran)
 
         Flyer::create($validated);
 
-        return redirect()->route('sekretaris.flyer.index')
+        return redirect_to_previous('sekretaris.flyer.index')
             ->with('success', 'Flyer berhasil ditambahkan!');
     }
 
     public function flyerEdit($id)
     {
         $flyer = Flyer::findOrFail($id);
-        return view('sekretaris.flyer.form', compact('flyer'));
+
+        return view($this->viewPath('sekretaris.flyer.form'), compact('flyer'));
     }
 
     public function flyerUpdate(Request $request, $id)
@@ -569,14 +826,14 @@ private function cetakTahunan($tahunAjaran)
             if ($flyer->gambar_flyer) {
                 Storage::disk('public')->delete($flyer->gambar_flyer);
             }
-            
+
             $validated['gambar_flyer'] = $request->file('gambar_flyer')
                 ->store('flyer/gambar', 'public');
         }
 
         $flyer->update($validated);
 
-        return redirect()->route('sekretaris.flyer.index')
+        return redirect_to_previous('sekretaris.flyer.index')
             ->with('success', 'Flyer berhasil diperbarui!');
     }
 
@@ -590,7 +847,7 @@ private function cetakTahunan($tahunAjaran)
 
         $flyer->delete();
 
-        return redirect()->route('sekretaris.flyer.index')
+        return redirect_to_previous('sekretaris.flyer.index')
             ->with('success', 'Flyer berhasil dihapus!');
     }
 
@@ -617,19 +874,19 @@ private function cetakTahunan($tahunAjaran)
             $query->search($request->search);
         }
 
-        $berita = $query->paginate(15);
+        $berita = $query->tampil(15);
         $kategoriOptions = Berita::getKategoriOptions();
         $statusOptions = Berita::getStatusOptions();
 
-        return view('sekretaris.berita.index', compact('berita', 'kategoriOptions', 'statusOptions'));
+        return view($this->viewPath('sekretaris.berita.index'), compact('berita', 'kategoriOptions', 'statusOptions'));
     }
 
     public function beritaCreate()
     {
         $kategoriOptions = Berita::getKategoriOptions();
         $statusOptions = Berita::getStatusOptions();
-        
-        return view('sekretaris.berita.form', compact('kategoriOptions', 'statusOptions'));
+
+        return view($this->viewPath('sekretaris.berita.form'), compact('kategoriOptions', 'statusOptions'));
     }
 
     public function beritaStore(Request $request)
@@ -666,26 +923,26 @@ private function cetakTahunan($tahunAjaran)
         if ($request->hasFile('gambar_thumbnail')) {
             try {
                 $file = $request->file('gambar_thumbnail');
-                $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                
+                $filename = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+
                 // Pastikan folder ada
                 $destinationPath = public_path('img/berita');
-                if (!file_exists($destinationPath)) {
+                if (! file_exists($destinationPath)) {
                     mkdir($destinationPath, 0755, true);
                 }
-                
+
                 // Pindahkan file
                 $file->move($destinationPath, $filename);
                 $validated['gambar_thumbnail'] = $filename;
             } catch (\Exception $e) {
-                return back()->withErrors(['gambar_thumbnail' => 'Gagal mengunggah gambar: ' . $e->getMessage()])
-                            ->withInput();
+                return back()->withErrors(['gambar_thumbnail' => 'Gagal mengunggah gambar: '.$e->getMessage()])
+                    ->withInput();
             }
         }
 
         Berita::create($validated);
 
-        return redirect()->route('sekretaris.berita.index')
+        return redirect_to_previous('sekretaris.berita.index')
             ->with('success', 'Berita berhasil ditambahkan!');
     }
 
@@ -694,8 +951,8 @@ private function cetakTahunan($tahunAjaran)
         $berita = Berita::findOrFail($id);
         $kategoriOptions = Berita::getKategoriOptions();
         $statusOptions = Berita::getStatusOptions();
-        
-        return view('sekretaris.berita.form', compact('berita', 'kategoriOptions', 'statusOptions'));
+
+        return view($this->viewPath('sekretaris.berita.form'), compact('berita', 'kategoriOptions', 'statusOptions'));
     }
 
     public function beritaUpdate(Request $request, $id)
@@ -733,33 +990,33 @@ private function cetakTahunan($tahunAjaran)
             try {
                 // Hapus gambar lama
                 if ($berita->gambar_thumbnail) {
-                    $oldImagePath = public_path('img/berita/' . $berita->gambar_thumbnail);
+                    $oldImagePath = public_path('img/berita/'.$berita->gambar_thumbnail);
                     if (file_exists($oldImagePath)) {
                         unlink($oldImagePath);
                     }
                 }
-                
+
                 $file = $request->file('gambar_thumbnail');
-                $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                
+                $filename = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+
                 // Pastikan folder ada
                 $destinationPath = public_path('img/berita');
-                if (!file_exists($destinationPath)) {
+                if (! file_exists($destinationPath)) {
                     mkdir($destinationPath, 0755, true);
                 }
-                
+
                 // Pindahkan file
                 $file->move($destinationPath, $filename);
                 $validated['gambar_thumbnail'] = $filename;
             } catch (\Exception $e) {
-                return back()->withErrors(['gambar_thumbnail' => 'Gagal mengunggah gambar: ' . $e->getMessage()])
-                            ->withInput();
+                return back()->withErrors(['gambar_thumbnail' => 'Gagal mengunggah gambar: '.$e->getMessage()])
+                    ->withInput();
             }
         }
 
         $berita->update($validated);
 
-        return redirect()->route('sekretaris.berita.index')
+        return redirect_to_previous('sekretaris.berita.index')
             ->with('success', 'Berita berhasil diperbarui!');
     }
 
@@ -769,7 +1026,7 @@ private function cetakTahunan($tahunAjaran)
 
         // Hapus gambar
         if ($berita->gambar_thumbnail) {
-            $imagePath = public_path('img/berita/' . $berita->gambar_thumbnail);
+            $imagePath = public_path('img/berita/'.$berita->gambar_thumbnail);
             if (file_exists($imagePath)) {
                 unlink($imagePath);
             }
@@ -777,22 +1034,22 @@ private function cetakTahunan($tahunAjaran)
 
         $berita->delete();
 
-        return redirect()->route('sekretaris.berita.index')
+        return redirect_to_previous('sekretaris.berita.index')
             ->with('success', 'Berita berhasil dihapus!');
     }
 
     public function beritaToggleFeatured($id)
     {
         $berita = Berita::findOrFail($id);
-        $berita->is_featured = !$berita->is_featured;
+        $berita->is_featured = ! $berita->is_featured;
         $berita->save();
 
         $status = $berita->is_featured ? 'ditampilkan sebagai berita utama' : 'dihapus dari berita utama';
-        
+
         return response()->json([
             'success' => true,
             'message' => "Berita berhasil {$status}",
-            'is_featured' => $berita->is_featured
+            'is_featured' => $berita->is_featured,
         ]);
     }
 }

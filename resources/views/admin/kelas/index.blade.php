@@ -1,796 +1,108 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Data Kelas')
-
 @section('page-title', 'Data Kelas')
-@section('page-subtitle')
-Kelola data kelas {{ $currentTahunAjaran ? '- ' . $currentTahunAjaran->nama_tahun_ajaran : '' }}
-@endsection
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
+@section('page-subtitle', $currentTahunAjaran ? 'Kelola kelas - ' . $currentTahunAjaran->nama_tahun_ajaran : 'Kelola seluruh data kelas')
 
 @section('content')
-<style>
-/* Stats Cards */
-.stat-card {
-    padding: 24px;
-    border-radius: 12px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-    transition: transform 0.2s;
-    height: 100%;
-    color: white;
-}
-
-.stat-card:hover {
-    transform: translateY(-5px);
-}
-
-.stat-content {
-    position: relative;
-    z-index: 2;
-}
-
-.stat-title {
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    opacity: 0.9;
-    margin-bottom: 8px;
-}
-
-.stat-number {
-    font-size: 38px;
-    font-weight: 700;
-    margin-bottom: 4px;
-    line-height: 1.2;
-}
-
-.stat-desc {
-    font-size: 13px;
-    opacity: 0.8;
-}
-
-.stat-icon-bg {
-    position: absolute;
-    right: 20px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 70px;
-    opacity: 0.15;
-    z-index: 1;
-}
-
-.bg-gradient-blue { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.bg-gradient-green { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-.bg-gradient-purple { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); }
-.bg-gradient-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-.bg-gradient-red { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
-.bg-gradient-teal { background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%); }
-
-/* Grid System */
-.row { display: flex; flex-wrap: wrap; margin: -12px; }
-.col-md-3 { flex: 0 0 25%; max-width: 25%; padding: 12px; }
-.col-md-4 { flex: 0 0 33.333%; max-width: 33.333%; padding: 12px; }
-.col-12 { flex: 0 0 100%; max-width: 100%; padding: 12px; }
-
-@media (max-width: 992px) {
-    .col-md-3, .col-md-4 { flex: 0 0 50%; max-width: 50%; }
-}
-
-@media (max-width: 576px) {
-    .col-md-3, .col-md-4 { flex: 0 0 100%; max-width: 100%; }
-}
-
-/* Card */
-.card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    margin-bottom: 24px;
-    border: none;
-}
-
-.card-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #fff;
-    border-radius: 12px 12px 0 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-}
-
-.card-header h5 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #111827;
-}
-
-.card-body {
-    padding: 24px;
-}
-
-/* Filter Section */
-.filter-section {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-bottom: 24px;
-}
-
-.search-box {
-    position: relative;
-}
-
-.search-box input {
-    padding: 10px 16px 10px 42px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
-    width: 220px;
-    transition: all 0.3s;
-}
-
-.search-box input:focus {
-    outline: none;
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.search-box i {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #9ca3af;
-}
-
-.filter-select {
-    padding: 10px 16px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
-    background: white;
-    min-width: 160px;
-    cursor: pointer;
-}
-
-.filter-select:focus {
-    outline: none;
-    border-color: #3b82f6;
-}
-
-/* Table */
-.table-responsive {
-    overflow-x: auto;
-}
-
-.table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.table th {
-    text-align: left;
-    padding: 14px 16px;
-    background: #f9fafb;
-    color: #4b5563;
-    font-weight: 600;
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    border-bottom: 2px solid #e5e7eb;
-}
-
-.table td {
-    padding: 16px;
-    border-bottom: 1px solid #f3f4f6;
-    color: #374151;
-    font-size: 14px;
-    vertical-align: middle;
-}
-
-.table tr:last-child td {
-    border-bottom: none;
-}
-
-.table tr:hover td {
-    background: #f9fafb;
-}
-
-/* Badges */
-.badge {
-    padding: 6px 12px;
-    border-radius: 50px;
-    font-size: 12px;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.badge-success { background: #dcfce7; color: #166534; }
-.badge-info { background: #e0f2fe; color: #075985; }
-.badge-warning { background: #fef3c7; color: #92400e; }
-.badge-purple { background: #f3e8ff; color: #7c3aed; }
-.badge-pink { background: #fce7f3; color: #be185d; }
-.badge-teal { background: #ccfbf1; color: #0d9488; }
-
-/* Jenjang Badges */
-.badge-kb { background: #fef3c7; color: #92400e; }
-.badge-tka { background: #fed7aa; color: #9a3412; }
-.badge-tkb { background: #fecaca; color: #991b1b; }
-.badge-sd { background: #dcfce7; color: #166534; }
-.badge-smp { background: #e0f2fe; color: #075985; }
-.badge-sma { background: #f3e8ff; color: #7c3aed; }
-
-/* Buttons */
-.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 20px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    text-decoration: none;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.btn-primary {
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    color: white;
-}
-
-.btn-primary:hover {
-    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
-}
-
-.btn-outline {
-    background: white;
-    border: 1px solid #d1d5db;
-    color: #374151;
-}
-
-.btn-outline:hover {
-    background: #f9fafb;
-    border-color: #9ca3af;
-}
-
-.btn-icon {
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border-radius: 8px;
-}
-
-.btn-light-primary { background: #eff6ff; color: #3b82f6; border: none; }
-.btn-light-primary:hover { background: #dbeafe; }
-
-.btn-light-warning { background: #fffbeb; color: #d97706; border: none; }
-.btn-light-warning:hover { background: #fef3c7; }
-
-.btn-light-danger { background: #fef2f2; color: #dc2626; border: none; }
-.btn-light-danger:hover { background: #fee2e2; }
-
-.btn-light-success { background: #f0fdf4; color: #16a34a; border: none; }
-.btn-light-success:hover { background: #dcfce7; }
-
-.btn-light-purple { background: #faf5ff; color: #7c3aed; border: none; }
-.btn-light-purple:hover { background: #f3e8ff; }
-
-/* Action Buttons */
-.action-buttons {
-    display: flex;
-    gap: 6px;
-    justify-content: center;
-}
-
-/* Kelas Info */
-.kelas-info {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.kelas-nama {
-    font-weight: 600;
-    color: #111827;
-    font-size: 15px;
-}
-
-.kelas-kode {
-    font-size: 11px;
-    color: #6b7280;
-    font-family: 'Monaco', 'Consolas', monospace;
-    background: #f3f4f6;
-    padding: 2px 8px;
-    border-radius: 4px;
-    display: inline-block;
-    width: fit-content;
-}
-
-/* Wali Kelas */
-.wali-kelas-info {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.wali-avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 600;
-    font-size: 12px;
-}
-
-.wali-name {
-    font-weight: 500;
-    color: #111827;
-}
-
-/* Kuota Progress */
-.kuota-progress {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.kuota-bar {
-    height: 8px;
-    background: #e5e7eb;
-    border-radius: 4px;
-    overflow: hidden;
-    width: 100px;
-}
-
-.kuota-bar-fill {
-    height: 100%;
-    border-radius: 4px;
-    transition: width 0.3s;
-}
-
-.kuota-bar-fill.low { background: #10b981; }
-.kuota-bar-fill.medium { background: #f59e0b; }
-.kuota-bar-fill.high { background: #ef4444; }
-
-.kuota-text {
-    font-size: 12px;
-    color: #6b7280;
-}
-
-/* Empty State */
-.empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: #9ca3af;
-}
-
-.empty-state i {
-    font-size: 64px;
-    margin-bottom: 16px;
-    opacity: 0.5;
-}
-
-.empty-state h3 {
-    font-size: 18px;
-    color: #6b7280;
-    margin-bottom: 8px;
-}
-
-.empty-state p {
-    font-size: 14px;
-    margin-bottom: 24px;
-}
-
-/* Pagination */
-.pagination-wrapper {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 0;
-    flex-wrap: wrap;
-    gap: 16px;
-}
-
-.pagination-info {
-    font-size: 14px;
-    color: #6b7280;
-}
-
-/* Modal */
-.modal {
-    display: none;
-    position: fixed;
-    z-index: 1050;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0,0,0,0.5);
-    align-items: center;
-    justify-content: center;
-}
-
-.modal.show {
-    display: flex;
-}
-
-.modal-dialog {
-    width: 90%;
-    max-width: 450px;
-    margin: auto;
-}
-
-.modal-content {
-    background: white;
-    border-radius: 16px;
-    box-shadow: 0 25px 50px rgba(0,0,0,0.25);
-    overflow: hidden;
-}
-
-.modal-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5e7eb;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: linear-gradient(135deg, #fef2f2 0%, #fff 100%);
-}
-
-.modal-header h5 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #dc2626;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.modal-body {
-    padding: 24px;
-    text-align: center;
-}
-
-.modal-footer {
-    padding: 16px 24px;
-    border-top: 1px solid #e5e7eb;
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    background: #f9fafb;
-}
-
-.btn-close {
-    background: none;
-    border: none;
-    font-size: 24px;
-    color: #9ca3af;
-    cursor: pointer;
-}
-
-.btn-secondary {
-    background: #6b7280;
-    color: white;
-    padding: 10px 20px;
-}
-
-.btn-danger {
-    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-    color: white;
-    padding: 10px 20px;
-}
-
-/* Print Button */
-.btn-print {
-    background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
-    color: white;
-}
-
-.btn-print:hover {
-    background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
-}
-</style>
-
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-    {{-- Stats Section --}}
-    <div class="row" style="margin-bottom: 24px;">
-        <div class="col-md-3">
-            <div class="stat-card bg-gradient-blue">
-                <div class="stat-content">
-                    <div class="stat-title">Total Kelas</div>
-                    <div class="stat-number">{{ $stats['totalKelas'] }}</div>
-                    <div class="stat-desc">{{ $currentTahunAjaran ? $currentTahunAjaran->nama_tahun_ajaran : 'Semua Tahun' }}</div>
+@php
+    $routePrefix = request()->routeIs('waka.*') ? 'waka' : 'admin';
+    $isWaka = $routePrefix === 'waka';
+    $toolbarClass = $isWaka ? 'grid grid-cols-3 gap-2 sm:flex' : 'grid grid-cols-4 gap-2 sm:flex';
+    $filterClass = $isWaka
+        ? 'mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_repeat(2,minmax(150px,0.45fr))_auto]'
+        : 'mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_repeat(3,minmax(150px,0.45fr))_auto]';
+    $statItems = [
+        ['value' => number_format($stats['totalKelas']), 'label' => 'Total Kelas', 'meta' => $currentTahunAjaran?->nama_tahun_ajaran ?? 'Semua tahun', 'icon' => 'fa-chalkboard', 'tone' => 'bg-blue-50 text-blue-600'],
+        ['value' => number_format($stats['totalSiswa']), 'label' => 'Siswa Terdaftar', 'meta' => 'Pada periode pilihan', 'icon' => 'fa-user-graduate', 'tone' => 'bg-emerald-50 text-emerald-600'],
+        ['value' => number_format($stats['kelasWithWali']), 'label' => 'Ada Wali Kelas', 'meta' => 'Penugasan lengkap', 'icon' => 'fa-user-tie', 'tone' => 'bg-violet-50 text-violet-600'],
+        ['value' => number_format($stats['kelasWithoutWali']), 'label' => 'Belum Ada Wali', 'meta' => 'Perlu ditindaklanjuti', 'icon' => 'fa-user-clock', 'tone' => 'bg-amber-50 text-amber-600'],
+    ];
+    $jenjangTone = [
+        'KB' => 'bg-pink-50 text-pink-700', 'TKA' => 'bg-fuchsia-50 text-fuchsia-700',
+        'TKB' => 'bg-violet-50 text-violet-700', 'SD' => 'bg-blue-50 text-blue-700',
+        'SMP' => 'bg-emerald-50 text-emerald-700', 'SMA' => 'bg-amber-50 text-amber-700',
+    ];
+@endphp
+
+<div class="min-w-0 w-full space-y-5">
+    <x-cleanflow.stat-grid :items="$statItems" />
+
+    <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 p-4 sm:p-5">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div class="min-w-0">
+                    <h2 class="flex items-center gap-2 text-base font-extrabold text-slate-900"><i class="fas fa-list text-brand-600" aria-hidden="true"></i>Daftar Kelas</h2>
+                    <p class="mt-1 text-xs text-slate-500">Cari kelas, atur wali, lalu tempatkan siswa dari satu halaman.</p>
                 </div>
-                <div class="stat-icon-bg">
-                    <i class="fas fa-chalkboard"></i>
+                <div class="{{ $toolbarClass }}">
+                    @unless($isWaka)
+                    <button type="button" data-dialog-open="copy-class-dialog" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-cyan-50 px-3 text-xs font-bold text-cyan-700 hover:bg-cyan-100" title="Salin data kelas"><i class="fas fa-copy" aria-hidden="true"></i><span class="hidden sm:inline">Salin</span></button>
+                    @endunless
+                    <a href="{{ route($routePrefix . '.kelas.print', request()->query()) }}" target="_blank" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-700 no-underline hover:bg-slate-200" title="Cetak"><i class="fas fa-print" aria-hidden="true"></i><span class="hidden sm:inline">Cetak</span></a>
+                    <a href="{{ route($routePrefix . '.kelas.import') }}" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 text-xs font-bold text-emerald-700 no-underline hover:bg-emerald-100" title="Import Excel"><i class="fas fa-file-import" aria-hidden="true"></i><span class="hidden sm:inline">Import</span></a>
+                    <a href="{{ route($routePrefix . '.kelas.create') }}" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 text-xs font-bold text-white no-underline hover:bg-brand-700"><i class="fas fa-plus" aria-hidden="true"></i><span class="hidden sm:inline">Kelas Baru</span></a>
                 </div>
             </div>
-        </div>
-        
-        <div class="col-md-3">
-            <div class="stat-card bg-gradient-green">
-                <div class="stat-content">
-                    <div class="stat-title">Total Siswa</div>
-                    <div class="stat-number">{{ $stats['totalSiswa'] }}</div>
-                    <div class="stat-desc">Siswa aktif terdaftar</div>
-                </div>
-                <div class="stat-icon-bg">
-                    <i class="fas fa-user-graduate"></i>
-                </div>
-            </div>
-        </div>
-        
-        <div class="col-md-3">
-            <div class="stat-card bg-gradient-purple">
-                <div class="stat-content">
-                    <div class="stat-title">Ada Wali Kelas</div>
-                    <div class="stat-number">{{ $stats['kelasWithWali'] }}</div>
-                    <div class="stat-desc">Kelas sudah ada wali</div>
-                </div>
-                <div class="stat-icon-bg">
-                    <i class="fas fa-user-tie"></i>
-                </div>
-            </div>
-        </div>
-        
-        <div class="col-md-3">
-            <div class="stat-card bg-gradient-orange">
-                <div class="stat-content">
-                    <div class="stat-title">Belum Ada Wali</div>
-                    <div class="stat-number">{{ $stats['kelasWithoutWali'] }}</div>
-                    <div class="stat-desc">Perlu ditunjuk wali</div>
-                </div>
-                <div class="stat-icon-bg">
-                    <i class="fas fa-user-clock"></i>
-                </div>
-            </div>
-        </div>
-    </div>
 
-    {{-- Main Card --}}
-    <div class="card">
-        <div class="card-header">
-            <div>
-                <h5><i class="fas fa-chalkboard" style="color: #3b82f6; margin-right: 10px;"></i>Daftar Kelas</h5>
-                <small style="color: #6b7280;">Kelola data kelas per tahun ajaran</small>
-            </div>
-            <div style="display: flex; gap: 10px;">
-                <a href="{{ route('admin.kelas.print', request()->query()) }}" class="btn btn-print" target="_blank">
-                    <i class="fas fa-print"></i> Cetak
-                </a>
-                <a href="{{ route('admin.kelas.import') }}" class="btn btn-outline" style="background: #dcfce7; border-color: #86efac; color: #166534;">
-                    <i class="fas fa-file-import"></i> Import Excel
-                </a>
-                <a href="{{ route('admin.kelas.create') }}" class="btn btn-primary">
-                    <i class="fas fa-plus"></i> Tambah Kelas
-                </a>
-            </div>
-        </div>
-        
-        <div class="card-body">
-            {{-- Filter Section --}}
-            <form action="{{ route('admin.kelas.index') }}" method="GET">
-                <div class="filter-section">
-                    <div class="search-box">
-                        <i class="fas fa-search"></i>
-                        <input type="text" name="search" placeholder="Cari kelas..." value="{{ request('search') }}">
-                    </div>
-                    
-                    <select name="tahun_ajaran_id" class="filter-select" onchange="this.form.submit()">
-                        <option value="">Semua Tahun Ajaran</option>
-                        @foreach($tahunAjarans as $ta)
-                            <option value="{{ $ta->id }}" {{ request('tahun_ajaran_id', $currentTahunAjaran?->id) == $ta->id ? 'selected' : '' }}>
-                                {{ $ta->nama_tahun_ajaran }} {{ $ta->is_active ? '(Aktif)' : '' }}
-                            </option>
-                        @endforeach
-                    </select>
-                    
-                    <select name="jenjang" class="filter-select" onchange="this.form.submit()">
-                        <option value="">Semua Jenjang</option>
-                        @foreach($jenjangs as $j)
-                            <option value="{{ $j }}" {{ request('jenjang') == $j ? 'selected' : '' }}>{{ $j }}</option>
-                        @endforeach
-                    </select>
-                    
-                    <select name="cabang_id" class="filter-select" onchange="this.form.submit()">
-                        <option value="">Semua Cabang</option>
-                        @foreach($cabangs as $c)
-                            <option value="{{ $c->id }}" {{ request('cabang_id') == $c->id ? 'selected' : '' }}>{{ $c->nama_cabang }}</option>
-                        @endforeach
-                    </select>
-                    
-                    <button type="submit" class="btn btn-outline">
-                        <i class="fas fa-filter"></i> Filter
-                    </button>
-                    
-                    @if(request()->hasAny(['search', 'jenjang', 'cabang_id']) || (request('tahun_ajaran_id') && request('tahun_ajaran_id') != $currentTahunAjaran?->id))
-                        <a href="{{ route('admin.kelas.index') }}" class="btn btn-outline">
-                            <i class="fas fa-times"></i> Reset
-                        </a>
-                    @endif
-                </div>
+            <form action="{{ route($routePrefix . '.kelas.index') }}" method="GET" class="{{ $filterClass }}">
+                <label class="relative min-w-0"><span class="sr-only">Cari kelas</span><i class="fas fa-search pointer-events-none absolute left-3 top-3.5 text-xs text-slate-400" aria-hidden="true"></i><input type="search" name="search" value="{{ request('search') }}" placeholder="Cari nama atau kode kelas..." class="h-10 w-full rounded-xl border border-slate-200 bg-white !pl-10 pr-3 text-xs text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"></label>
+                <select name="tahun_ajaran_id" data-auto-submit class="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"><option value="">Semua Tahun</option>@foreach($tahunAjarans as $ta)<option value="{{ $ta->id }}" {{ request('tahun_ajaran_id', $currentTahunAjaran?->id) == $ta->id ? 'selected' : '' }}>{{ $ta->nama_tahun_ajaran }}{{ $ta->is_active ? ' (Aktif)' : '' }}</option>@endforeach</select>
+                <select name="jenjang" data-auto-submit class="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"><option value="">Semua Jenjang</option>@foreach($jenjangs as $j)<option value="{{ $j }}" {{ request('jenjang') == $j ? 'selected' : '' }}>{{ $j }}</option>@endforeach</select>
+                @unless($isWaka)<select name="cabang_id" data-auto-submit class="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"><option value="">Semua Cabang</option>@foreach($cabangs as $c)<option value="{{ $c->id }}" {{ request('cabang_id') == $c->id ? 'selected' : '' }}>{{ $c->nama_cabang }}</option>@endforeach</select>@endunless
+                <div class="flex gap-2"><button type="submit" class="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white hover:bg-slate-900"><i class="fas fa-filter" aria-hidden="true"></i>Filter</button>@if(request()->hasAny(['search', 'jenjang', 'cabang_id', 'tahun_ajaran_id']))<a href="{{ route($routePrefix . '.kelas.index') }}" class="inline-flex h-10 items-center justify-center rounded-xl bg-red-50 px-3 text-red-700 no-underline hover:bg-red-100" title="Reset filter"><i class="fas fa-times" aria-hidden="true"></i></a>@endif</div>
             </form>
+        </header>
 
-            {{-- Table --}}
-            @if($kelas->count() > 0)
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Kelas</th>
-                                <th>Jenjang</th>
-                                <th>Cabang</th>
-                                <th>Wali Kelas</th>
-                                <th>Siswa / Kuota</th>
-                                <th>Tahun Ajaran</th>
-                                <th style="text-align: center; width: 180px;">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($kelas as $k)
-                            <tr>
-                                <td>
-                                    <div class="kelas-info">
-                                        <span class="kelas-nama">{{ $k->nama_kelas }}</span>
-                                        <span class="kelas-kode">{{ $k->kode_kelas }}</span>
-                                    </div>
-                                </td>
-                                <td>
-                                    @php
-                                        $jenjangClass = [
-                                            'KB' => 'badge-kb',
-                                            'TKA' => 'badge-tka',
-                                            'TKB' => 'badge-tkb',
-                                            'SD' => 'badge-sd',
-                                            'SMP' => 'badge-smp',
-                                            'SMA' => 'badge-sma',
-                                        ][$k->jenjang] ?? 'badge-info';
-                                    @endphp
-                                    <span class="badge {{ $jenjangClass }}">{{ $k->jenjang }}</span>
-                                </td>
-                                <td>
-                                    <span style="color: #6b7280;">{{ $k->cabang->nama_cabang ?? '-' }}</span>
-                                </td>
-                                <td>
-                                    @if($k->waliKelas)
-                                        <div class="wali-kelas-info">
-                                            <div class="wali-avatar">{{ strtoupper(substr($k->waliKelas->nama_lengkap, 0, 1)) }}</div>
-                                            <span class="wali-name">{{ $k->waliKelas->nama_lengkap }}</span>
-                                        </div>
-                                    @else
-                                        <span class="badge badge-warning">
-                                            <i class="fas fa-exclamation-circle"></i> Belum ditunjuk
-                                        </span>
-                                    @endif
-                                </td>
-                                <td>
-                                    @php
-                                        $percentage = $k->kuota_siswa > 0 ? ($k->siswa_count / $k->kuota_siswa) * 100 : 0;
-                                        $barClass = $percentage < 50 ? 'low' : ($percentage < 80 ? 'medium' : 'high');
-                                    @endphp
-                                    <div class="kuota-progress">
-                                        <div class="kuota-bar">
-                                            <div class="kuota-bar-fill {{ $barClass }}" style="width: {{ min($percentage, 100) }}%"></div>
-                                        </div>
-                                        <span class="kuota-text">{{ $k->siswa_count }} / {{ $k->kuota_siswa }} siswa</span>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="badge badge-info">{{ $k->tahunAjaran->nama_tahun_ajaran ?? '-' }}</span>
-                                </td>
-                                <td>
-                                    <div class="action-buttons">
-                                        <a href="{{ route('admin.kelas.show', $k) }}" class="btn btn-icon btn-light-primary" title="Lihat Detail">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                        <a href="{{ route('admin.kelas.manage-siswa', $k) }}" class="btn btn-icon btn-light-success" title="Kelola Siswa">
-                                            <i class="fas fa-users"></i>
-                                        </a>
-                                        <a href="{{ route('admin.kelas.edit', $k) }}" class="btn btn-icon btn-light-warning" title="Edit">
-                                            <i class="fas fa-edit"></i>
-                                        </a>
-                                        <button type="button" class="btn btn-icon btn-light-danger" title="Hapus" onclick="confirmDelete({{ $k->id }}, '{{ addslashes($k->nama_kelas) }}')">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                {{-- Pagination --}}
-                @if($kelas->hasPages())
-                    <div class="pagination-wrapper">
-                        <div class="pagination-info">
-                            Menampilkan {{ $kelas->firstItem() }} - {{ $kelas->lastItem() }} dari {{ $kelas->total() }} kelas
-                        </div>
-                        <div>
-                            {{ $kelas->withQueryString()->links() }}
-                        </div>
+        <div class="divide-y divide-slate-100 md:hidden">
+            @forelse($kelas as $k)
+                @php $percentage = $k->kuota_siswa > 0 ? min(($k->siswa_count / $k->kuota_siswa) * 100, 100) : 0; @endphp
+                <article id="m-{{ $loop->iteration }}" class="min-w-0 p-4">
+                    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="truncate text-sm font-extrabold text-slate-900">{{ $k->nama_kelas }}</h3><p class="mt-1 truncate text-[11px] text-slate-500">{{ $k->kode_kelas }} · {{ $k->cabang->nama_cabang ?? 'Tanpa cabang' }}</p></div><span class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold {{ $jenjangTone[$k->jenjang] ?? 'bg-slate-100 text-slate-700' }}">{{ $k->jenjang }}</span></div>
+                    <div class="mt-3 rounded-xl bg-slate-50 p-3">
+                        <div class="flex items-center justify-between gap-3 text-xs"><span class="text-slate-500">Siswa</span><strong class="text-slate-800">{{ $k->siswa_count }} / {{ $k->kuota_siswa ?: '-' }}</strong></div>
+                        <progress value="{{ $percentage }}" max="100" class="mt-2 h-1.5 w-full overflow-hidden rounded-full accent-brand-600">{{ round($percentage) }}%</progress>
+                        <div class="mt-3 border-t border-slate-200 pt-3"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Wali kelas</p>@forelse($k->waliKelasAssignments as $assignment)<p class="mt-1 truncate text-xs font-semibold text-slate-700"><i class="fas fa-user-tie mr-1.5 text-violet-500" aria-hidden="true"></i>{{ $assignment->tenagaPendidik->nama_lengkap }}</p>@empty<p class="mt-1 text-xs font-semibold text-amber-700"><i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>Belum ditentukan</p>@endforelse</div>
                     </div>
-                @endif
-            @else
-                <div class="empty-state">
-                    <i class="fas fa-chalkboard"></i>
-                    <h3>Belum Ada Data Kelas</h3>
-                    <p>Silakan tambahkan data kelas untuk tahun ajaran ini.</p>
-                    <a href="{{ route('admin.kelas.create') }}" class="btn btn-primary">
-                        <i class="fas fa-plus"></i> Tambah Kelas Pertama
-                    </a>
-                </div>
-            @endif
+                    <div class="mt-3 grid grid-cols-3 gap-2"><a href="{{ route($routePrefix . '.kelas.show', $k->id) }}" class="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-blue-50 text-xs font-bold text-blue-700 no-underline hover:bg-blue-100"><i class="fas fa-eye" aria-hidden="true"></i>Detail</a><a href="{{ route($routePrefix . '.kelas.edit', $k->id) }}" class="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-amber-50 text-xs font-bold text-amber-700 no-underline hover:bg-amber-100"><i class="fas fa-edit" aria-hidden="true"></i>Edit</a><form action="{{ route($routePrefix . '.kelas.destroy', $k->id) }}" method="POST" data-confirm data-confirm-title="Hapus kelas?" data-confirm-message="Kelas {{ $k->nama_kelas }} akan dihapus permanen." data-confirm-text="Ya, hapus kelas">@csrf @method('DELETE')<button type="submit" class="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg bg-red-50 text-xs font-bold text-red-700 hover:bg-red-100"><i class="fas fa-trash" aria-hidden="true"></i>Hapus</button></form></div>
+                </article>
+            @empty
+                <div class="px-5 py-14 text-center"><span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-xl text-slate-400"><i class="fas fa-chalkboard" aria-hidden="true"></i></span><h3 class="mt-4 text-sm font-extrabold text-slate-800">Tidak ada data kelas</h3><p class="mt-1 text-xs text-slate-500">Tambahkan kelas pertama atau ubah filter.</p></div>
+            @endforelse
         </div>
-    </div>
+
+        @if($kelas->isNotEmpty())
+            <div class="hidden overflow-x-auto md:block">
+                <table class="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
+                    <colgroup><col class="w-72"><col class="w-24"><col><col class="w-52"><col class="w-40"></colgroup>
+                    <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr><th class="px-3 py-3">Kelas</th><th class="px-3 py-3">Jenjang</th><th class="px-3 py-3">Wali Kelas</th><th class="px-3 py-3">Kuota / Siswa</th><th class="px-3 py-3 text-right">Aksi</th></tr></thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach($kelas as $k)
+                            @php $percentage = $k->kuota_siswa > 0 ? min(($k->siswa_count / $k->kuota_siswa) * 100, 100) : 0; @endphp
+                            <tr id="d-{{ $loop->iteration }}" class="hover:bg-slate-50/80">
+                                <td class="px-3 py-4"><p class="truncate font-bold text-slate-900" title="{{ $k->nama_kelas }}">{{ $k->nama_kelas }}</p><p class="mt-1 truncate whitespace-nowrap text-[11px] text-slate-500" title="{{ $k->kode_kelas }} · {{ $k->cabang->nama_cabang ?? '-' }}">{{ $k->kode_kelas }} &middot; {{ $k->cabang->nama_cabang ?? '-' }}</p></td>
+                                <td class="px-3 py-4"><span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold {{ $jenjangTone[$k->jenjang] ?? 'bg-slate-100 text-slate-700' }}">{{ $k->jenjang }}</span></td>
+                                <td class="min-w-0 px-3 py-4">@forelse($k->waliKelasAssignments as $assignment)<p class="truncate text-xs font-semibold text-slate-700" title="{{ $assignment->tenagaPendidik->nama_lengkap }}">{{ $assignment->tenagaPendidik->nama_lengkap }}</p>@empty<span class="whitespace-nowrap text-xs font-semibold text-amber-700">Belum ada</span>@endforelse</td>
+                                <td class="px-3 py-4"><div class="flex w-36 items-center justify-between text-xs"><span class="whitespace-nowrap font-bold text-slate-800">{{ $k->siswa_count }} / {{ $k->kuota_siswa ?: '-' }}</span><span class="text-slate-400">{{ round($percentage) }}%</span></div><progress value="{{ $percentage }}" max="100" class="mt-1.5 h-1.5 w-36 overflow-hidden rounded-full accent-brand-600">{{ round($percentage) }}%</progress></td>
+                                <td class="px-3 py-4"><div class="flex items-center justify-end gap-2"><x-cleanflow.table-action href="{{ route($routePrefix . '.kelas.show', $k->id) }}" tone="view" icon="fas fa-eye" label="Detail kelas" /><x-cleanflow.table-action href="{{ route($routePrefix . '.kelas.edit', $k->id) }}" tone="edit" icon="fas fa-edit" label="Edit kelas" /><form action="{{ route($routePrefix . '.kelas.destroy', $k->id) }}" method="POST" data-confirm data-confirm-title="Hapus kelas?" data-confirm-message="Kelas {{ $k->nama_kelas }} akan dihapus permanen." data-confirm-text="Ya, hapus kelas">@csrf @method('DELETE')<x-cleanflow.table-action type="submit" tone="delete" icon="fas fa-trash" label="Hapus kelas" /></form></div></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
+        <x-cleanflow.muat-lagi :items="$kelas" />
+    </section>
 </div>
 
-{{-- Delete Modal (Single Reusable) --}}
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title fw-bold"><i class="fas fa-exclamation-triangle me-2"></i>Konfirmasi Hapus</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p>Apakah Anda yakin ingin menghapus kelas:</p>
-                <p><strong style="color: #111827; font-size: 16px;" id="deleteKelasName"></strong></p>
-                <p class="text-muted" style="margin-top: 8px;">
-                    <i class="fas fa-exclamation-circle" style="color: #dc2626;"></i>
-                    <small>Data yang sudah dihapus tidak dapat dikembalikan.</small>
-                </p>
-            </div>
-            <div class="modal-footer bg-light">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="fas fa-times"></i> Batal
-                </button>
-                <form id="deleteForm" method="POST" style="display: inline;">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-trash"></i> Hapus
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-function confirmDelete(id, name) {
-    // Set the kelas name in the modal
-    document.getElementById('deleteKelasName').textContent = name;
-
-    // Set the form action URL
-    const form = document.getElementById('deleteForm');
-    form.action = "{{ route('admin.kelas.index') }}/" + id;
-
-    // Show the modal using Bootstrap 5 API
-    const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
-    modal.show();
-}
-</script>
+@unless($isWaka)
+<dialog id="copy-class-dialog" class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-950/60">
+    <form action="{{ route('admin.kelas.copy') }}" method="POST">@csrf
+        <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div><h2 class="text-base font-extrabold text-slate-900"><i class="fas fa-copy mr-2 text-brand-600" aria-hidden="true"></i>Salin Data Kelas</h2><p class="mt-1 text-xs text-slate-500">Salin master kelas ke periode baru.</p></div><button type="button" data-dialog-close class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200" aria-label="Tutup"><i class="fas fa-times" aria-hidden="true"></i></button></header>
+        <div class="space-y-4 p-5"><p class="rounded-xl bg-blue-50 p-3 text-xs leading-5 text-blue-800"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i>Hanya data master kelas yang disalin; siswa dan guru pengajar tidak ikut.</p><label class="block"><span class="mb-1.5 block text-xs font-bold text-slate-700">Dari Tahun Ajaran</span><select name="from_tahun_ajaran_id" required class="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"><option value="">Pilih tahun asal...</option>@foreach($tahunAjarans as $ta)<option value="{{ $ta->id }}">{{ $ta->nama_tahun_ajaran }}</option>@endforeach</select></label><label class="block"><span class="mb-1.5 block text-xs font-bold text-slate-700">Ke Tahun Ajaran</span><select name="to_tahun_ajaran_id" required class="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"><option value="">Pilih tahun tujuan...</option>@foreach($tahunAjarans as $ta)<option value="{{ $ta->id }}" {{ $currentTahunAjaran?->id == $ta->id ? 'selected' : '' }}>{{ $ta->nama_tahun_ajaran }}</option>@endforeach</select></label></div>
+        <footer class="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3"><button type="button" data-dialog-close class="h-10 rounded-xl px-4 text-xs font-bold text-slate-600 hover:bg-slate-200">Batal</button><button type="submit" class="h-10 rounded-xl bg-brand-600 px-4 text-xs font-bold text-white hover:bg-brand-700"><i class="fas fa-paste mr-1.5" aria-hidden="true"></i>Mulai Menyalin</button></footer>
+    </form>
+</dialog>
+@endunless
 @endsection

@@ -23,58 +23,56 @@ class GuruLmsController extends Controller
     public function dashboard($kelasId, $mapelId): View
     {
         $tenagaPendidik = TenagaPendidik::where('user_id', auth()->id())->firstOrFail();
-        
+
         // Verifikasi akses
         $this->verifyAccess($tenagaPendidik->id, $kelasId, $mapelId);
-        
+
         $kelas = Kelas::findOrFail($kelasId);
         $mataPelajaran = MataPelajaran::findOrFail($mapelId);
-        
-        // Statistik
+
+        // Statistik — dihitung per kelas+mapel (bukan per pembuat), supaya guru
+        // pengganti melihat konten guru sebelumnya juga, konsisten dengan
+        // halaman index materi/tugas/ujian yang sudah tidak dikunci ke guru_id.
         $totalMateri = Materi::where('kelas_id', $kelasId)
             ->where('mata_pelajaran_id', $mapelId)
-            ->where('guru_id', $tenagaPendidik->id)
             ->count();
-        
+
         $totalTugas = Tugas::where('kelas_id', $kelasId)
             ->where('mata_pelajaran_id', $mapelId)
-            ->where('guru_id', $tenagaPendidik->id)
             ->count();
-        
+
         $totalUjian = Ujian::where('kelas_id', $kelasId)
             ->where('mata_pelajaran_id', $mapelId)
-            ->where('guru_id', $tenagaPendidik->id)
             ->count();
-        
+
         $totalSiswa = Siswa::where('kelas_id', $kelasId)
             ->where('status', 'aktif')
+            ->get()
+            ->filter(fn($siswa) => $siswa->canAccessMapel($mataPelajaran))
             ->count();
-        
+
         // Tugas yang perlu dikoreksi (submitted tapi belum dinilai)
         $tugasBelumDikoreksi = \DB::table('tugas_siswa')
             ->join('tugas', 'tugas_siswa.tugas_id', '=', 'tugas.id')
             ->where('tugas.kelas_id', $kelasId)
             ->where('tugas.mata_pelajaran_id', $mapelId)
-            ->where('tugas.guru_id', $tenagaPendidik->id)
             ->where('tugas_siswa.status', 'dikerjakan')
             ->whereNull('tugas_siswa.nilai')
             ->count();
-        
+
         // Recent activities
         $recentMateri = Materi::where('kelas_id', $kelasId)
             ->where('mata_pelajaran_id', $mapelId)
-            ->where('guru_id', $tenagaPendidik->id)
             ->orderBy('tanggal_upload', 'desc')
             ->limit(5)
             ->get();
-        
+
         $recentTugas = Tugas::where('kelas_id', $kelasId)
             ->where('mata_pelajaran_id', $mapelId)
-            ->where('guru_id', $tenagaPendidik->id)
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
-        
+
         return view('guru.lms.dashboard', [
             'kelas' => $kelas,
             'mataPelajaran' => $mataPelajaran,
@@ -94,7 +92,7 @@ class GuruLmsController extends Controller
             'tugasTerbaru' => $recentTugas,         // Alias untuk view
         ]);
     }
-    
+
     /**
      * Verifikasi akses guru ke kelas dan mata pelajaran
      */
@@ -104,7 +102,7 @@ class GuruLmsController extends Controller
             ->where('kelas_id', $kelasId)
             ->where('mata_pelajaran_id', $mapelId)
             ->exists();
-        
+
         if (!$access) {
             abort(403, 'Anda tidak memiliki akses ke mata pelajaran ini');
         }

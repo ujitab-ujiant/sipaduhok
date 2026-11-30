@@ -1,409 +1,96 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Kelola Berita')
 @section('page-title', 'Kelola Berita')
-@section('page-subtitle', 'Kelola konten dan informasi publik')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-/* --- STYLE KONSISTEN --- */
-/* Stats & Gradients */
-.stat-card { padding: 24px; border-radius: 12px; position: relative; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1); transition: transform 0.2s; height: 100%; color: white; }
-.stat-card:hover { transform: translateY(-5px); }
-.stat-content { position: relative; z-index: 2; }
-.stat-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.9; margin-bottom: 8px; }
-.stat-number { font-size: 38px; font-weight: 700; margin-bottom: 4px; line-height: 1.2; }
-.stat-desc { font-size: 13px; opacity: 0.8; }
-.stat-icon-bg { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-size: 70px; opacity: 0.15; z-index: 1; }
-
-.bg-gradient-blue { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.bg-gradient-green { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-.bg-gradient-purple { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); }
-.bg-gradient-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-
-/* Table & Layout */
-.news-thumbnail { width: 80px; height: 60px; object-fit: cover; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-.news-title { font-weight: 600; color: #111827; font-size: 15px; margin-bottom: 4px; display: block; }
-.news-desc { font-size: 13px; color: #6b7280; line-height: 1.4; }
-.news-link { font-size: 12px; color: #3b82f6; text-decoration: none; display: flex; align-items: center; gap: 4px; margin-top: 4px; }
-.news-link:hover { text-decoration: underline; }
-
-.card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 24px; border: none; }
-.card-header { padding: 20px 24px; border-bottom: 1px solid #e5e7eb; background: #fff; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
-.card-header h5 { margin: 0; font-size: 18px; font-weight: 600; color: #111827; }
-.card-body { padding: 24px; }
-
-.filter-section { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 24px; }
-.search-box { position: relative; }
-.search-box input { padding: 10px 16px 10px 42px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; width: 250px; }
-.search-box i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #9ca3af; }
-.filter-select { padding: 10px 16px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; background: white; min-width: 160px; }
-
-.table-responsive { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; }
-.table th { text-align: left; padding: 14px 16px; background: #f9fafb; color: #4b5563; font-weight: 600; font-size: 12px; text-transform: uppercase; border-bottom: 2px solid #e5e7eb; }
-.table td { padding: 16px; border-bottom: 1px solid #f3f4f6; color: #374151; font-size: 14px; vertical-align: middle; }
-
-.badge { padding: 6px 12px; border-radius: 50px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
-.badge-success { background: #dcfce7; color: #166534; }
-.badge-warning { background: #fef3c7; color: #92400e; }
-.badge-danger { background: #fee2e2; color: #991b1b; }
-.badge-info { background: #e0f2fe; color: #075985; }
-
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; border: none; cursor: pointer; }
-.btn-primary { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; }
-.btn-outline { background: white; border: 1px solid #d1d5db; color: #374151; }
-.btn-icon { width: 36px; height: 36px; padding: 0; border-radius: 8px; }
-.btn-light-primary { background: #eff6ff; color: #3b82f6; }
-.btn-light-warning { background: #fffbeb; color: #d97706; }
-.btn-light-danger { background: #fef2f2; color: #dc2626; }
-.action-buttons { display: flex; gap: 6px; justify-content: center; }
-</style>
-@endsection
+@section('page-subtitle', 'Atur informasi publik, status tayang, dan berita unggulan')
 
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-<div style="max-width: 1400px;">
+@php
+    $routeBase = request()->routeIs('sekretaris.*') ? 'sekretaris' : 'admin.akademik';
+    $items = is_object($berita) && method_exists($berita, 'getCollection') ? $berita->getCollection() : collect($berita);
+    $total = is_object($berita) && method_exists($berita, 'total') ? $berita->total() : $items->count();
+    $statusTones = ['aktif' => 'bg-emerald-50 text-emerald-700', 'draft' => 'bg-amber-50 text-amber-700', 'arsip' => 'bg-slate-100 text-slate-600'];
+@endphp
 
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show mb-4" role="alert" style="border-radius: 12px; background: #dcfce7; color: #166534; padding: 15px; border: 1px solid #bbf7d0;">
-            <i class="fas fa-check-circle me-2"></i> {{ session('success') }}
-        </div>
-    @endif
-
-    {{-- Stats Cards --}}
-    <div class="row" style="display: flex; gap: 20px; margin-bottom: 24px;">
-        <div style="flex: 1;">
-            <div class="stat-card bg-gradient-blue">
-                <div class="stat-content">
-                    <div class="stat-title">Total Berita</div>
-                    <div class="stat-number">{{ $berita->total() ?? 0 }}</div>
-                    <div class="stat-desc">Semua berita terdaftar</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-newspaper"></i></div>
-            </div>
-        </div>
-        <div style="flex: 1;">
-            <div class="stat-card bg-gradient-green">
-                <div class="stat-content">
-                    <div class="stat-title">Published</div>
-                    <div class="stat-number">{{ $berita->where('status', 'aktif')->count() }}</div>
-                    <div class="stat-desc">Tayang di website</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-check-circle"></i></div>
-            </div>
-        </div>
-        <div style="flex: 1;">
-            <div class="stat-card bg-gradient-orange">
-                <div class="stat-content">
-                    <div class="stat-title">Featured</div>
-                    <div class="stat-number">{{ $berita->where('is_featured', true)->count() }}</div>
-                    <div class="stat-desc">Berita unggulan</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-star"></i></div>
-            </div>
-        </div>
-        <div style="flex: 1;">
-            <div class="stat-card bg-gradient-purple">
-                <div class="stat-content">
-                    <div class="stat-title">Kategori</div>
-                    <div class="stat-number">{{ count($kategoriOptions) }}</div>
-                    <div class="stat-desc">Topik tersedia</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-tags"></i></div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Main Content --}}
-    <div class="card">
-        <div class="card-header">
-            <div>
-                <h5><i class="fas fa-newspaper" style="color: #3b82f6; margin-right: 10px;"></i>Kelola Berita</h5>
-                <small style="color: #6b7280;">Kelola konten dan informasi publik</small>
-            </div>
-            <a href="{{ route('admin.akademik.berita.create') }}" class="btn btn-primary">
-                <i class="fas fa-plus me-2"></i> Tambah Berita
-            </a>
-        </div>
-
-        <div class="card-body">
-            <form method="GET" action="{{ route('admin.akademik.berita.index') }}">
-                <div class="filter-section">
-                    <div class="search-box">
-                        <i class="fas fa-search"></i>
-                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari judul berita...">
-                    </div>
-
-                    <select name="kategori" class="filter-select" onchange="this.form.submit()">
-                        <option value="all" {{ request('kategori') === 'all' ? 'selected' : '' }}>Semua Kategori</option>
-                        @foreach($kategoriOptions as $value => $label)
-                            <option value="{{ $value }}" {{ request('kategori') === $value ? 'selected' : '' }}>{{ $label }}</option>
-                        @endforeach
-                    </select>
-
-                    <select name="status" class="filter-select" onchange="this.form.submit()">
-                        <option value="all" {{ request('status') === 'all' ? 'selected' : '' }}>Semua Status</option>
-                        @foreach($statusOptions as $value => $label)
-                            <option value="{{ $value }}" {{ request('status') === $value ? 'selected' : '' }}>{{ $label }}</option>
-                        @endforeach
-                    </select>
-
-                    @if(request()->hasAny(['search', 'kategori', 'status']) && request('kategori') != 'all')
-                        <a href="{{ route('admin.akademik.berita.index') }}" class="btn btn-outline">
-                            <i class="fas fa-times"></i> Reset
-                        </a>
-                    @endif
-                </div>
-            </form>
-
-            @if($berita->count() > 0)
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th style="width: 100px;">Gambar</th>
-                                <th>Informasi Berita</th>
-                                <th>Kategori</th>
-                                <th>Tanggal</th>
-                                <th>Status</th>
-                                <th style="text-align: center; width: 150px;">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($berita as $item)
-                                <tr>
-                                    <td>
-                                        <img src="{{ $item->gambar_url }}" alt="Thumb" class="news-thumbnail">
-                                    </td>
-                                    <td style="max-width: 350px;">
-                                        <span class="news-title">
-                                            {{ $item->judul }}
-                                            @if($item->is_featured)
-                                                <i class="fas fa-star text-warning ms-1" title="Featured"></i>
-                                            @endif
-                                        </span>
-                                        <div class="news-desc">{{ Str::limit($item->deskripsi_singkat, 90) }}</div>
-                                        @if($item->url_berita)
-                                            <a href="{{ $item->url_berita }}" target="_blank" class="news-link">
-                                                <i class="fas fa-link"></i> {{ Str::limit($item->url_berita, 30) }}
-                                            </a>
-                                        @endif
-                                    </td>
-                                    <td><span class="badge bg-info">{{ $item->kategori_label }}</span></td>
-                                    <td>
-                                        <div style="font-weight: 500;">{{ $item->tanggal_berita->format('d M Y') }}</div>
-                                        <small class="text-muted">Urutan: {{ $item->urutan_tampil }}</small>
-                                    </td>
-                                    <td>
-                                        @php
-                                            $statusLabel = strtolower($item->status);
-                                            $badgeClass = 'bg-secondary';
-                                            if ($statusLabel == 'aktif') $badgeClass = 'bg-success';
-                                            elseif ($statusLabel == 'draft') $badgeClass = 'bg-warning';
-                                            elseif ($statusLabel == 'arsip') $badgeClass = 'bg-danger';
-                                        @endphp
-                                        <span class="badge {{ $badgeClass }}">{{ ucfirst($item->status) }}</span>
-                                    </td>
-                                    <td>
-                                        <div class="action-buttons">
-
-                                            {{-- TOMBOL BINTANG: SEKARANG MEMBUKA MODAL (openModal) --}}
-                                            <button type="button"
-                                                    onclick="openModal('featuredModal{{ $item->id }}')"
-                                                    class="btn btn-icon {{ $item->is_featured ? 'btn-light-warning' : 'btn-outline' }}"
-                                                    title="{{ $item->is_featured ? 'Hapus Featured' : 'Jadikan Featured' }}"
-                                                    style="{{ $item->is_featured ? '' : 'border: 1px solid #d1d5db;' }}">
-                                                <i class="{{ $item->is_featured ? 'fas' : 'far' }} fa-star"></i>
-                                            </button>
-
-                                            <a href="{{ route('admin.akademik.berita.edit', $item->id) }}" class="btn btn-icon btn-light-primary" title="Edit">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-
-                                            <button type="button" class="btn btn-icon btn-light-danger" title="Hapus" onclick="confirmDelete({{ $item->id }}, '{{ addslashes($item->judul) }}')">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                {{-- Pagination --}}
-                @if($berita->hasPages())
-                    <div class="pagination-wrapper">
-                        <div class="pagination-info">Menampilkan {{ $berita->firstItem() }} - {{ $berita->lastItem() }} dari {{ $berita->total() }} data</div>
-                        <div>{{ $berita->links() }}</div>
-                    </div>
-                @endif
-            @else
-                <div class="empty-state">
-                    <i class="fas fa-newspaper"></i>
-                    <h3>Belum Ada Berita</h3>
-                    <p>Silakan tambahkan berita atau informasi terbaru.</p>
-                    <a href="{{ route('admin.akademik.berita.create') }}" class="btn btn-primary"><i class="fas fa-plus me-2"></i> Tambah Berita</a>
-                </div>
-            @endif
-        </div>
-    </div>
-</div>
-
-{{-- Delete Confirmation Modal --}}
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-danger text-white border-0">
-                <h5 class="modal-title" id="deleteModalLabel">
-                    <i class="fas fa-exclamation-triangle me-2"></i>Konfirmasi Hapus
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body text-center py-4">
-                <i class="fas fa-trash-alt fa-3x text-danger mb-3"></i>
-                <h6 class="fw-bold mb-2">Apakah Anda yakin ingin menghapus berita ini?</h6>
-                <p class="text-muted mb-0" id="deleteBeritaName"></p>
-                <small class="text-danger d-block mt-2">
-                    <i class="fas fa-info-circle me-1"></i>Tindakan ini tidak dapat dibatalkan
-                </small>
-            </div>
-            <div class="modal-footer border-0 bg-light">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="fas fa-times me-1"></i>Batal
-                </button>
-                <form id="deleteForm" method="POST" class="d-inline">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-trash me-1"></i>Ya, Hapus
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- Featured Modal Loop --}}
-@foreach($berita as $item)
-    <div class="modal fade" id="featuredModal{{ $item->id }}" tabindex="-1" aria-labelledby="featuredModalLabel{{ $item->id }}" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header bg-warning text-white border-0">
-                    <h5 class="modal-title" id="featuredModalLabel{{ $item->id }}">
-                        <i class="fas fa-star me-2"></i>Konfirmasi Featured
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body text-center py-4">
-                    <i class="fas fa-star fa-3x text-warning mb-3"></i>
-                    <h6 class="fw-bold mb-2">
-                        @if($item->is_featured)
-                            Apakah Anda yakin ingin menghapus berita ini dari Featured?
-                        @else
-                            Apakah Anda yakin ingin menjadikan berita ini sebagai Featured?
-                        @endif
-                    </h6>
-                    <p class="text-muted mb-0">{{ $item->judul }}</p>
-                    <small class="text-muted d-block mt-2">
-                        <i class="fas fa-info-circle me-1"></i>
-                        @if($item->is_featured)
-                            Berita tidak akan tampil lagi di slider utama
-                        @else
-                            Berita akan ditampilkan di halaman depan (slider utama)
-                        @endif
-                    </small>
-                </div>
-                <div class="modal-footer border-0 bg-light">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        <i class="fas fa-times me-1"></i>Batal
-                    </button>
-                    <button type="button" class="btn btn-warning" onclick="confirmFeatured({{ $item->id }})">
-                        <i class="fas fa-star me-1"></i>
-                        @if($item->is_featured)
-                            Hapus Featured
-                        @else
-                            Jadikan Featured
-                        @endif
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-@endforeach
-
-{{-- SCRIPT JAVASCRIPT --}}
-<script>
-// Delete Confirmation Function (Bootstrap 5)
-function confirmDelete(id, name) {
-    document.getElementById('deleteBeritaName').textContent = name;
-    document.getElementById('deleteForm').action = '/admin/akademik/berita/' + id;
-    const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
-    deleteModal.show();
-}
-
-// Open Featured Modal (Bootstrap 5)
-function openModal(modalId) {
-    const modal = new bootstrap.Modal(document.getElementById(modalId));
-    modal.show();
-}
-
-// Fungsi Eksekusi Featured (Dipanggil dari dalam Modal)
-async function confirmFeatured(beritaId) {
-    // Ambil CSRF Token
-    const csrfToken = document.querySelector('meta[name="csrf-token"]');
-    if (!csrfToken) {
-        alert('Error: CSRF Token tidak ditemukan di layout!');
-        return;
-    }
-
-    try {
-        const response = await fetch(`/admin/akademik/berita/${beritaId}/toggle-featured`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrfToken.content
-            }
+<div class="min-w-0 w-full space-y-5" x-data="{
+    busy: null,
+    async toggleFeatured(id, title, featured) {
+        const result = await Swal.fire({
+            title: featured ? 'Hapus dari berita unggulan?' : 'Jadikan berita unggulan?',
+            text: title,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: featured ? 'Ya, hapus dari unggulan' : 'Ya, jadikan unggulan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#2563eb'
         });
-
-        const data = await response.json();
-
-        if (data.success) {
-            // Tutup modal terlebih dahulu
-            const modalElement = document.getElementById('featuredModal' + beritaId);
-            const modal = bootstrap.Modal.getInstance(modalElement);
-            if (modal) {
-                modal.hide();
-            }
-            // Reload halaman setelah modal tertutup
-            setTimeout(() => {
-                location.reload();
-            }, 300);
-        } else {
-            alert('Gagal: ' + (data.message || 'Terjadi kesalahan'));
-            // Tutup modal jika gagal
-            const modalElement = document.getElementById('featuredModal' + beritaId);
-            const modal = bootstrap.Modal.getInstance(modalElement);
-            if (modal) {
-                modal.hide();
-            }
-        }
-    } catch (error) {
-        console.error('Error:', error);
-        alert('Terjadi kesalahan koneksi.');
-        // Tutup modal jika error
-        const modalElement = document.getElementById('featuredModal' + beritaId);
-        const modal = bootstrap.Modal.getInstance(modalElement);
-        if (modal) {
-            modal.hide();
+        if (!result.isConfirmed) return;
+        this.busy = id;
+        try {
+            const endpoint = @js(route($routeBase . '.berita.toggle-featured', ['id' => '__ID__'])).replace('__ID__', id);
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                    'Accept': 'application/json'
+                }
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.message || 'Status unggulan gagal diperbarui.');
+            await Swal.fire({ title: 'Berhasil', text: data.message, icon: 'success', timer: 1100, showConfirmButton: false });
+            window.location.reload();
+        } catch (error) {
+            Swal.fire({ title: 'Tidak dapat memproses', text: error.message, icon: 'error' });
+        } finally {
+            this.busy = null;
         }
     }
-}
-</script>
+}">
+    <section class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        @foreach([
+            ['label' => 'Total Berita', 'value' => $total, 'tone' => 'bg-brand-50 text-brand-700'],
+            ['label' => 'Aktif', 'value' => $items->where('status', 'aktif')->count(), 'tone' => 'bg-emerald-50 text-emerald-700'],
+            ['label' => 'Unggulan', 'value' => $items->where('is_featured', true)->count(), 'tone' => 'bg-amber-50 text-amber-700'],
+            ['label' => 'Kategori', 'value' => count($kategoriOptions ?? []), 'tone' => 'bg-violet-50 text-violet-700'],
+        ] as $stat)
+            <article class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">{{ $stat['label'] }}</p><p class="mt-2 text-xl font-extrabold text-slate-900">{{ number_format($stat['value']) }}</p><span class="mt-2 block h-1.5 w-10 rounded-full {{ $stat['tone'] }}"></span></article>
+        @endforeach
+    </section>
+
+    <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 p-4 sm:p-5">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div class="min-w-0"><h2 class="flex items-center gap-2 text-base font-extrabold text-slate-900"><i class="fas fa-newspaper text-brand-600" aria-hidden="true"></i>Daftar Berita</h2><p class="mt-1 text-xs text-slate-500">Konten yang ditampilkan pada kanal publik sekolah.</p></div><a href="{{ route($routeBase . '.berita.create') }}" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-xs font-bold text-white no-underline hover:bg-brand-700"><i class="fas fa-plus" aria-hidden="true"></i>Tambah Berita</a></div>
+            <form method="GET" action="{{ route($routeBase . '.berita.index') }}" class="mt-4 grid gap-2 sm:grid-cols-[minmax(220px,1fr)_180px_160px_auto]">
+                <label class="relative min-w-0"><span class="sr-only">Cari berita</span><i class="fas fa-search pointer-events-none absolute left-3 top-3.5 text-xs text-slate-400" aria-hidden="true"></i><input type="search" name="search" value="{{ request('search') }}" placeholder="Cari judul berita..." class="h-10 w-full rounded-xl border border-slate-200 bg-white !pl-10 pr-3 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"></label>
+                <select name="kategori" data-auto-submit class="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"><option value="all">Semua Kategori</option>@foreach(($kategoriOptions ?? []) as $value => $label)<option value="{{ $value }}" {{ request('kategori') === $value ? 'selected' : '' }}>{{ $label }}</option>@endforeach</select>
+                <select name="status" data-auto-submit class="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500"><option value="all">Semua Status</option>@foreach(($statusOptions ?? []) as $value => $label)<option value="{{ $value }}" {{ request('status') === $value ? 'selected' : '' }}>{{ $label }}</option>@endforeach</select>
+                <div class="flex gap-2"><button type="submit" class="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white hover:bg-slate-900"><i class="fas fa-search" aria-hidden="true"></i>Cari</button>@if(request()->hasAny(['search', 'kategori', 'status']))<a href="{{ route($routeBase . '.berita.index') }}" class="inline-flex h-10 items-center justify-center rounded-xl bg-red-50 px-3 text-red-700 no-underline hover:bg-red-100" aria-label="Reset filter"><i class="fas fa-times" aria-hidden="true"></i></a>@endif</div>
+            </form>
+        </header>
+
+        <div class="divide-y divide-slate-100 lg:hidden">
+            @forelse($items as $item)
+                @php
+                    $status = strtolower($item->status ?? 'draft');
+                @endphp
+                <article id="m-{{ $loop->iteration }}" class="p-4"><div class="flex gap-3"><img src="{{ $item->gambar_url }}" alt="" class="h-20 w-24 shrink-0 rounded-xl object-cover"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700">{{ $item->kategori_label }}</span>@if($item->is_featured)<span class="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700"><i class="fas fa-star mr-1" aria-hidden="true"></i>Unggulan</span>@endif</div><h3 class="mt-2 break-words text-sm font-extrabold text-slate-900">{{ $item->judul }}</h3><p class="mt-1 text-[11px] text-slate-500">{{ $item->tanggal_berita?->format('d M Y') ?? '-' }} · Urutan {{ $item->urutan_tampil }}</p></div></div><p class="mt-3 text-xs leading-5 text-slate-600">{{ Str::limit($item->deskripsi_singkat, 135) }}</p><div class="mt-3 flex items-center justify-between"><span class="rounded-full px-2.5 py-1 text-[10px] font-bold {{ $statusTones[$status] ?? $statusTones['arsip'] }}">{{ ucfirst($status) }}</span><a href="{{ $item->url_berita }}" target="_blank" rel="noopener" class="text-xs font-bold text-brand-700 no-underline hover:text-brand-800">Buka berita <i class="fas fa-arrow-up-right-from-square ml-1" aria-hidden="true"></i></a></div><div class="mt-4 grid grid-cols-3 gap-2"><button type="button" @click="toggleFeatured({{ $item->id }}, @js($item->judul), {{ $item->is_featured ? 'true' : 'false' }})" :disabled="busy === {{ $item->id }}" class="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-amber-50 text-xs font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-50"><i class="{{ $item->is_featured ? 'fas' : 'far' }} fa-star" aria-hidden="true"></i>Unggulan</button><a href="{{ route($routeBase . '.berita.edit', $item->id) }}" class="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-blue-50 text-xs font-bold text-blue-700 no-underline hover:bg-blue-100"><i class="fas fa-edit" aria-hidden="true"></i>Edit</a><form action="{{ route($routeBase . '.berita.destroy', $item->id) }}" method="POST" data-confirm data-confirm-title="Hapus berita?" data-confirm-message="{{ $item->judul }} akan dihapus permanen." data-confirm-text="Ya, hapus">@csrf @method('DELETE')<button type="submit" class="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg bg-red-50 text-xs font-bold text-red-700 hover:bg-red-100"><i class="fas fa-trash" aria-hidden="true"></i>Hapus</button></form></div></article>
+            @empty
+                <div class="px-5 py-14 text-center"><span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-xl text-slate-400"><i class="fas fa-newspaper" aria-hidden="true"></i></span><h3 class="mt-4 text-sm font-extrabold text-slate-800">Berita tidak ditemukan</h3><p class="mt-1 text-xs text-slate-500">Tambah berita pertama atau ubah filter pencarian.</p></div>
+            @endforelse
+        </div>
+
+        @if($items->isNotEmpty())
+            <div class="hidden overflow-x-auto lg:block"><table class="w-full min-w-[1060px] table-fixed border-collapse text-left text-sm"><colgroup><col class="w-24"><col><col class="w-32"><col class="w-36"><col class="w-24"><col class="w-40"></colgroup><thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr><th class="px-4 py-3">Gambar</th><th class="px-3 py-3">Berita</th><th class="px-3 py-3">Kategori</th><th class="px-3 py-3">Tanggal</th><th class="px-3 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100">
+            @foreach($items as $item)
+                @php
+                    $status = strtolower($item->status ?? 'draft');
+                @endphp
+                <tr id="d-{{ $loop->iteration }}" class="hover:bg-slate-50/80"><td class="px-4 py-4"><img src="{{ $item->gambar_url }}" alt="" class="h-14 w-16 rounded-lg object-cover"></td><td class="min-w-0 px-3 py-4"><div class="flex min-w-0 items-center gap-2"><p class="truncate font-bold text-slate-900" title="{{ $item->judul }}">{{ $item->judul }}</p>@if($item->is_featured)<i class="fas fa-star shrink-0 text-amber-500" title="Berita unggulan" aria-hidden="true"></i>@endif</div><p class="mt-1 truncate text-xs text-slate-500" title="{{ $item->deskripsi_singkat }}">{{ $item->deskripsi_singkat }}</p><a href="{{ $item->url_berita }}" target="_blank" rel="noopener" class="mt-1 block truncate text-[11px] font-semibold text-brand-700 no-underline">{{ $item->url_berita }}</a></td><td class="px-3 py-4"><span class="inline-flex whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">{{ $item->kategori_label }}</span></td><td class="whitespace-nowrap px-3 py-4 text-xs text-slate-600">{{ $item->tanggal_berita?->format('d M Y') ?? '-' }}<span class="mt-1 block text-[10px] text-slate-400">Urutan {{ $item->urutan_tampil }}</span></td><td class="px-3 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold {{ $statusTones[$status] ?? $statusTones['arsip'] }}">{{ ucfirst($status) }}</span></td><td class="px-4 py-4"><div class="flex items-center justify-end gap-2"><x-cleanflow.table-action type="button" tone="featured" icon="{{ $item->is_featured ? 'fas' : 'far' }} fa-star" label="Ubah status unggulan" data-title="{{ $item->judul }}" x-on:click="toggleFeatured({{ $item->id }}, $el.dataset.title, {{ $item->is_featured ? 'true' : 'false' }})" x-bind:disabled="busy === {{ $item->id }}" /><x-cleanflow.table-action href="{{ route($routeBase . '.berita.edit', $item->id) }}" tone="edit" icon="fas fa-edit" label="Edit berita" /><form action="{{ route($routeBase . '.berita.destroy', $item->id) }}" method="POST" data-confirm data-confirm-title="Hapus berita?" data-confirm-message="{{ $item->judul }} akan dihapus permanen." data-confirm-text="Ya, hapus">@csrf @method('DELETE')<x-cleanflow.table-action type="submit" tone="delete" icon="fas fa-trash" label="Hapus berita" /></form></div></td></tr>
+            @endforeach
+            </tbody></table></div>
+        @endif
+
+        <x-cleanflow.muat-lagi :items="$berita" />
+    </section>
 </div>
 @endsection

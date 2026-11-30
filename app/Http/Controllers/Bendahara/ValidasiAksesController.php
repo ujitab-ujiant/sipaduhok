@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Bendahara;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\Kelas;
+use App\Models\Pembayaran;
+use App\Models\PengajuanRaporKetua;
+use App\Models\PengaturanBatasPembayaran;
 use App\Models\Siswa;
 use App\Models\Tagihan;
-use App\Models\Pembayaran;
-use App\Models\Kelas;
 use App\Models\TahunAjaran;
+use App\Services\NotificationService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ValidasiAksesController extends Controller
@@ -19,12 +22,47 @@ class ValidasiAksesController extends Controller
     public function index(Request $request)
     {
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        $kelasList = Kelas::when($tahunAjaranAktif, function($q) use ($tahunAjaranAktif) {
-            return $q->where('tahun_ajaran_id', $tahunAjaranAktif->id);
-        })->orderBy('jenjang')->orderBy('nama_kelas')->get();
 
-        $query = Siswa::with(['kelas', 'cabang'])
+        // Data untuk filter dropdown
+        $cabangList = \App\Models\Cabang::all();
+        $jenjangList = Kelas::select('jenjang')->distinct()->orderBy('jenjang')->pluck('jenjang');
+
+        // Filter daftar kelas untuk dropdown
+        $kelasList = Kelas::with('cabang')
+            ->withCount(['siswa as siswa_aktif_count' => function ($q) {
+                $q->where('status', 'aktif');
+            }])
+            ->when($tahunAjaranAktif, function ($q) use ($tahunAjaranAktif) {
+                return $q->where('tahun_ajaran_id', $tahunAjaranAktif->id);
+            })
+            ->when($request->filled('cabang_id'), function ($q) use ($request) {
+                return $q->where('cabang_id', $request->cabang_id);
+            })
+            ->when($request->filled('jenjang'), function ($q) use ($request) {
+                return $q->where('jenjang', $request->jenjang);
+            })
+            ->orderBy('jenjang')->orderBy('nama_kelas')->get();
+
+        $quickKelasList = $request->filled('kelas_id')
+            ? $kelasList->where('id', (int) $request->kelas_id)->values()
+            : $kelasList;
+
+        $query = Siswa::with(['kelas.cabang', 'cabang'])
             ->where('status', 'aktif');
+
+        // Filter Cabang (via kelas atau langsung siswa jika ada)
+        if ($request->filled('cabang_id')) {
+            $query->whereHas('kelas', function ($q) use ($request) {
+                $q->where('cabang_id', $request->cabang_id);
+            });
+        }
+
+        // Filter Jenjang
+        if ($request->filled('jenjang')) {
+            $query->whereHas('kelas', function ($q) use ($request) {
+                $q->where('jenjang', $request->jenjang);
+            });
+        }
 
         // Filter kelas
         if ($request->filled('kelas_id')) {
@@ -51,32 +89,43 @@ class ValidasiAksesController extends Controller
 
         // Pencarian
         if ($request->filled('search')) {
-            $query->where('nama_lengkap', 'like', '%' . $request->search . '%');
+            $query->where(function ($q) use ($request) {
+                $q->where('nama_lengkap', 'like', '%'.$request->search.'%')
+                    ->orWhere('nisn', 'like', '%'.$request->search.'%');
+            });
         }
 
         $siswaList = $query->orderBy(
             Kelas::select('jenjang')->whereColumn('kelas.id', 'siswa.kelas_id')
         )->orderBy('nama_lengkap', 'asc')
-        ->paginate(15)
-        ->appends($request->query());
+            ->tampil(15)
+            ->appends($request->query());
 
         // Hitung status keuangan per siswa
-        $siswaList->getCollection()->transform(function($siswa) use ($tahunAjaranAktif) {
-            $totalTagihan = Tagihan::where('siswa_id', $siswa->id)
-                ->when($tahunAjaranAktif, function($q) use ($tahunAjaranAktif) {
+        $siswaList->getCollection()->transform(function ($siswa) use ($tahunAjaranAktif) {
+            $tagihan = Tagihan::where('siswa_id', $siswa->id)
+                ->when($tahunAjaranAktif, function ($q) use ($tahunAjaranAktif) {
                     return $q->where('tahun_ajaran_id', $tahunAjaranAktif->id);
                 })
-                ->sum('jumlah');
+                ->get();
 
-            $totalBayar = Pembayaran::where('siswa_id', $siswa->id)
-                ->where('status_validasi', 'disetujui')
-                ->sum('jumlah_bayar');
+            $totalTagihan = $tagihan->sum('jumlah');
+            // Sisa tagihan berdasarkan status tagihan (lebih robust)
+            $sisaTagihan = $tagihan->where('status', '!=', 'sudah_bayar')->sum('jumlah');
+            $totalBayar = $totalTagihan - $sisaTagihan;
 
             $siswa->total_tagihan = $totalTagihan;
             $siswa->total_bayar = $totalBayar;
-            $siswa->sisa_tagihan = $totalTagihan - $totalBayar;
-            $siswa->is_lunas = $siswa->sisa_tagihan <= 0;
-            
+            $siswa->sisa_tagihan = $sisaTagihan;
+            $siswa->is_lunas = $sisaTagihan <= 0;
+
+            // Status akses ujian yang SEBENARNYA dialami siswa - sumber yang
+            // sama dengan gerbang di LmsUjianController dan halaman Wali Kelas.
+            // Kolom `validasi_ujian_bendahara` saja tidak cukup: siswa yang
+            // sudah lunas berhak akses tanpa perlu divalidasi manual.
+            $siswa->punya_akses_ujian = app(\App\Services\ValidasiAksesService::class)
+                ->cekAksesUjian($siswa);
+
             return $siswa;
         });
 
@@ -87,15 +136,38 @@ class ValidasiAksesController extends Controller
             'rapor_valid' => Siswa::where('status', 'aktif')->where('validasi_rapor_bendahara', true)->count(),
         ];
 
-        return view('bendahara.validasi-akses.index', [
-            'siswa' => $siswaList,           // ← ubah ke 'siswa' sesuai view
+        // Batas pembayaran per periode
+        $batasPembayaran = [];
+        if ($tahunAjaranAktif) {
+            $batasPembayaran = PengaturanBatasPembayaran::where('tahun_ajaran_id', $tahunAjaranAktif->id)
+                ->get()
+                ->keyBy('periode');
+        }
+
+        // Daftar jenis tagihan yang tersedia
+        $jenisTagihanList = \App\Models\Tagihan::select('jenis_tagihan')
+            ->distinct()
+            ->orderBy('jenis_tagihan')
+            ->pluck('jenis_tagihan');
+
+        // Dispensasi pending count
+        $dispensasiPending = PengajuanRaporKetua::where('status', 'menunggu')->count();
+
+        return view('admin.keuangan.validasi-akses.index', [
+            'siswa' => $siswaList,
             'kelasList' => $kelasList,
+            'quickKelasList' => $quickKelasList,
+            'cabangList' => $cabangList,
+            'jenjangList' => $jenjangList,
             'tahunAjaran' => $tahunAjaranAktif,
-            'totalSiswa' => $stats['total_siswa'],     // ← tambahkan
-            'validasiUjian' => $stats['ujian_valid'],  // ← tambahkan
-            'validasiRapor' => $stats['rapor_valid'],  // ← tambahkan
-            'belumValidasi' => $stats['total_siswa'] - $stats['ujian_valid'] - $stats['rapor_valid'], // ← hitung
-            'filters' => $request->only(['kelas_id', 'status_ujian', 'status_rapor', 'search']),
+            'totalSiswa' => $stats['total_siswa'],
+            'validasiUjian' => $stats['ujian_valid'],
+            'validasiRapor' => $stats['rapor_valid'],
+            'belumValidasi' => $stats['total_siswa'] - $stats['ujian_valid'] - $stats['rapor_valid'],
+            'filters' => $request->only(['kelas_id', 'status_ujian', 'status_rapor', 'search', 'cabang_id', 'jenjang']),
+            'batasPembayaran' => $batasPembayaran,
+            'jenisTagihanList' => $jenisTagihanList,
+            'dispensasiPending' => $dispensasiPending,
         ]);
     }
 
@@ -114,11 +186,17 @@ class ValidasiAksesController extends Controller
                 'validasi_ujian_oleh' => auth()->id(),
             ]);
 
+            // Notify wali siswa and siswa
+            $notificationService = app(NotificationService::class);
+            $notificationService->notifyValidasiAksesUjian($siswa, 'disetujui');
+
             DB::commit();
+
             return redirect()->back()->with('success', "Akses ujian untuk {$siswa->nama_lengkap} berhasil divalidasi.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan: '.$e->getMessage());
         }
     }
 
@@ -140,11 +218,26 @@ class ValidasiAksesController extends Controller
                 'tanggal_validasi_ujian_wali' => null,
             ]);
 
+            // Batalkan juga dispensasi (PengajuanRaporKetua) jika ada dan statusnya disetujui
+            \App\Models\PengajuanRaporKetua::where('siswa_id', $siswa->id)
+                ->where('tipe', 'ujian')
+                ->where('status', 'disetujui')
+                ->update([
+                    'status' => 'ditolak',
+                    'catatan_ketua' => 'Dispensasi dibatalkan/ditarik oleh '.(auth()->user()->name ?? 'Validator'),
+                ]);
+
+            // Notify wali siswa and siswa
+            $notificationService = app(NotificationService::class);
+            $notificationService->notifyValidasiAksesUjian($siswa, 'dibatalkan');
+
             DB::commit();
+
             return redirect()->back()->with('success', "Validasi akses ujian untuk {$siswa->nama_lengkap} dibatalkan.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan: '.$e->getMessage());
         }
     }
 
@@ -155,6 +248,10 @@ class ValidasiAksesController extends Controller
     {
         $siswa = Siswa::findOrFail($siswaId);
 
+        if (! $siswa->validasi_rapor_ketua) {
+            return redirect()->back()->with('error', 'Rapor belum divalidasi oleh Ketua PKBM.');
+        }
+
         DB::beginTransaction();
         try {
             $siswa->update([
@@ -163,16 +260,23 @@ class ValidasiAksesController extends Controller
                 'validasi_rapor_oleh' => auth()->id(),
             ]);
 
+            // Notify wali siswa
+            $notificationService = app(NotificationService::class);
+            $notificationService->notifyValidasiAksesRapor($siswa, 'disetujui');
+
             DB::commit();
-            return redirect()->back()->with('success', "Akses rapor untuk {$siswa->nama_lengkap} berhasil divalidasi.");
+
+            return redirect()->back()->with('success', "Akses rapor untuk {$siswa->nama_lengkap} berhasil divalidasi. Wali kelas kini dapat menerbitkan rapor.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan: '.$e->getMessage());
         }
     }
 
     /**
      * Batalkan validasi akses rapor
+     * CASCADE: Reset Wali Kelas + Ketua PKBM validation
      */
     public function batalkanRapor(Request $request, $siswaId)
     {
@@ -184,16 +288,28 @@ class ValidasiAksesController extends Controller
                 'validasi_rapor_bendahara' => false,
                 'tanggal_validasi_rapor_bendahara' => null,
                 'validasi_rapor_oleh' => null,
-                // Reset juga validasi wali kelas
-                'validasi_rapor_wali' => false,
-                'tanggal_validasi_rapor_wali' => null,
             ]);
 
+            // Batalkan juga dispensasi (PengajuanRaporKetua) jika ada dan statusnya disetujui
+            \App\Models\PengajuanRaporKetua::where('siswa_id', $siswa->id)
+                ->where('tipe', 'rapor')
+                ->where('status', 'disetujui')
+                ->update([
+                    'status' => 'ditolak',
+                    'catatan_ketua' => 'Dispensasi dibatalkan/ditarik oleh '.(auth()->user()->name ?? 'Validator'),
+                ]);
+
+            // Notify wali siswa
+            $notificationService = app(NotificationService::class);
+            $notificationService->notifyValidasiAksesRapor($siswa, 'dibatalkan');
+
             DB::commit();
+
             return redirect()->back()->with('success', "Validasi akses rapor untuk {$siswa->nama_lengkap} dibatalkan.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan: '.$e->getMessage());
         }
     }
 
@@ -222,10 +338,12 @@ class ValidasiAksesController extends Controller
             }
 
             DB::commit();
+
             return redirect()->back()->with('success', "Akses ujian berhasil divalidasi untuk {$siswaList->count()} siswa.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan: '.$e->getMessage());
         }
     }
 
@@ -236,6 +354,7 @@ class ValidasiAksesController extends Controller
     {
         $siswaList = Siswa::where('kelas_id', $kelas->id)
             ->where('status', 'aktif')
+            ->where('validasi_rapor_ketua', true)
             ->where('validasi_rapor_bendahara', false)
             ->get();
 
@@ -254,10 +373,12 @@ class ValidasiAksesController extends Controller
             }
 
             DB::commit();
+
             return redirect()->back()->with('success', "Akses rapor berhasil divalidasi untuk {$siswaList->count()} siswa.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan: '.$e->getMessage());
         }
     }
 
@@ -274,19 +395,28 @@ class ValidasiAksesController extends Controller
 
         DB::beginTransaction();
         try {
-            $field = $request->tipe === 'ujian' 
+            $field = $request->tipe === 'ujian'
                 ? ['validasi_ujian_bendahara' => true, 'tanggal_validasi_ujian_bendahara' => now(), 'validasi_ujian_oleh' => auth()->id()]
                 : ['validasi_rapor_bendahara' => true, 'tanggal_validasi_rapor_bendahara' => now(), 'validasi_rapor_oleh' => auth()->id()];
 
-            Siswa::whereIn('id', $request->siswa_ids)->update($field);
+            $query = Siswa::whereIn('id', $request->siswa_ids);
+
+            // Untuk rapor, hanya validasi siswa yang sudah divalidasi ketua
+            if ($request->tipe === 'rapor') {
+                $query->where('validasi_rapor_ketua', true);
+            }
+
+            $query->update($field);
 
             DB::commit();
-            
+
             $label = $request->tipe === 'ujian' ? 'ujian' : 'rapor';
-            return redirect()->back()->with('success', "Akses {$label} berhasil divalidasi untuk " . count($request->siswa_ids) . " siswa.");
+
+            return redirect()->back()->with('success', "Akses {$label} berhasil divalidasi untuk ".count($request->siswa_ids).' siswa.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan: '.$e->getMessage());
         }
     }
 
@@ -303,13 +433,13 @@ class ValidasiAksesController extends Controller
         DB::beginTransaction();
         try {
             $query = Siswa::where('status', 'aktif');
-            
+
             if ($request->filled('kelas_id')) {
                 $query->where('kelas_id', $request->kelas_id);
             }
 
             $updateFields = [];
-            
+
             if ($request->tipe === 'ujian' || $request->tipe === 'semua') {
                 $updateFields = array_merge($updateFields, [
                     'validasi_ujian_bendahara' => false,
@@ -319,7 +449,7 @@ class ValidasiAksesController extends Controller
                     'validasi_ujian_oleh' => null,
                 ]);
             }
-            
+
             if ($request->tipe === 'rapor' || $request->tipe === 'semua') {
                 $updateFields = array_merge($updateFields, [
                     'validasi_rapor_bendahara' => false,
@@ -331,13 +461,113 @@ class ValidasiAksesController extends Controller
             }
 
             $count = $query->count();
+            $siswaIds = $query->pluck('id');
             $query->update($updateFields);
 
+            // Batalkan dispensasi (PengajuanRaporKetua) jika tipe sesuai
+            if ($request->tipe === 'ujian' || $request->tipe === 'semua') {
+                \App\Models\PengajuanRaporKetua::whereIn('siswa_id', $siswaIds)
+                    ->where('tipe', 'ujian')
+                    ->where('status', 'disetujui')
+                    ->update([
+                        'status' => 'ditolak',
+                        'catatan_ketua' => 'Dibatalkan melalui fitur Reset Validasi oleh '.(auth()->user()->name ?? 'Sistem'),
+                    ]);
+            }
+            if ($request->tipe === 'rapor' || $request->tipe === 'semua') {
+                \App\Models\PengajuanRaporKetua::whereIn('siswa_id', $siswaIds)
+                    ->where('tipe', 'rapor')
+                    ->where('status', 'disetujui')
+                    ->update([
+                        'status' => 'ditolak',
+                        'catatan_ketua' => 'Dibatalkan melalui fitur Reset Validasi oleh '.(auth()->user()->name ?? 'Sistem'),
+                    ]);
+            }
+
             DB::commit();
+
             return redirect()->back()->with('success', "Validasi berhasil direset untuk {$count} siswa.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Terjadi kesalahan: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Update pengaturan batas pembayaran per periode.
+     */
+    public function updateBatasPembayaran(Request $request)
+    {
+        $request->validate([
+            'periode' => 'required|in:pts_ganjil,pas_ganjil,pts_genap,pas_genap,ujian_akhir',
+            'jenis_tagihan_required' => 'nullable|array',
+            'jenis_tagihan_required.*' => 'string',
+        ]);
+
+        $tahunAjaran = TahunAjaran::where('is_active', true)->first();
+        if (! $tahunAjaran) {
+            return redirect()->back()->with('error', 'Tidak ada tahun ajaran aktif.');
+        }
+
+        PengaturanBatasPembayaran::updateOrCreate(
+            [
+                'tahun_ajaran_id' => $tahunAjaran->id,
+                'periode' => $request->periode,
+            ],
+            [
+                'jenis_tagihan_required' => $request->jenis_tagihan_required ?? [],
+                'created_by' => auth()->id(),
+            ]
+        );
+
+        $label = str_replace('_', ' ', strtoupper($request->periode));
+
+        return redirect()->back()->with('success', "Pengaturan batas pembayaran {$label} berhasil disimpan.");
+    }
+
+    /**
+     * Ajukan dispensasi ke Ketua PKBM.
+     */
+    public function ajukanDispensasi(Request $request)
+    {
+        $request->validate([
+            'siswa_ids' => 'required|array',
+            'siswa_ids.*' => 'exists:siswa,id',
+            'tipe' => 'required|in:rapor,ujian',
+            'periode' => 'nullable|in:pts_ganjil,pas_ganjil,pts_genap,pas_genap,ujian_akhir',
+            'alasan' => 'required|string|max:500',
+        ]);
+
+        $created = 0;
+        foreach ($request->siswa_ids as $siswaId) {
+            // Cek belum ada pengajuan yang pending
+            $exists = PengajuanRaporKetua::where('siswa_id', $siswaId)
+                ->where('tipe', $request->tipe)
+                ->where('status', 'menunggu')
+                ->exists();
+
+            if (! $exists) {
+                PengajuanRaporKetua::create([
+                    'siswa_id' => $siswaId,
+                    'diajukan_oleh' => auth()->id(),
+                    'alasan' => $request->alasan,
+                    'tipe' => $request->tipe,
+                    'periode' => $request->periode,
+                    'status' => 'menunggu',
+                    'tanggal_pengajuan' => now(),
+                ]);
+                $created++;
+            }
+        }
+
+        $label = $request->tipe === 'ujian' ? 'ujian' : 'rapor';
+
+        // Notify Ketua PKBM
+        if ($created > 0) {
+            app(\App\Services\NotificationService::class)->notifyDispensasiDiajukan($created, $request->tipe, auth()->user());
+        }
+
+        return redirect()->back()->with('success', "Berhasil mengajukan dispensasi {$label} untuk {$created} siswa ke Ketua PKBM.");
     }
 }

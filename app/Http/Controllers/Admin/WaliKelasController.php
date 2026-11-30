@@ -7,6 +7,8 @@ use App\Models\Kelas;
 use App\Models\TenagaPendidik;
 use App\Models\TahunAjaran;
 use App\Models\Cabang;
+use App\Models\WaliKelasAssignment;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 
 class WaliKelasController extends Controller
@@ -19,12 +21,12 @@ class WaliKelasController extends Controller
         // Get current or selected tahun ajaran
         $tahunAjaranId = $request->tahun_ajaran_id;
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        
+
         if (!$tahunAjaranId && $tahunAjaranAktif) {
             $tahunAjaranId = $tahunAjaranAktif->id;
         }
 
-        $query = Kelas::with(['cabang', 'tahunAjaran', 'waliKelas.user'])
+        $query = Kelas::with(['cabang', 'tahunAjaran', 'waliKelasAssignments.tenagaPendidik.user'])
             ->withCount('siswa');
 
         // Filter by tahun ajaran
@@ -45,27 +47,27 @@ class WaliKelasController extends Controller
         // Filter by status wali kelas
         if ($request->filled('status')) {
             if ($request->status == 'assigned') {
-                $query->whereNotNull('wali_kelas_id');
+                $query->whereHas('waliKelasAssignments');
             } else {
-                $query->whereNull('wali_kelas_id');
+                $query->whereDoesntHave('waliKelasAssignments');
             }
         }
 
         // Search
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nama_kelas', 'like', "%{$search}%")
-                  ->orWhere('kode_kelas', 'like', "%{$search}%")
-                  ->orWhereHas('waliKelas', function($wq) use ($search) {
-                      $wq->where('nama_lengkap', 'like', "%{$search}%");
-                  });
+                    ->orWhere('kode_kelas', 'like', "%{$search}%")
+                    ->orWhereHas('waliKelasAssignments.tenagaPendidik', function ($wq) use ($search) {
+                        $wq->where('nama_lengkap', 'like', "%{$search}%");
+                    });
             });
         }
 
         $kelasList = $query->orderBy('jenjang')
             ->orderBy('nama_kelas')
-            ->paginate(15);
+            ->tampil(15);
 
         // Data untuk filter
         $tahunAjarans = TahunAjaran::orderBy('tanggal_mulai', 'desc')->get();
@@ -74,44 +76,54 @@ class WaliKelasController extends Controller
 
         // Get tenaga pendidik yang bisa jadi wali kelas (hanya role wali_kelas)
         // Load dengan informasi kelas yang sudah di-assign
-        $waliKelasOptions = TenagaPendidik::whereHas('user.roleRelation', function($q) {
-            $q->where('name', 'wali_kelas');
-        })->whereHas('user', function($q) {
-            $q->where('is_active', true);
-        })->with(['kelasWali' => function($query) use ($tahunAjaranId) {
-            // Only load kelas for current tahun ajaran
-            if ($tahunAjaranId) {
-                $query->where('tahun_ajaran_id', $tahunAjaranId);
-            }
-            $query->with('cabang');
-        }])->orderBy('nama_lengkap')->get();
+        $waliKelasOptions = TenagaPendidik::whereHas('user', function ($q) {
+            $q->where(function ($sq) {
+                $sq->where('role', 'wali_kelas')
+                    ->orWhereHas('roleRelation', fn($rq) => $rq->where('name', 'wali_kelas'));
+            })->where('is_active', true);
+        })->with([
+            // Filter di PENUGASAN-nya, bukan di kelas. Kalau difilter di kelas,
+            // penugasan TA lama tetap termuat tapi ->kelas jadi null.
+            'waliKelasAssignments' => function ($query) use ($tahunAjaranId) {
+                if ($tahunAjaranId) {
+                    $query->whereHas('kelas', fn ($k) => $k->where('tahun_ajaran_id', $tahunAjaranId));
+                }
+            },
+            'waliKelasAssignments.kelas.cabang',
+        ])->orderBy('nama_lengkap')->get();
+
 
         // Statistics
         $currentTahunAjaran = $tahunAjaranId ? TahunAjaran::find($tahunAjaranId) : $tahunAjaranAktif;
-        
+
         $totalKelas = Kelas::when($currentTahunAjaran, fn($q) => $q->where('tahun_ajaran_id', $currentTahunAjaran->id))->count();
         $kelasWithWali = Kelas::when($currentTahunAjaran, fn($q) => $q->where('tahun_ajaran_id', $currentTahunAjaran->id))
-            ->whereNotNull('wali_kelas_id')->count();
+            ->whereHas('waliKelasAssignments')->count();
         $kelasWithoutWali = $totalKelas - $kelasWithWali;
-        $totalWaliKelas = TenagaPendidik::whereHas('user.roleRelation', function($q) {
+        $totalWaliKelas = TenagaPendidik::whereHas('user.roleRelation', function ($q) {
             $q->where('name', 'wali_kelas');
-        })->whereHas('user', function($q) {
+        })->whereHas('user', function ($q) {
             $q->where('is_active', true);
         })->count();
 
         $stats = compact('totalKelas', 'kelasWithWali', 'kelasWithoutWali', 'totalWaliKelas');
 
         return view('admin.wali-kelas.index', compact(
-            'kelasList', 'tahunAjarans', 'cabangs', 'jenjangs', 
-            'waliKelasOptions', 'currentTahunAjaran', 'stats'
+            'kelasList',
+            'tahunAjarans',
+            'cabangs',
+            'jenjangs',
+            'waliKelasOptions',
+            'currentTahunAjaran',
+            'stats'
         ));
     }
 
     /**
      * Assign wali kelas to a class.
      *
-     * IMPORTANT: Satu wali kelas hanya bisa mengajar SATU kelas.
-     * Jika wali kelas sudah assigned ke kelas lain, assignment lama akan dihapus otomatis.
+     * UPDATED: Satu wali kelas bisa mengajar BANYAK kelas (N:M relationship).
+     * Assignment lama TIDAK dihapus otomatis.
      */
     public function assign(Request $request, Kelas $kelas)
     {
@@ -119,28 +131,61 @@ class WaliKelasController extends Controller
             'wali_kelas_id' => 'nullable|exists:tenaga_pendidik,id',
         ]);
 
-        $oldWali = $kelas->waliKelas;
-
-        // Get wali_kelas_id from request, default to null if not present
         $waliKelasId = $request->input('wali_kelas_id', null);
 
         if ($waliKelasId) {
-            // CRITICAL: Hapus assignment lama dari wali kelas ini di kelas lain
-            // Satu wali kelas hanya boleh mengajar satu kelas
-            Kelas::where('wali_kelas_id', $waliKelasId)
-                ->where('id', '!=', $kelas->id)
-                ->update(['wali_kelas_id' => null]);
+            // Check if assignment already exists
+            $existingAssignment = WaliKelasAssignment::where('kelas_id', $kelas->id)
+                ->where('tenaga_pendidik_id', $waliKelasId)
+                ->first();
 
-            // Assign wali kelas ke kelas baru
+            if ($existingAssignment) {
+                return back()->with('info', 'Wali kelas ini sudah ditugaskan ke kelas ' . $kelas->nama_kelas);
+            }
+
+            // Create new assignment (NOT replacing old ones)
+            $waliKelasAssignment = WaliKelasAssignment::create([
+                'tenaga_pendidik_id' => $waliKelasId,
+                'kelas_id' => $kelas->id,
+                'assigned_at' => now(),
+            ]);
+
+            // Also update the legacy wali_kelas_id field for backward compatibility
             $kelas->update(['wali_kelas_id' => $waliKelasId]);
 
+            // Notify guru about wali kelas assignment
+            $notificationService = app(NotificationService::class);
+            $notificationService->notifyWaliKelasAssignment($waliKelasAssignment);
+
             $newWali = TenagaPendidik::find($waliKelasId);
-            return back()->with('success', "Berhasil menunjuk {$newWali->nama_lengkap} sebagai Wali Kelas {$kelas->nama_kelas}!");
+            return back()->with('success', "Berhasil menambahkan {$newWali->nama_lengkap} sebagai Wali Kelas {$kelas->nama_kelas}!");
         } else {
-            // Hapus wali kelas
+            // Remove all wali kelas assignments for this kelas
+            WaliKelasAssignment::where('kelas_id', $kelas->id)->delete();
             $kelas->update(['wali_kelas_id' => null]);
-            return back()->with('success', "Wali Kelas {$kelas->nama_kelas} berhasil dihapus!");
+            return back()->with('success', "Semua Wali Kelas {$kelas->nama_kelas} berhasil dihapus!");
         }
+    }
+
+    /**
+     * Remove a specific wali kelas assignment.
+     */
+    public function removeAssignment(Request $request, Kelas $kelas)
+    {
+        $validated = $request->validate([
+            'wali_kelas_id' => 'required|exists:tenaga_pendidik,id',
+        ]);
+
+        WaliKelasAssignment::where('kelas_id', $kelas->id)
+            ->where('tenaga_pendidik_id', $request->wali_kelas_id)
+            ->delete();
+
+        // Update legacy field - set to first remaining assignment or null
+        $remainingAssignment = WaliKelasAssignment::where('kelas_id', $kelas->id)->first();
+        $kelas->update(['wali_kelas_id' => $remainingAssignment?->tenaga_pendidik_id]);
+
+        $wali = TenagaPendidik::find($request->wali_kelas_id);
+        return back()->with('success', "{$wali->nama_lengkap} berhasil dihapus dari Wali Kelas {$kelas->nama_kelas}!");
     }
 
     /**
@@ -157,13 +202,25 @@ class WaliKelasController extends Controller
         $count = 0;
         foreach ($validated['assignments'] as $assignment) {
             $kelas = Kelas::find($assignment['kelas_id']);
-            if ($kelas && isset($assignment['wali_kelas_id'])) {
-                $kelas->update(['wali_kelas_id' => $assignment['wali_kelas_id'] ?: null]);
-                $count++;
+            if ($kelas && isset($assignment['wali_kelas_id']) && $assignment['wali_kelas_id']) {
+                // Check if assignment exists
+                $exists = WaliKelasAssignment::where('kelas_id', $kelas->id)
+                    ->where('tenaga_pendidik_id', $assignment['wali_kelas_id'])
+                    ->exists();
+
+                if (!$exists) {
+                    WaliKelasAssignment::create([
+                        'tenaga_pendidik_id' => $assignment['wali_kelas_id'],
+                        'kelas_id' => $kelas->id,
+                        'assigned_at' => now(),
+                    ]);
+                    $kelas->update(['wali_kelas_id' => $assignment['wali_kelas_id']]);
+                    $count++;
+                }
             }
         }
 
-        return back()->with('success', "Berhasil memperbarui {$count} penugasan Wali Kelas!");
+        return back()->with('success', "Berhasil menambahkan {$count} penugasan Wali Kelas!");
     }
 
     /**
@@ -171,8 +228,8 @@ class WaliKelasController extends Controller
      */
     public function show(Kelas $kelas)
     {
-        $kelas->load(['cabang', 'tahunAjaran', 'waliKelas.user', 'siswa']);
-        
+        $kelas->load(['cabang', 'tahunAjaran', 'waliKelasAssignments.tenagaPendidik.user', 'siswa']);
+
         // Get siswa statistics
         $stats = [
             'totalSiswa' => $kelas->siswa->count(),
@@ -181,13 +238,16 @@ class WaliKelasController extends Controller
         ];
 
         // Get other wali kelas options for reassignment (hanya role wali_kelas)
-        $waliKelasOptions = TenagaPendidik::whereHas('user.roleRelation', function($q) {
-            $q->where('name', 'wali_kelas');
-        })->whereHas('user', function($q) {
-            $q->where('is_active', true);
-        })->orderBy('nama_lengkap')->get();
+        $waliKelasOptions = TenagaPendidik::with(['user.cabang', 'waliKelasAssignments.kelas'])
+            ->whereHas('user.roleRelation', function ($q) {
+                $q->where('name', 'wali_kelas');
+            })->whereHas('user', function ($q) {
+                $q->where('is_active', true);
+            })->orderBy('nama_lengkap')->get();
 
-        return view('admin.wali-kelas.show', compact('kelas', 'stats', 'waliKelasOptions'));
+        $cabangs = \App\Models\Cabang::orderBy('nama_cabang')->get();
+
+        return view('admin.wali-kelas.show', compact('kelas', 'stats', 'waliKelasOptions', 'cabangs'));
     }
 
     /**
@@ -197,14 +257,14 @@ class WaliKelasController extends Controller
     {
         $tahunAjaranId = $request->tahun_ajaran_id;
         $tahunAjaranAktif = TahunAjaran::where('is_active', true)->first();
-        
+
         if (!$tahunAjaranId && $tahunAjaranAktif) {
             $tahunAjaranId = $tahunAjaranAktif->id;
         }
 
-        $query = Kelas::with(['cabang', 'tahunAjaran', 'waliKelas'])
+        $query = Kelas::with(['cabang', 'tahunAjaran', 'waliKelasAssignments.tenagaPendidik'])
             ->withCount('siswa')
-            ->whereNotNull('wali_kelas_id');
+            ->whereHas('waliKelasAssignments');
 
         if ($tahunAjaranId) {
             $query->where('tahun_ajaran_id', $tahunAjaranId);
@@ -224,6 +284,8 @@ class WaliKelasController extends Controller
 
         $tahunAjaran = $tahunAjaranId ? TahunAjaran::find($tahunAjaranId) : $tahunAjaranAktif;
 
-        return view('admin.wali-kelas.print', compact('kelasList', 'tahunAjaran'));
+        $cabang = $request->cabang_id ? Cabang::find($request->cabang_id) : null;
+
+        return view('admin.wali-kelas.print', compact('kelasList', 'tahunAjaran', 'cabang'));
     }
 }

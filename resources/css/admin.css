@@ -1,0 +1,4 @@
+/* Shell yang masih memuat halaman legacy: bridge Bootstrap sementara + inti CleanFlow.
+   Hapus import legacy-content saat halaman legacy terakhir selesai dimigrasikan. */
+@import './legacy-content.css';
+@import './cleanflow.css';

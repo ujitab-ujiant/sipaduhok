@@ -1,269 +1,30 @@
-{{-- resources/views/ketua/monitoring/guru-pengajar.blade.php --}}
-
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Monitoring Guru Pengajar')
-
-@section('page-title', 'Monitoring Data Guru Pengajar')
-@section('page-subtitle', 'Lihat progress penilaian dan pembuatan soal ujian')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-.card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    margin-bottom: 24px;
-}
-
-.card-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #f9fafb;
-}
-
-.card-header h5 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #1a1a1a;
-}
-
-.card-body {
-    padding: 24px;
-}
-
-.table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.table thead {
-    background: #f9fafb;
-}
-
-.table th {
-    padding: 12px 16px;
-    text-align: left;
-    font-weight: 600;
-    color: #374151;
-    border-bottom: 2px solid #e5e7eb;
-    font-size: 13px;
-    text-transform: uppercase;
-}
-
-.table td {
-    padding: 14px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    color: #374151;
-}
-
-.table tbody tr:hover {
-    background: #f9fafb;
-}
-
-.badge {
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-.badge-info {
-    background: #dbeafe;
-    color: #1e40af;
-}
-
-/* Stats Mini dalam Tabel */
-.stat-mini-inline {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.stat-mini-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 6px 10px;
-    background: #f9fafb;
-    border-radius: 6px;
-}
-
-.stat-mini-row:nth-child(even) {
-    background: #fff;
-    border: 1px solid #e5e7eb;
-}
-
-.stat-label-small {
-    font-size: 11px;
-    color: #6b7280;
-    font-weight: 500;
-}
-
-.stat-value-small {
-    font-size: 14px;
-    font-weight: 700;
-    color: #1a1a1a;
-}
-
-/* Progress Circle */
-.progress-circle {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 14px;
-    position: relative;
-}
-
-.progress-circle::before {
-    content: '';
-    position: absolute;
-    inset: -3px;
-    border-radius: 50%;
-    border: 3px solid transparent;
-}
-
-.progress-100 { 
-    background: #d1fae5; 
-    color: #065f46; 
-}
-.progress-100::before { 
-    border-color: #10b981; 
-}
-
-.progress-75 { 
-    background: #dbeafe; 
-    color: #1e40af; 
-}
-.progress-75::before { 
-    border-color: #3b82f6; 
-}
-
-.progress-50 { 
-    background: #fef3c7; 
-    color: #92400e; 
-}
-.progress-50::before { 
-    border-color: #f59e0b; 
-}
-
-.progress-25 { 
-    background: #fee2e2; 
-    color: #991b1b; 
-}
-.progress-25::before { 
-    border-color: #ef4444; 
-}
-
-.empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: #9ca3af;
-}
-
-.empty-state i {
-    font-size: 48px;
-    color: #d1d5db;
-    margin-bottom: 16px;
-}
-</style>
-@endsection
+@section('page-title', 'Monitoring Guru Pengajar')
+@section('page-subtitle', 'Pantau konten LMS, koreksi, dan kelengkapan nilai')
 
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-    <div class="card">
-        <div class="card-header">
-            <h5><i class="fas fa-chalkboard-teacher"></i> Monitoring Guru Pengajar & Progress Tugas</h5>
-        </div>
-        <div class="card-body">
-            @if($guruPengajar->count() > 0)
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Nama Guru</th>
-                        <th>Kelas & Mata Pelajaran</th>
-                        <th style="width: 200px;">Status Penilaian</th>
-                        <th style="text-align: center;">Soal Ujian</th>
-                        <th style="text-align: center; width: 100px;">Progress</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($guruPengajar as $guru)
-                    <tr>
-                        <td><strong>{{ $guru->nama_lengkap }}</strong></td>
-                        <td>
-                            @foreach($guru->guruKelas as $gk)
-                                <span class="badge badge-info" style="margin: 2px;">
-                                    {{ $gk->kelas->nama_kelas }} - {{ $gk->mataPelajaran->nama_mapel }}
-                                </span>
-                                @if(!$loop->last)<br>@endif
-                            @endforeach
-                        </td>
-                        <td>
-                            <div class="stat-mini-inline">
-                                <div class="stat-mini-row">
-                                    <span class="stat-label-small"><i class="fas fa-check-circle"></i> Sudah Dinilai</span>
-                                    <span class="stat-value-small" style="color: #10b981;">{{ $guru->nilai_sudah_diisi }}</span>
-                                </div>
-                                <div class="stat-mini-row">
-                                    <span class="stat-label-small">⏳ Belum Dinilai</span>
-                                    <span class="stat-value-small" style="color: #ef4444;">{{ $guru->total_nilai_harus_diisi }}</span>
-                                </div>
-                            </div>
-                        </td>
-                        <td style="text-align: center;">
-                            <strong style="font-size: 24px; color: #3b82f6;">{{ $guru->soal_ujian_dibuat }}</strong>
-                            <div style="font-size: 11px; color: #6b7280; margin-top: 4px;">Soal dibuat</div>
-                        </td>
-                        <td style="text-align: center;">
-                            <div class="progress-circle 
-                                @if($guru->progress_nilai == 100) progress-100
-                                @elseif($guru->progress_nilai >= 75) progress-75
-                                @elseif($guru->progress_nilai >= 50) progress-50
-                                @else progress-25
-                                @endif">
-                                {{ number_format($guru->progress_nilai, 0) }}%
-                            </div>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-            @else
-            <div class="empty-state">
-                <i class="fas fa-chalkboard-teacher"></i>
-                <p style="font-weight: 500; font-size: 16px; margin-bottom: 8px;">Belum Ada Guru Pengajar</p>
-                <small>Data guru pengajar akan muncul setelah ditugaskan oleh Admin</small>
-            </div>
-            @endif
-        </div>
-    </div>
+@php
+    $isWaka = request()->routeIs('waka.*');
+    $routeName = $isWaka ? 'waka.monitoring.guru-pengajar' : (request()->routeIs('ketua.*') ? 'ketua.monitoring.guru-pengajar' : 'admin.monitoring.guru-pengajar');
+    $rows=$guruPengajar->getCollection();
+    $avgProgress=$rows->isNotEmpty()?round($rows->avg('progress_nilai'),1):0;
+    $totalKonten=$rows->sum('materi_dibuat')+$rows->sum('tugas_dibuat')+$rows->sum('ujian_dibuat');
+@endphp
+<div class="min-w-0 w-full space-y-4">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">@foreach([['value'=>$guruPengajar->total(),'label'=>'Guru pengajar','icon'=>'fas fa-chalkboard-teacher','tone'=>'bg-blue-50 text-blue-700'],['value'=>$rows->sum('total_kelas_mapel'),'label'=>'Kelas dan mapel','icon'=>'fas fa-layer-group','tone'=>'bg-violet-50 text-violet-700'],['value'=>$totalKonten,'label'=>'Konten LMS','icon'=>'fas fa-book-open','tone'=>'bg-emerald-50 text-emerald-700'],['value'=>number_format($avgProgress,1).'%','label'=>$rows->sum('tugas_perlu_koreksi').' perlu koreksi','icon'=>'fas fa-clipboard-check','tone'=>'bg-amber-50 text-amber-700']] as $stat)<article class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-2xl sm:flex sm:items-center sm:gap-x-3 border border-slate-200 bg-white p-3 shadow-sm sm:p-4"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $stat['tone'] }}"><i class="{{ $stat['icon'] }}"></i></span><div class="contents sm:block sm:min-w-0"><strong class="block break-words leading-tight text-xl font-extrabold text-slate-950">{{ $stat['value'] }}</strong><span class="col-span-2 block break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500">{{ $stat['label'] }}</span></div></article>@endforeach</section>
 
-    {{-- Info Card --}}
-    <div class="card" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
-        <div class="card-body" style="padding: 20px;">
-            <div style="display: flex; align-items: start; gap: 16px;">
-                <div style="font-size: 32px;"><i class="fas fa-chart-bar"></i></div>
-                <div>
-                    <strong style="color: #166534; display: block; margin-bottom: 8px;">Informasi Monitoring Guru</strong>
-                    <ul style="color: #166534; margin: 0; padding-left: 20px; line-height: 1.8;">
-                        <li><strong>Progress Nilai</strong>: Dihitung dari nilai yang sudah diisi vs yang belum</li>
-                        <li><strong>Soal Ujian</strong>: Total soal ujian (Harian, UTS, UAS) yang sudah dibuat</li>
-                        <li>Progress 100% = Semua nilai sudah diisi</li>
-                        <li>Progress <50% = Perlu follow-up ke guru terkait</li>
-                    </ul>
-                </div>
-            </div>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-3"><div><h3 class="font-extrabold text-slate-950"><i class="fas fa-chart-column mr-2 text-brand-600"></i>Aktivitas guru pengajar</h3><p class="mt-1 text-xs text-slate-500">Materi, tugas, ujian, pertemuan, dan nilai dalam satu ringkasan.</p></div>@if(request()->anyFilled(['search','cabang_id','tahun_ajaran_id']))<a href="{{ route($routeName) }}" class="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700 no-underline">Reset filter</a>@endif</div><form action="{{ route($routeName) }}" method="GET" class="mt-4 grid gap-2 sm:grid-cols-2 {{ $isWaka ? 'xl:grid-cols-[minmax(240px,1fr)_170px_auto]' : 'xl:grid-cols-[minmax(240px,1fr)_220px_170px_auto]' }}"><label class="relative sm:col-span-2 xl:col-span-1"><i class="fas fa-search absolute left-3.5 top-3.5 text-xs text-slate-400"></i><input name="search" value="{{ request('search') }}" placeholder="Cari guru..." class="h-11 w-full rounded-xl border border-slate-300 !pl-10 pr-3 text-sm"></label>@unless($isWaka)<select name="cabang_id" @change="$el.form.submit()" class="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm"><option value="">Semua cabang</option>@foreach($cabangs as $cabang)<option value="{{ $cabang->id }}" @selected((string)request('cabang_id')===(string)$cabang->id)>{{ $cabang->nama_cabang }}</option>@endforeach</select>@endunless<select name="tahun_ajaran_id" @change="$el.form.submit()" class="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm">@foreach($tahunAjarans as $tahun)<option value="{{ $tahun->id }}" @selected((int)$taFilterId===$tahun->id)>{{ $tahun->nama_tahun_ajaran }}{{ $tahun->is_active?' (Aktif)':'' }}</option>@endforeach</select><button class="h-11 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white">Cari</button></form></header>
+        <div class="divide-y divide-slate-100 xl:hidden">
+            @forelse($guruPengajar as $guru)
+                @php $assignments=$guru->visible_guru_kelas??$guru->guruKelas; $progress=$guru->progress_nilai??0; @endphp
+                <article id="m-{{ $loop->iteration }}" class="p-4"><div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xs font-extrabold text-blue-700">{{ strtoupper(substr($guru->nama_lengkap,0,1)) }}</span><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-slate-950">{{ $guru->nama_lengkap }}</strong><span class="block truncate text-xs text-slate-500">{{ $guru->nip ?: 'NIP belum diisi' }} &middot; {{ $assignments->count() }} penugasan</span></div><span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $progress>=75?'bg-emerald-50 text-emerald-700':($progress>=50?'bg-amber-50 text-amber-700':'bg-red-50 text-red-700') }}">{{ number_format($progress,1) }}%</span></div><div class="mt-3 flex flex-wrap gap-1">@forelse($assignments->take(4) as $assignment)<span class="max-w-full truncate rounded-full bg-brand-50 px-2 py-1 text-[10px] font-bold text-brand-700">{{ $assignment->kelas->nama_kelas??'-' }} - {{ $assignment->mataPelajaran->nama_mapel??'-' }}</span>@empty<span class="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">Belum ada penugasan</span>@endforelse @if($assignments->count()>4)<span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">+{{ $assignments->count()-4 }}</span>@endif</div><div class="mt-3 grid grid-cols-4 gap-2 text-center">@foreach([['Materi',$guru->materi_dibuat??0],['Tugas',$guru->tugas_dibuat??0],['Ujian',$guru->ujian_dibuat??0],['Meeting',$guru->meeting_dibuat??0]] as [$label,$value])<div class="rounded-xl bg-slate-50 p-2"><strong class="block text-sm text-slate-900">{{ $value }}</strong><span class="text-[9px] text-slate-400">{{ $label }}</span></div>@endforeach</div><div class="mt-3 rounded-xl border border-slate-200 p-3"><div class="flex justify-between text-[10px] font-bold text-slate-500"><span>Progress nilai</span><span>{{ $guru->nilai_sudah_diisi??0 }} dinilai &middot; {{ $guru->total_nilai_harus_diisi??0 }} belum</span></div><progress max="100" value="{{ min($progress,100) }}" class="mt-2 h-2 w-full accent-brand-600"></progress>@if(($guru->tugas_perlu_koreksi??0)>0)<p class="mt-1 text-[10px] font-bold text-amber-700">{{ $guru->tugas_perlu_koreksi }} tugas menunggu koreksi</p>@endif</div></article>
+            @empty<p class="p-10 text-center text-sm text-slate-500">Belum ada data guru pengajar.</p>@endforelse
         </div>
-    </div>
+        <div class="hidden overflow-x-auto xl:block"><table class="w-full table-fixed text-left text-sm"><colgroup><col class="w-[23%]"><col class="w-[25%]"><col class="w-[19%]"><col><col class="w-[16%]"></colgroup><thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Guru</th><th class="px-3 py-3">Kelas dan mapel</th><th class="px-3 py-3">Konten LMS</th><th class="px-3 py-3">Koreksi</th><th class="px-5 py-3">Progress nilai</th></tr></thead><tbody class="divide-y divide-slate-100">@forelse($guruPengajar as $guru)@php $assignments=$guru->visible_guru_kelas??$guru->guruKelas; $progress=$guru->progress_nilai??0; @endphp<tr id="d-{{ $loop->iteration }}"><td class="px-5 py-3"><strong class="block truncate text-slate-950">{{ $guru->nama_lengkap }}</strong><span class="block truncate text-xs text-slate-500">{{ $guru->nip ?: 'NIP belum diisi' }}</span></td><td class="px-3 py-3"><div class="flex flex-wrap gap-1">@forelse($assignments->take(2) as $assignment)<span class="max-w-full truncate rounded-full bg-brand-50 px-2 py-1 text-[10px] font-bold text-brand-700">{{ $assignment->kelas->nama_kelas??'-' }} - {{ $assignment->mataPelajaran->nama_mapel??'-' }}</span>@empty<span class="text-xs text-slate-400">Belum ditugaskan</span>@endforelse @if($assignments->count()>2)<span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">+{{ $assignments->count()-2 }}</span>@endif</div></td><td class="px-3 py-3"><div class="grid grid-cols-4 gap-1 text-center">@foreach([['M',$guru->materi_dibuat??0],['T',$guru->tugas_dibuat??0],['U',$guru->ujian_dibuat??0],['V',$guru->meeting_dibuat??0]] as [$label,$value])<span class="rounded-lg bg-slate-50 p-1 text-[9px] text-slate-400"><strong class="block text-xs text-slate-800">{{ $value }}</strong>{{ $label }}</span>@endforeach</div></td><td class="px-3 py-3"><span class="block text-xs text-emerald-700">{{ $guru->nilai_sudah_diisi??0 }} dinilai</span><span class="block text-xs text-red-600">{{ $guru->total_nilai_harus_diisi??0 }} belum nilai</span><span class="block text-xs text-amber-600">{{ $guru->tugas_perlu_koreksi??0 }} perlu koreksi</span></td><td class="px-5 py-3"><div class="flex justify-between text-[10px] text-slate-500"><span>{{ number_format($progress,1) }}%</span><span>{{ $progress>=100?'Lengkap':'Berjalan' }}</span></div><progress max="100" value="{{ min($progress,100) }}" class="mt-1 h-2 w-full accent-brand-600"></progress></td></tr>@empty<tr><td colspan="5" class="p-10 text-center text-sm text-slate-500">Belum ada data guru pengajar.</td></tr>@endforelse</tbody></table></div>
+        <x-cleanflow.muat-lagi :items="$guruPengajar" />
+    </section>
 </div>
 @endsection

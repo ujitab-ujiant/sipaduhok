@@ -1,259 +1,132 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
-@section('title', 'Detail Nilai Siswa')
+@section('title', 'Detail Nilai - ' . $siswa->nama_lengkap)
 @section('page-title', 'Detail Nilai Siswa')
-@section('page-subtitle', 'Rincian pencapaian akademik per mata pelajaran')
-
-@section('sidebar-menu')
-    @include('wali-kelas.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-    /* === 1. VIBRANT STAT CARDS === */
-    .stat-card-vibrant {
-        padding: 20px;
-        border-radius: 12px;
-        position: relative;
-        overflow: hidden;
-        color: white !important;
-        border: none;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        transition: transform 0.3s ease;
-        height: 100%;
-    }
-    .stat-card-vibrant:hover { transform: translateY(-5px); }
-    .stat-card-vibrant .stat-number { font-size: 32px; font-weight: 800; line-height: 1; margin-bottom: 5px; }
-    .stat-card-vibrant .stat-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; opacity: 0.9; }
-    .stat-card-vibrant .stat-icon-bg { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 50px; opacity: 0.2; }
-
-    .bg-grad-blue   { background: linear-gradient(135deg, #4e73df 0%, #224abe 100%) !important; }
-    .bg-grad-green  { background: linear-gradient(135deg, #1cc88a 0%, #13855c 100%) !important; }
-    .bg-grad-orange { background: linear-gradient(135deg, #f6c23e 0%, #dda20a 100%) !important; }
-    .bg-grad-purple { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%) !important; }
-
-    /* === 2. STUDENT PROFILE HEADER === */
-    .student-header-card {
-        background: white;
-        border-radius: 15px;
-        border-left: 5px solid #4e73df;
-    }
-    .info-label { font-size: 11px; font-weight: 800; color: #b7b9cc; text-transform: uppercase; }
-    .info-value { font-weight: 700; color: #4e73df; margin-bottom: 10px; }
-
-    /* === 3. TABLE STYLING === */
-    .table thead th {
-        background: #f8f9fc;
-        color: #4e73df;
-        font-weight: 700;
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        border-bottom: 2px solid #e3e6f0;
-    }
-    .score-cell { font-weight: 700; font-family: 'Nunito', sans-serif; }
-    
-    @media print {
-        .sidebar, .header, .btn, .no-print, .sticky-footer { display: none !important; }
-        .card { border: 1px solid #ddd !important; box-shadow: none !important; }
-        body { background: white !important; padding: 0; }
-    }
-</style>
-@endsection
+@section('page-subtitle', $siswa->nama_lengkap . ' · ' . $kelas->nama_kelas)
 
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-<div class="container-fluid px-0">
+@php
+    $isKelasAkhir = $kelas->isTingkatAkhir();
+    $score = fn ($value, $decimals = 1) => $value === null ? '—' : number_format((float) $value, $decimals, ',', '.');
+    // Sama dengan halaman edit: guru menyimpan versi baru setelah revisi terakhir wali.
+    $guruBaru = fn ($nilai) => $nilai && $nilai->hasGuruUpdate() && $nilai->guru_terakhir_simpan_at
+        && (! $nilai->wali_terakhir_edit_at || $nilai->guru_terakhir_simpan_at->gt($nilai->wali_terakhir_edit_at));
+    $mapelGuruBaru = $mataPelajaranList->filter(fn ($mapel) => $guruBaru($nilaiData[$mapel->id] ?? null));
+@endphp
+<div class="min-w-0 w-full space-y-4">
+    <header class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-xs font-bold uppercase tracking-wide text-sky-700">Rekap nilai · Semester {{ ucfirst($semester) }}</p>
+                <h1 class="mt-1 text-lg font-extrabold text-slate-900">{{ $siswa->nama_lengkap }}</h1>
+                <p class="mt-1 text-xs text-slate-500">{{ $kelas->nama_kelas }} · {{ $kelas->tahunAjaran->nama_tahun_ajaran ?? 'Tahun ajaran belum tersedia' }} · NIS {{ $siswa->nis ?: '—' }} · NISN {{ $siswa->nisn ?: '—' }}</p>
+            </div>
+            <div class="flex w-full flex-wrap gap-2 sm:w-auto">
+                <a href="{{ route('wali.nilai.index', ['semester' => $semester]) }}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fas fa-arrow-left" aria-hidden="true"></i>Daftar</a>
+                <a href="{{ route('wali.nilai.edit', ['siswa' => $siswa->id, 'semester' => $semester]) }}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-sky-700 px-3 text-xs font-bold text-white hover:bg-sky-800"><i class="fas fa-pen" aria-hidden="true"></i>Edit nilai</a>
+                <a href="{{ route('wali.nilai.print-siswa', ['siswa' => $siswa->id, 'semester' => $semester]) }}" target="_blank" rel="noopener" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fas fa-print" aria-hidden="true"></i>Cetak</a>
+            </div>
+        </div>
+    </header>
 
-    {{-- HEADER & NAVIGATION --}}
-    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
-        <a href="{{ route('wali.nilai.index') }}" class="btn btn-light btn-sm fw-bold shadow-sm border text-gray-700">
-            <i class="fas fa-arrow-left me-1"></i> Kembali ke Daftar Nilai
-        </a>
-        <div class="btn-group shadow-sm">
-            <button onclick="window.print()" class="btn btn-secondary btn-sm fw-bold">
-                <i class="fas fa-print me-1"></i> Cetak Laporan
-            </button>
-            <a href="{{ route('wali.nilai.edit', $siswa->id) }}" class="btn btn-primary btn-sm fw-bold">
-                <i class="fas fa-edit me-1"></i> Edit Semua Nilai
-            </a>
-        </div>
-    </div>
+    @if($mapelGuruBaru->isNotEmpty())
+        <section class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
+            <div class="flex min-w-0 items-start gap-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-amber-700 ring-1 ring-amber-200"><i class="fas fa-user-pen" aria-hidden="true"></i></span>
+                <div class="min-w-0 text-xs leading-5 text-amber-950">
+                    <p class="text-sm font-extrabold">Guru mapel mengubah nilai yang sudah Anda revisi</p>
+                    <p>{{ $mapelGuruBaru->pluck('nama_mapel')->implode(', ') }}. Nilai di halaman ini dan rapor masih versi Anda; bandingkan lalu sinkronkan jika setuju.</p>
+                </div>
+            </div>
+            <a href="{{ route('wali.nilai.edit', ['siswa' => $siswa->id, 'semester' => $semester]) }}" class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-amber-500 px-3 text-xs font-bold text-white hover:bg-amber-600"><i class="fas fa-code-compare" aria-hidden="true"></i>Bandingkan &amp; sinkronkan</a>
+        </section>
+    @endif
 
-    {{-- STUDENT INFO CARD --}}
-    <div class="card student-header-card shadow-sm mb-4">
-        <div class="card-body p-4">
-            <div class="row align-items-center">
-                <div class="col-md-auto mb-3 mb-md-0">
-                    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow" style="width: 70px; height: 70px; font-size: 30px;">
-                        {{ substr($siswa->nama_lengkap, 0, 1) }}
-                    </div>
-                </div>
-                <div class="col">
-                    <h4 class="fw-bold text-gray-900 mb-1">{{ $siswa->nama_lengkap }}</h4>
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="info-label">NIS / NISN</div>
-                            <div class="info-value text-dark small">{{ $siswa->nis }} / {{ $siswa->nisn }}</div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="info-label">Kelas Aktif</div>
-                            <div class="info-value text-dark small">{{ $kelas->nama_kelas }}</div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="info-label">Tahun Ajaran</div>
-                            <div class="info-value text-dark small">{{ $kelas->tahunAjaran->nama_tahun_ajaran }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Ringkasan nilai">
+        <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Mapel bernilai</p><p class="mt-1 text-xl font-extrabold text-slate-900">{{ $totalNilai }}<span class="ml-1 text-xs font-medium text-slate-500">/ {{ $mataPelajaranList->count() }}</span></p></div>
+        <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Rata-rata</p><p class="mt-1 text-xl font-extrabold text-slate-900">{{ $totalNilai ? $score($rataRataSiswa, 1) : '—' }}</p></div>
+        <div class="col-span-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:col-span-1"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Tuntas</p><p class="mt-1 text-xl font-extrabold text-emerald-700">{{ $jumlahTuntas }}<span class="ml-1 text-xs font-medium text-slate-500">/ {{ $totalNilai }} mapel bernilai</span></p></div>
+    </section>
 
-    {{-- STATISTICS GRID --}}
-    <div class="row mb-4 no-print">
-        <div class="col-xl-3 col-md-6 mb-3">
-            <div class="stat-card-vibrant bg-grad-blue">
-                <div class="stat-content">
-                    <div class="stat-title">Rata-rata Nilai</div>
-                    <div class="stat-number">{{ number_format($rataRataSiswa, 2) }}</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-chart-line"></i></div>
-            </div>
-        </div>
-        <div class="col-xl-3 col-md-6 mb-3">
-            <div class="stat-card-vibrant bg-grad-green">
-                <div class="stat-content">
-                    <div class="stat-title">Mapel Tuntas</div>
-                    <div class="stat-number">{{ $jumlahTuntas }}</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-check-double"></i></div>
-            </div>
-        </div>
-        <div class="col-xl-3 col-md-6 mb-3">
-            <div class="stat-card-vibrant bg-grad-orange">
-                <div class="stat-content">
-                    <div class="stat-title">Persentase Tuntas</div>
-                    <div class="stat-number">{{ number_format($persentaseTuntas, 1) }}%</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-percentage"></i></div>
-            </div>
-        </div>
-        <div class="col-xl-3 col-md-6 mb-3">
-            <div class="stat-card-vibrant bg-grad-purple">
-                <div class="stat-content">
-                    <div class="stat-title">Total Mapel</div>
-                    <div class="stat-number">{{ $mataPelajaranList->count() }}</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-book"></i></div>
-            </div>
-        </div>
-    </div>
-
-    {{-- TABLE NILAI --}}
-    <div class="card shadow mb-5">
-        <div class="card-header py-3 bg-white border-bottom">
-            <h6 class="m-0 fw-bold text-primary"><i class="fas fa-table me-2"></i>Rincian Nilai Harian & Ujian</h6>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead>
+    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="nilai-heading">
+        <div class="border-b border-slate-100 px-4 py-3"><h2 id="nilai-heading" class="text-sm font-extrabold text-slate-900">Nilai per mata pelajaran</h2><p class="mt-0.5 text-xs text-slate-500">Kosong berarti belum diisi; angka 0 tetap nilai yang tercatat.</p></div>
+        <div class="hidden overflow-x-auto lg:block">
+            <table class="min-w-[1040px] w-full text-left text-xs">
+                <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600"><tr><th scope="col" class="px-3 py-3">Mata pelajaran</th><th scope="col" class="px-2 py-3 text-center">Tugas</th><th scope="col" class="px-2 py-3 text-center">Rata tugas</th><th scope="col" class="px-2 py-3 text-center">Latihan</th><th scope="col" class="px-2 py-3 text-center">Rata latihan</th><th scope="col" class="px-2 py-3 text-center">UH</th><th scope="col" class="px-2 py-3 text-center">Rata UH</th><th scope="col" class="px-2 py-3 text-center">PTS</th><th scope="col" class="px-2 py-3 text-center">PAS</th><th scope="col" class="px-2 py-3 text-center">Akhir</th><th scope="col" class="px-3 py-3">Status</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse($mataPelajaranList as $mapel)
+                        @php
+                            $nilai = $nilaiData[$mapel->id] ?? null;
+                            $counts = ['tugas' => 0, 'latihan' => 0, 'uh' => 0];
+                            foreach (array_keys($counts) as $group) {
+                                for ($i = 1; $i <= 5; $i++) {
+                                    if ($nilai?->{$group.'_'.$i} !== null) $counts[$group]++;
+                                }
+                            }
+                            $hasFinal = $nilai?->nilai_akhir !== null;
+                            $isTuntas = $hasFinal && $nilai->nilai_akhir >= 70;
+                        @endphp
                         <tr>
-                            <th class="text-center" width="50">NO</th>
-                            <th>MATA PELAJARAN</th>
-                            <th class="text-center">TUGAS</th>
-                            <th class="text-center">UTS</th>
-                            <th class="text-center">UAS</th>
-                            <th class="text-center">AKHIR</th>
-                            <th class="text-center">PREDIKAT</th>
-                            <th class="text-center">STATUS</th>
+                            <th scope="row" class="px-3 py-3 font-bold text-slate-900">{{ $mapel->nama_mapel }}@if($guruBaru($nilai))<span class="ml-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200">Update guru</span>@endif<span class="block text-[11px] font-normal text-slate-500">{{ $mapel->kode_mapel }}</span></th>
+                            <td class="px-2 py-3 text-center">{{ $counts['tugas'] }}/5</td><td class="px-2 py-3 text-center">{{ $score($nilai?->rata_tugas) }}</td>
+                            <td class="px-2 py-3 text-center">{{ $counts['latihan'] }}/5</td><td class="px-2 py-3 text-center">{{ $score($nilai?->rata_latihan) }}</td>
+                            <td class="px-2 py-3 text-center">{{ $counts['uh'] }}/5</td><td class="px-2 py-3 text-center">{{ $score($nilai?->rata_uh) }}</td>
+                            <td class="px-2 py-3 text-center">{{ $score($nilai?->pts, 0) }}</td><td class="px-2 py-3 text-center">{{ $score($nilai?->pas, 0) }}</td>
+                            <td class="px-2 py-3 text-center font-extrabold text-slate-900">{{ $score($nilai?->nilai_akhir, 2) }}</td>
+                            <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-1 text-[11px] font-bold {{ !$hasFinal ? 'bg-slate-100 text-slate-700' : ($isTuntas ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800') }}">{{ !$hasFinal ? 'Belum ada' : ($isTuntas ? 'Tuntas' : 'Belum tuntas') }}</span></td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($mataPelajaranList as $index => $mapel)
-                            @php
-                                $nilai = $nilaiData[$mapel->id] ?? null;
-                                $nilaiAkhir = $nilai ? $nilai->nilai_akhir : null;
-                                $predikat = $nilai ? $nilai->nilaiHuruf() : '-';
-                                $status = ($nilaiAkhir && $nilaiAkhir >= 70) ? 'TUNTAS' : 'BELUM TUNTAS';
-                                $statusClass = ($nilaiAkhir && $nilaiAkhir >= 70) ? 'bg-success' : 'bg-danger';
-
-                                // Mapping warna predikat
-                                $predikatBg = match($predikat) {
-                                    'A', 'B' => 'background: #ebfbee; color: #2ecc71; border: 1px solid #b7ebc6;',
-                                    'C' => 'background: #fff4e5; color: #e67e22; border: 1px solid #ffcc80;',
-                                    default => 'background: #ffe5e5; color: #d63031; border: 1px solid #fab1a0;',
-                                };
-                            @endphp
-                            <tr>
-                                <td class="text-center align-middle fw-bold text-gray-600">{{ $index + 1 }}</td>
-                                <td class="align-middle">
-                                    <div class="fw-bold text-gray-900">{{ $mapel->nama_mapel }}</div>
-                                    <div class="small text-muted text-uppercase">Wajib / Kelompok A</div>
-                                </td>
-                                <td class="text-center align-middle score-cell">
-                                    {{ $nilai && $nilai->nilai_tugas ? number_format($nilai->nilai_tugas, 1) : '-' }}
-                                </td>
-                                <td class="text-center align-middle score-cell">
-                                    {{ $nilai && $nilai->nilai_uts ? number_format($nilai->nilai_uts, 1) : '-' }}
-                                </td>
-                                <td class="text-center align-middle score-cell">
-                                    {{ $nilai && $nilai->nilai_uas ? number_format($nilai->nilai_uas, 1) : '-' }}
-                                </td>
-                                <td class="text-center align-middle">
-                                    @if($nilaiAkhir)
-                                        <div class="h6 mb-0 fw-bold text-primary">{{ number_format($nilaiAkhir, 1) }}</div>
-                                    @else
-                                        <span class="text-gray-400">-</span>
-                                    @endif
-                                </td>
-                                <td class="text-center align-middle">
-                                    @if($nilai)
-                                        <span class="badge px-3 py-1 fw-bold" style="{{ $predikatBg }}">
-                                            {{ $predikat }}
-                                        </span>
-                                    @else
-                                        <span class="text-gray-400">-</span>
-                                    @endif
-                                </td>
-                                <td class="text-center align-middle">
-                                    @if($nilaiAkhir)
-                                        <span class="badge {{ $statusClass }} shadow-sm px-3 py-1 fw-bold" style="font-size: 10px;">
-                                            {{ $status }}
-                                        </span>
-                                    @else
-                                        <span class="badge bg-light border text-muted">BELUM ADA</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="8" class="text-center py-5 text-muted fst-italic">Belum ada data mata pelajaran</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                    @empty
+                        <tr><td colspan="11" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada mata pelajaran untuk kelas ini.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-        
-        {{-- INFORMATION BOX --}}
-        @if($nilaiData->count() > 0)
-            <div class="card-footer bg-light border-top py-3">
-                <div class="row align-items-center">
-                    <div class="col-md-1 text-center d-none d-md-block">
-                        <i class="fas fa-info-circle fa-2x text-info opacity-50"></i>
-                    </div>
-                    <div class="col-md-11">
-                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Metode Perhitungan Nilai Akhir</div>
-                        <p class="mb-0 small text-gray-700">
-                            Sistem menghitung Nilai Akhir secara otomatis berdasarkan komposisi bobot: 
-                            <strong>Tugas (30%)</strong>, <strong>UTS (30%)</strong>, dan <strong>UAS (40%)</strong>. 
-                            Ambang batas ketuntasan minimal (KKM) ditetapkan sebesar <strong>70.00</strong>.
-                        </p>
-                    </div>
-                </div>
+        <div class="divide-y divide-slate-100 lg:hidden">
+            @forelse($mataPelajaranList as $mapel)
+                @php
+                    $nilai = $nilaiData[$mapel->id] ?? null;
+                    $counts = ['tugas' => 0, 'latihan' => 0, 'uh' => 0];
+                    foreach (array_keys($counts) as $group) {
+                        for ($i = 1; $i <= 5; $i++) {
+                            if ($nilai?->{$group.'_'.$i} !== null) $counts[$group]++;
+                        }
+                    }
+                    $hasFinal = $nilai?->nilai_akhir !== null;
+                    $isTuntas = $hasFinal && $nilai->nilai_akhir >= 70;
+                @endphp
+                <details class="group px-4 py-3">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
+                        <span class="min-w-0"><span class="block text-sm font-bold text-slate-900">{{ $mapel->nama_mapel }}@if($guruBaru($nilai))<span class="ml-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200">Update guru</span>@endif</span><span class="text-[11px] text-slate-500">{{ $mapel->kode_mapel }} · {{ !$hasFinal ? 'Belum ada nilai akhir' : ($isTuntas ? 'Tuntas' : 'Belum tuntas') }}</span></span>
+                        <span class="flex shrink-0 items-center gap-2"><span class="text-sm font-extrabold text-sky-800">{{ $score($nilai?->nilai_akhir, 2) }}</span><i class="fas fa-chevron-down text-[10px] text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true"></i></span>
+                    </summary>
+                    <dl class="mt-3 grid grid-cols-2 gap-2 text-xs">
+                        @foreach(['Tugas' => ['tugas', 'rata_tugas'], 'Latihan' => ['latihan', 'rata_latihan'], 'UH' => ['uh', 'rata_uh']] as $label => [$group, $average])
+                            <div class="rounded-lg bg-slate-50 p-2"><dt class="text-slate-500">{{ $label }} · {{ $counts[$group] }}/5</dt><dd class="mt-1 font-bold text-slate-900">{{ $score($nilai?->$average) }}</dd></div>
+                        @endforeach
+                        <div class="rounded-lg bg-slate-50 p-2"><dt class="text-slate-500">PTS / PAS</dt><dd class="mt-1 font-bold text-slate-900">{{ $score($nilai?->pts, 0) }} / {{ $score($nilai?->pas, 0) }}</dd></div>
+                    </dl>
+                </details>
+            @empty
+                <p class="px-4 py-8 text-center text-sm text-slate-500">Belum ada mata pelajaran untuk kelas ini.</p>
+            @endforelse
+        </div>
+    </section>
+
+    @if($isKelasAkhir)
+        <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 class="text-sm font-extrabold text-slate-900">Penilaian tingkat akhir</h2>
+            <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach($mataPelajaranList as $mapel)
+                    @php $nilai = $nilaiData[$mapel->id] ?? null; @endphp
+                    <div class="rounded-lg border border-slate-200 p-3"><h3 class="text-xs font-bold text-slate-900">{{ $mapel->nama_mapel }}</h3><dl class="mt-2 grid grid-cols-5 gap-1 text-[11px]">@foreach(['TO 1' => 'to_1', 'TO 2' => 'to_2', 'TO 3' => 'to_3', 'UPK' => 'upk', 'Praktik' => 'ujian_praktek'] as $label => $field)<div><dt class="text-slate-500">{{ $label }}</dt><dd class="font-bold text-slate-900">{{ $score($nilai?->$field, 0) }}</dd></div>@endforeach</dl></div>
+                @endforeach
             </div>
-        @endif
+        </section>
+    @endif
+
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-900">
+        <p class="max-w-2xl leading-5">Rata-rata memakai nilai yang terisi saja. Nilai akhir menggunakan bobot Tugas 1, Latihan 1, UH 2, PTS 3, dan PAS 3; KKM acuan 70.</p>
+        <a href="{{ route('wali.rapor.index', ['semester' => $semester, 'siswa_id' => $siswa->id]) }}" class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-sky-700 px-3 font-bold text-white hover:bg-sky-800">Lanjut ke rapor<i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </div>
-</div>
 </div>
 @endsection

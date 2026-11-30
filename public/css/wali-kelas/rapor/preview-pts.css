@@ -1,0 +1,342 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 10.5pt;
+            line-height: 1.32;
+            padding: 0;
+            background: #f5f5f5;
+            overflow-x: hidden;
+        }
+
+        /* Frame untuk simulasi margin per-halaman saat print (thead/tfoot repeat per page) */
+        .print-page-frame { width: 100%; border-collapse: collapse; }
+        .print-page-frame > thead > tr > td,
+        .print-page-frame > tbody > tr > td,
+        .print-page-frame > tfoot > tr > td {
+            border: 0;
+            padding: 0;
+        }
+
+        .rapor-wrapper {
+            width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 24px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            position: relative;
+            transform-origin: top left;
+        }
+
+        /* Watermark as background - More reliable for large images */
+        .rapor-wrapper.with-watermark::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('/img/logo/hok-watermark.png');
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: 75%;
+            opacity: 0.08;
+            pointer-events: none;
+            z-index: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .rapor-wrapper > * {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header Section - Simple logo + address */
+        .header {
+            margin-bottom: 10px;
+        }
+
+        .header-logo {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto 5px auto;
+        }
+
+        .header-address {
+            font-size: 9pt;
+            line-height: 1.35;
+            color: #374151;
+            text-align: center;
+        }
+
+        .header-separator {
+            border-top: 3px solid #000;
+            margin-top: 6px;
+            margin-bottom: 10px;
+        }
+
+        /* Report Title */
+        .report-title {
+            text-align: center;
+            font-size: 13pt;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        /* Student Info (2-column) */
+        .student-info {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 16px;
+            margin-bottom: 10px;
+            font-size: 10pt;
+        }
+
+        .student-info .info-item {
+            margin-bottom: 3px;
+        }
+
+        .student-info .info-label {
+            display: inline-block;
+            width: 110px;
+            font-weight: normal;
+        }
+
+        .student-info .info-value {
+            display: inline-block;
+            font-weight: bold;
+        }
+
+        /* Tables - CRITICAL: border-collapse */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 10pt;
+            table-layout: fixed;
+        }
+
+        table th, table td {
+            border: 1px solid #000;
+            padding: 3px 5px;
+            text-align: left;
+            background-color: transparent;
+        }
+
+        table th {
+            background-color: rgba(229, 231, 235, 0.7);
+            font-weight: bold;
+            font-size: 9pt;
+        }
+
+        /* Utilities */
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+
+        /* Subscript for U1, U2 numbers */
+        sub {
+            font-size: 0.75em;
+            vertical-align: sub;
+        }
+
+        /* Grade Table Specific */
+        .grade-table th {
+            vertical-align: middle;
+            text-align: center;
+        }
+
+        .grade-table .tidak-tuntas {
+            background-color: rgba(254, 226, 226, 0.7);
+        }
+
+        .grade-table tfoot td {
+            font-weight: bold;
+            background-color: rgba(243, 244, 246, 0.7);
+        }
+
+        /* Kegiatan Ekstra - Semi-transparent green */
+        .bg-ekstra {
+            background-color: rgba(212, 237, 218, 0.7);
+        }
+
+        /* Kehadiran - Semi-transparent blue */
+        .bg-kehadiran {
+            background-color: rgba(209, 236, 241, 0.7);
+        }
+
+        @media (max-width: 900px) { body { padding: 0; background: #e5e7eb; } }
+
+        /* Print Styles */
+        @media print {
+            /* @page margin = 0 → suppress browser-added header/footer.
+               Per-page margin via thead/tfoot table yang repeat per halaman. */
+            @page {
+                margin: 0;
+                size: A4 portrait;
+            }
+
+            html, body {
+                margin: 0;
+                padding: 0;
+                background: white;
+                font-size: 8.7pt;
+                line-height: 1.18;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .print-page-frame > thead > tr > td.page-margin-top { height: 6mm; }
+            .print-page-frame > tfoot > tr > td.page-margin-bottom { height: 6mm; }
+
+            .rapor-wrapper {
+                box-shadow: none;
+                padding: 0 8mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+                transform: none !important;
+            }
+            .rapor-wrapper * { box-sizing: border-box !important; }
+            .rapor-wrapper table { width: 100% !important; max-width: 100% !important; }
+
+            .header {
+                margin-bottom: 2mm !important;
+            }
+
+            .header-logo {
+                max-height: 24mm !important;
+                width: auto !important;
+                max-width: 100% !important;
+                object-fit: contain !important;
+                margin-bottom: 1mm !important;
+            }
+
+            .header-address {
+                font-size: 7.3pt !important;
+                line-height: 1.12 !important;
+            }
+
+            .header-separator {
+                border-top-width: 2px !important;
+                margin-top: 1.5mm !important;
+                margin-bottom: 2.5mm !important;
+            }
+
+            .report-title {
+                font-size: 10pt !important;
+                margin-bottom: 2.5mm !important;
+            }
+
+            .student-info {
+                gap: 12px !important;
+                margin-bottom: 2.5mm !important;
+                font-size: 8.2pt !important;
+                line-height: 1.16 !important;
+            }
+
+            .student-info .info-item {
+                margin-bottom: .8mm !important;
+            }
+
+            .student-info .info-label {
+                width: 82px !important;
+            }
+
+            table {
+                font-size: 7.8pt;
+                margin-bottom: 2.5mm !important;
+            }
+
+            table th, table td {
+                padding: 1.1mm 1.5mm !important;
+            }
+
+            table th {
+                font-size: 7.6pt !important;
+            }
+
+            .rapor-wrapper table[style*="margin-top"] {
+                margin-top: 2.5mm !important;
+            }
+
+            .grade-table tfoot td {
+                padding: 1.1mm 1.5mm !important;
+            }
+
+            td[style*="padding: 10px"],
+            th[style*="padding: 10px"],
+            td[style*="padding: 8px"],
+            th[style*="padding: 8px"],
+            td[style*="padding: 5px"],
+            th[style*="padding: 5px"] {
+                padding: 1.2mm 1.5mm !important;
+            }
+
+            td[style*="height: 120px"] {
+                height: 18mm !important;
+            }
+
+            div[style*="height: 80px"] {
+                height: 14mm !important;
+            }
+
+            div[style*="margin-top: 30px"] {
+                margin-top: 3mm !important;
+                padding-right: 16mm !important;
+            }
+
+            .btn-print {
+                display: none;
+            }
+            .print-bar {
+                display: none;
+            }
+
+            /* Watermark: fixed ke halaman — selalu center A4 + repeat tiap halaman */
+            .rapor-wrapper.with-watermark::before {
+                content: '';
+                position: fixed !important;
+                top: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                bottom: 0 !important;
+                width: 100vw !important;
+                height: 100vh !important;
+                background-image: url('/img/logo/hok-watermark.png');
+                background-repeat: no-repeat;
+                background-position: center center;
+                background-size: 75%;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+                opacity: 0.10 !important;
+                display: block !important;
+                z-index: 0;
+                pointer-events: none;
+            }
+
+            /* Preserve preview colors in browser print preview. */
+            table th,
+            table td,
+            .grade-table tfoot td,
+            .grade-table .tidak-tuntas,
+            .grade-table .tidak-tuntas td,
+            .bg-ekstra,
+            .bg-kehadiran,
+            .text-center,
+            .font-bold,
+            .info-value {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+
+            .watermark-container {
+                position: absolute;
+            }
+        }

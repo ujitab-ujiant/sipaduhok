@@ -1,233 +1,79 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Kelola Pembayaran')
 @section('page-title', 'Kelola Pembayaran')
-@section('page-subtitle', 'Daftar dan validasi pembayaran siswa')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-    /* Stat Card Vibrant */
-    .stat-card {
-        padding: 24px;
-        border-radius: 12px;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        transition: transform 0.2s;
-        height: 100%;
-        color: white;
-        border: none;
-    }
-    .stat-card:hover { transform: translateY(-5px); }
-    .stat-content { position: relative; z-index: 2; }
-    .stat-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.9; margin-bottom: 8px; }
-    .stat-number { font-size: 28px; font-weight: 700; margin-bottom: 4px; line-height: 1.2; }
-    .stat-label-sub { font-size: 13px; opacity: 0.8; }
-    .stat-icon-bg { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); font-size: 60px; opacity: 0.15; z-index: 1; }
-
-    .bg-gradient-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-    .bg-gradient-green  { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-    .bg-gradient-red    { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
-
-    /* Table Styling */
-    .table thead th {
-        background-color: #f8f9fc;
-        text-transform: uppercase;
-        font-size: 0.75rem;
-        letter-spacing: 0.05em;
-        color: #4e73df;
-        border-bottom: 2px solid #e3e6f0;
-        vertical-align: middle;
-    }
-    .currency-font { font-family: 'Nunito', sans-serif; font-weight: 700; }
-    .badge-custom { padding: 5px 12px; border-radius: 50px; font-weight: 700; font-size: 11px; }
-</style>
-@endsection
+@section('page-subtitle', 'Periksa transaksi masuk dan validasi pembayaran siswa')
 
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-<div class="container-fluid px-0">
+@php
+    $pembayaranRoute = request()->routeIs('bendahara.*') ? 'bendahara.pembayaran' : 'admin.keuangan.pembayaran';
+    $hasFilters = collect($filters)->filter(fn ($value) => filled($value))->isNotEmpty();
+    $inputClass = 'h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-700 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
+@endphp
 
-    {{-- Statistik Cards --}}
-    <div class="row mb-4">
-        <div class="col-md-4 mb-3">
-            <div class="stat-card bg-gradient-orange shadow">
-                <div class="stat-content">
-                    <div class="stat-title">Menunggu Validasi</div>
-                    <div class="stat-number">{{ $stats['pending'] }}</div>
-                    <div class="stat-label-sub">Transaksi Pending</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-history"></i></div>
+<div class="min-w-0 w-full space-y-5" data-payment-index x-data="{ query: @js($filters['search'] ?? '') }">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        @foreach([
+            ['Menunggu validasi', $stats['pending'], 'Perlu diperiksa', 'fa-clock-rotate-left', 'bg-amber-50 text-amber-600'],
+            ['Disetujui', $stats['disetujui'], 'Pembayaran tervalidasi', 'fa-circle-check', 'bg-emerald-50 text-emerald-600'],
+            ['Gagal / dibatalkan', $stats['ditolak'], 'Transaksi tidak dilanjutkan', 'fa-circle-xmark', 'bg-red-50 text-red-600'],
+        ] as [$label, $value, $description, $icon, $tone])
+            <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4 {{ $loop->last ? 'col-span-2 lg:col-span-1' : '' }}">
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:items-start sm:justify-between sm:gap-x-2"><div class="contents sm:block sm:min-w-0"><p class="text-xl font-extrabold text-slate-950 sm:text-2xl">{{ number_format($value) }}</p><p class="col-span-2 mt-1 break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500">{{ $label }}</p></div><span class="col-start-2 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $tone }}"><i class="fas {{ $icon }}" aria-hidden="true"></i></span></div>
+                <p class="mt-3 break-words border-t border-slate-100 leading-snug pt-3 text-[11px] text-slate-500">{{ $description }}</p>
+            </article>
+        @endforeach
+    </section>
+
+    <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <div><h2 class="flex items-center gap-2 text-base font-extrabold text-slate-950"><i class="fas fa-list-check text-brand-600" aria-hidden="true"></i>Rincian transaksi masuk</h2>
+                <p class="mt-1 text-xs text-slate-500">{{ number_format($pembayaranList->total()) }} transaksi ditemukan. Buka detail untuk memeriksa dan memvalidasi.</p>
             </div>
-        </div>
-        <div class="col-md-4 mb-3">
-            <div class="stat-card bg-gradient-green shadow">
-                <div class="stat-content">
-                    <div class="stat-title">Pembayaran Disetujui</div>
-                    <div class="stat-number">{{ $stats['disetujui'] }}</div>
-                    <div class="stat-label-sub">Tervalidasi Sistem</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-check-circle"></i></div>
+            @if($stats['pending'] > 0)<span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-[10px] font-bold text-amber-700 ring-1 ring-amber-100"><i class="fas fa-circle-exclamation" aria-hidden="true"></i>{{ number_format($stats['pending']) }} perlu tindakan</span>@endif
+        </header>
+
+        <form action="{{ route($pembayaranRoute.'.index') }}" method="GET" class="grid gap-2 border-b border-slate-200 p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[minmax(200px,1.2fr)_repeat(3,minmax(130px,0.55fr))_repeat(2,minmax(130px,0.5fr))_auto] sm:p-5">
+            <label class="relative sm:col-span-2 lg:col-span-4 xl:col-span-1"><span class="sr-only">Cari transaksi</span><i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" aria-hidden="true"></i><input type="search" name="search" x-model="query" value="{{ $filters['search'] ?? '' }}" placeholder="Cari siswa atau kode..." class="{{ $inputClass }} !pl-10 !pr-10"><button x-cloak x-show="query" type="button" @click="query = ''; $nextTick(() => $el.previousElementSibling.focus())" class="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Hapus pencarian"><i class="fas fa-xmark" aria-hidden="true"></i></button></label>
+            <select name="status" class="{{ $inputClass }}"><option value="">Semua status</option><option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Menunggu validasi</option><option value="disetujui" @selected(($filters['status'] ?? '') === 'disetujui')>Disetujui</option><option value="ditolak" @selected(($filters['status'] ?? '') === 'ditolak')>Gagal / dibatalkan</option></select>
+            <select name="metode" class="{{ $inputClass }}"><option value="">Semua metode</option><option value="tunai" @selected(($filters['metode'] ?? '') === 'tunai')>Tunai</option><option value="transfer" @selected(($filters['metode'] ?? '') === 'transfer')>Direct Transfer</option><option value="paywuz" @selected(($filters['metode'] ?? '') === 'paywuz')>QRIS / VA / retail</option></select>
+            <select name="kelas_id" class="{{ $inputClass }}"><option value="">Semua kelas</option>@foreach($kelasList as $kelas)<option value="{{ $kelas->id }}" @selected(($filters['kelas_id'] ?? '') == $kelas->id)>{{ $kelas->nama_kelas }} · {{ $kelas->jenjang }} · {{ $kelas->cabang->nama_cabang ?? 'Tanpa cabang' }}</option>@endforeach</select>
+            <label><span class="sr-only">Dari tanggal</span><input type="date" name="tanggal_dari" value="{{ $filters['tanggal_dari'] ?? '' }}" class="{{ $inputClass }}" title="Dari tanggal"></label>
+            <label><span class="sr-only">Sampai tanggal</span><input type="date" name="tanggal_sampai" value="{{ $filters['tanggal_sampai'] ?? '' }}" class="{{ $inputClass }}" title="Sampai tanggal"></label>
+            <div class="flex gap-2"><button type="submit" class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white hover:bg-slate-900"><i class="fas fa-filter" aria-hidden="true"></i>Filter</button>@if($hasFilters)<a href="{{ route($pembayaranRoute.'.index') }}" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700 no-underline ring-1 ring-inset ring-red-100 hover:bg-red-100" aria-label="Reset filter" title="Reset filter"><i class="fas fa-xmark" aria-hidden="true"></i></a>@endif</div>
+        </form>
+
+        @if($pembayaranList->isEmpty())
+            <div class="px-5 py-14 text-center text-sm text-slate-500"><i class="fas fa-inbox mb-3 block text-4xl text-slate-300" aria-hidden="true"></i>Tidak ada pembayaran yang ditemukan.<p class="mt-1 text-xs">Coba ubah pencarian atau filter yang digunakan.</p></div>
+        @else
+            <div class="divide-y divide-slate-100 lg:hidden">
+                @foreach($pembayaranList as $pembayaran)
+                    <article id="m-{{ $loop->iteration }}" class="p-4">
+                        <div class="flex min-w-0 items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><i class="fas fa-receipt" aria-hidden="true"></i></span><div class="min-w-0 flex-1"><h3 class="break-words text-sm font-extrabold text-slate-900">{{ $pembayaran->siswa->nama_lengkap ?? '-' }}</h3><p class="mt-0.5 truncate font-mono text-[10px] font-bold text-brand-700">{{ $pembayaran->kode_pembayaran }}</p></div><x-payment-status-badge :payment="$pembayaran" class="shrink-0 text-[9px]" /></div>
+                        <dl class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-xs"><div><dt class="text-[9px] font-bold uppercase tracking-wide text-slate-400">Tagihan</dt><dd class="mt-1 break-words font-bold text-slate-700">{{ ucwords(str_replace('_', ' ', $pembayaran->tagihan->jenis_tagihan ?? '-')) }}</dd></div><div><dt class="text-[9px] font-bold uppercase tracking-wide text-slate-400">Kelas</dt><dd class="mt-1 whitespace-nowrap font-bold text-slate-700">{{ $pembayaran->siswa->kelas->nama_kelas ?? '-' }}</dd></div><div><dt class="text-[9px] font-bold uppercase tracking-wide text-slate-400">Jumlah</dt><dd class="mt-1 whitespace-nowrap font-extrabold text-slate-900">Rp {{ number_format($pembayaran->jumlah_bayar, 0, ',', '.') }}</dd></div><div><dt class="text-[9px] font-bold uppercase tracking-wide text-slate-400">Tanggal</dt><dd class="mt-1 whitespace-nowrap font-bold text-slate-700">{{ $pembayaran->tanggal_bayar?->format('d/m/Y') ?? '-' }}</dd></div></dl>
+                        <div class="mt-3 flex items-center justify-between gap-3"><x-payment-method-badge :payment="$pembayaran" />@if($pembayaran->order_id && $pembayaran->group_transactions_count > 1)<span class="text-[10px] font-bold text-violet-700" title="Transaksi gabungan"><i class="fas fa-layer-group mr-1" aria-hidden="true"></i>{{ $pembayaran->group_transactions_count }} tagihan</span>@endif<a href="{{ route($pembayaranRoute.'.show', $pembayaran->id) }}" class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-xs font-bold text-white no-underline hover:bg-brand-700"><i class="fas fa-eye" aria-hidden="true"></i>Detail</a></div>
+                    </article>
+                @endforeach
             </div>
-        </div>
-        <div class="col-md-4 mb-3">
-            <div class="stat-card bg-gradient-red shadow">
-                <div class="stat-content">
-                    <div class="stat-title">Pembayaran Ditolak</div>
-                    <div class="stat-number">{{ $stats['ditolak'] }}</div>
-                    <div class="stat-label-sub">Butuh Revisi Siswa</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-times-circle"></i></div>
-            </div>
-        </div>
-    </div>
 
-    {{-- Filter Section --}}
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 bg-white">
-            <h6 class="m-0 fw-bold text-primary"><i class="fas fa-filter me-2"></i>Filter Pencarian Pembayaran</h6>
-        </div>
-        <div class="card-body">
-            <form action="{{ route('admin.keuangan.pembayaran.index') }}" method="GET">
-                <div class="row">
-                    <div class="col-md-3 mb-2">
-                        <label class="small fw-bold">STATUS</label>
-                        <select name="status" class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                            <option value="">Semua Status</option>
-                            <option value="pending" {{ ($filters['status'] ?? '') == 'pending' ? 'selected' : '' }}>Pending</option>
-                            <option value="disetujui" {{ ($filters['status'] ?? '') == 'disetujui' ? 'selected' : '' }}>Disetujui</option>
-                            <option value="ditolak" {{ ($filters['status'] ?? '') == 'ditolak' ? 'selected' : '' }}>Ditolak</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3 mb-2">
-                        <label class="small fw-bold">METODE</label>
-                        <select name="metode" class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                            <option value="">Semua Metode</option>
-                            <option value="tunai" {{ ($filters['metode'] ?? '') == 'tunai' ? 'selected' : '' }}>Tunai</option>
-                            <option value="transfer" {{ ($filters['metode'] ?? '') == 'transfer' ? 'selected' : '' }}>Transfer</option>
-                            <option value="midtrans" {{ ($filters['metode'] ?? '') == 'midtrans' ? 'selected' : '' }}>Midtrans</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3 mb-2">
-                        <label class="small fw-bold">KELAS</label>
-                        <select name="kelas_id" class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                            <option value="">Semua Kelas</option>
-                            @foreach($kelasList as $kelas)
-                                <option value="{{ $kelas->id }}" {{ ($filters['kelas_id'] ?? '') == $kelas->id ? 'selected' : '' }}>
-                                    {{ $kelas->nama_kelas }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-3 mb-2">
-                        <label class="small fw-bold">CARI SISWA/KODE</label>
-                        <input type="text" name="search" class="form-control form-control-sm shadow-sm" placeholder="Nama/Kode..." value="{{ $filters['search'] ?? '' }}">
-                    </div>
-                    <div class="col-md-3 mb-2">
-                        <label class="small fw-bold">DARI TANGGAL</label>
-                        <input type="date" name="tanggal_dari" class="form-control form-control-sm shadow-sm" value="{{ $filters['tanggal_dari'] ?? '' }}">
-                    </div>
-                    <div class="col-md-3 mb-2">
-                        <label class="small fw-bold">SAMPAI TANGGAL</label>
-                        <input type="date" name="tanggal_sampai" class="form-control form-control-sm shadow-sm" value="{{ $filters['tanggal_sampai'] ?? '' }}">
-                    </div>
-                    <div class="col-md-6 mb-2 text-end align-self-end">
-                        <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm fw-bold">
-                            <i class="fas fa-search me-1"></i> Cari Transaksi
-                        </button>
-                        <a href="{{ route('admin.keuangan.pembayaran.index') }}" class="btn btn-light btn-sm border px-3 ms-2 fw-bold text-gray-800">
-                            <i class="fas fa-sync me-1"></i> Reset
-                        </a>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
+            <div class="hidden overflow-x-auto lg:block"><table class="w-full min-w-[1080px] table-fixed text-left text-xs">
+                <colgroup><col class="w-12"><col class="w-36"><col><col class="w-[14%]"><col class="w-32"><col class="w-40"><col class="w-28"><col class="w-32"><col class="w-[72px]"></colgroup>
+                <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3 text-center">No</th><th class="px-3 py-3">Kode</th><th class="px-3 py-3">Siswa</th><th class="px-3 py-3">Tagihan</th><th class="px-3 py-3 text-right">Jumlah</th><th class="px-3 py-3">Metode</th><th class="px-3 py-3">Tanggal</th><th class="px-3 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">@foreach($pembayaranList as $index => $pembayaran)<tr id="d-{{ $loop->iteration }}" class="hover:bg-slate-50/70">
+                    <td class="px-3 py-4 text-center tabular-nums text-slate-400">{{ $pembayaranList->firstItem() + $index }}</td>
+                    <td class="px-3 py-4"><code class="block truncate font-mono text-[11px] font-bold text-brand-700" title="{{ $pembayaran->kode_pembayaran }}">{{ $pembayaran->kode_pembayaran }}</code>@if($pembayaran->order_id && $pembayaran->group_transactions_count > 1)<span class="mt-1 inline-flex whitespace-nowrap rounded-full bg-violet-50 px-2 py-1 text-[9px] font-bold text-violet-700" title="Bagian dari transaksi gabungan"><i class="fas fa-layer-group mr-1" aria-hidden="true"></i>{{ $pembayaran->group_transactions_count }} tagihan</span>@endif</td>
+                    <td class="min-w-0 px-3 py-4"><p class="truncate text-sm font-bold text-slate-900" title="{{ $pembayaran->siswa->nama_lengkap ?? '-' }}">{{ $pembayaran->siswa->nama_lengkap ?? '-' }}</p><p class="mt-0.5 truncate text-[10px] font-bold uppercase tracking-wide text-slate-400">{{ $pembayaran->siswa->kelas->nama_kelas ?? '-' }}</p></td>
+                    <td class="px-3 py-4"><p class="line-clamp-2 font-semibold leading-5 text-slate-600" title="{{ ucwords(str_replace('_', ' ', $pembayaran->tagihan->jenis_tagihan ?? '-')) }}">{{ ucwords(str_replace('_', ' ', $pembayaran->tagihan->jenis_tagihan ?? '-')) }}</p></td>
+                    <td class="whitespace-nowrap px-3 py-4 text-right font-extrabold text-slate-900">Rp {{ number_format($pembayaran->jumlah_bayar, 0, ',', '.') }}</td>
+                    <td class="px-3 py-4"><x-payment-method-badge :payment="$pembayaran" /></td>
+                    <td class="whitespace-nowrap px-3 py-4 font-semibold text-slate-600">{{ $pembayaran->tanggal_bayar?->format('d/m/Y') ?? '-' }}</td>
+                    <td class="px-3 py-4"><x-payment-status-badge :payment="$pembayaran" /></td>
+                    <td class="px-4 py-4"><div class="flex justify-end"><x-cleanflow.table-action href="{{ route($pembayaranRoute.'.show', $pembayaran->id) }}" tone="view" icon="fas fa-eye" label="Detail pembayaran" /></div></td>
+                </tr>@endforeach</tbody>
+            </table></div>
 
-    {{-- Tabel Pembayaran --}}
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 bg-white">
-            <h6 class="m-0 fw-bold text-primary"><i class="fas fa-list me-2"></i>Rincian Transaksi Masuk</h6>
-        </div>
-        <div class="card-body p-0">
-            @if($pembayaranList->isEmpty())
-                <div class="text-center py-5 text-muted">
-                    <i class="fas fa-inbox fa-3x mb-3 opacity-25"></i>
-                    <p>Tidak ada data pembayaran yang ditemukan.</p>
-                </div>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead>
-                            <tr>
-                                <th class="text-center" width="50">NO</th>
-                                <th>KODE</th>
-                                <th>IDENTITAS SISWA</th>
-                                <th>JENIS TAGIHAN</th>
-                                <th class="text-end">JUMLAH</th>
-                                <th class="text-center">METODE</th>
-                                <th>TANGGAL</th>
-                                <th class="text-center">STATUS</th>
-                                <th class="text-center" width="80">AKSI</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($pembayaranList as $index => $pembayaran)
-                                <tr>
-                                    <td class="text-center align-middle fw-bold text-gray-600">{{ $pembayaranList->firstItem() + $index }}</td>
-                                    <td class="align-middle"><code class="fw-bold text-primary small">{{ $pembayaran->kode_pembayaran }}</code></td>
-                                    <td class="align-middle">
-                                        <div class="fw-bold text-gray-900">{{ $pembayaran->siswa->nama_lengkap ?? '-' }}</div>
-                                        <small class="text-muted fw-bold text-uppercase">{{ $pembayaran->siswa->kelas->nama_kelas ?? '-' }}</small>
-                                    </td>
-                                    <td class="align-middle small fw-bold text-muted">
-                                        {{ ucwords(str_replace('_', ' ', $pembayaran->tagihan->jenis_tagihan ?? '-')) }}
-                                    </td>
-                                    <td class="align-middle currency-font text-dark text-end">
-                                        Rp {{ number_format($pembayaran->jumlah_bayar, 0, ',', '.') }}
-                                    </td>
-                                    <td class="align-middle text-center">
-                                        @if($pembayaran->metode_pembayaran === 'tunai')
-                                            <span class="badge bg-primary badge-custom shadow-sm">TUNAI</span>
-                                        @elseif($pembayaran->metode_pembayaran === 'transfer')
-                                            <span class="badge bg-success badge-custom shadow-sm">TRANSFER</span>
-                                        @else
-                                            <span class="badge bg-info badge-custom shadow-sm">MIDTRANS</span>
-                                        @endif
-                                    </td>
-                                    <td class="align-middle small fw-bold">{{ $pembayaran->tanggal_bayar ? $pembayaran->tanggal_bayar->format('d/m/Y') : '-' }}</td>
-                                    <td class="align-middle text-center">
-                                        @if($pembayaran->status_validasi === 'pending')
-                                            <span class="badge bg-warning badge-custom text-white shadow-sm"><i class="fas fa-clock me-1"></i> PENDING</span>
-                                        @elseif($pembayaran->status_validasi === 'disetujui')
-                                            <span class="badge bg-success badge-custom shadow-sm"><i class="fas fa-check-circle me-1"></i> DISETUJUI</span>
-                                        @else
-                                            <span class="badge bg-danger badge-custom shadow-sm"><i class="fas fa-times-circle me-1"></i> DITOLAK</span>
-                                        @endif
-                                    </td>
-                                    <td class="text-center align-middle">
-                                        <a href="{{ route('admin.keuangan.pembayaran.show', $pembayaran->id) }}" class="btn btn-info btn-sm rounded-circle shadow-sm" title="Validasi / Detail">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                <div class="card-footer bg-light py-3 border-top">
-                    <div class="d-flex justify-content-center">
-                        {{ $pembayaranList->withQueryString()->links() }}
-                    </div>
-                </div>
-            @endif
-        </div>
-    </div>
-
-</div>
+            <x-cleanflow.muat-lagi :items="$pembayaranList" />
+        @endif
+    </section>
 </div>
 @endsection

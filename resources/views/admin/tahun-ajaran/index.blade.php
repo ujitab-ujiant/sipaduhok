@@ -1,259 +1,191 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Manajemen Tahun Ajaran')
+@section('page-title', 'Tahun Ajaran')
+@section('page-subtitle', 'Kelola periode akademik dan status aktif')
 
-@section('page-title', 'Manajemen Tahun Ajaran')
-@section('page-subtitle', 'Kelola data tahun ajaran dan periode akademik aktif')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
 
 @section('content')
-<div class="container-fluid px-0">
-
-    {{-- 1. RINGKASAN STATISTIK (DITAMBAHKAN UNTUK MEMPERCANTIK) --}}
-    <div class="row">
-        <div class="col-xl-4 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Periode</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $tahunAjarans->total() }}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-calendar fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
+<div class="min-w-0 w-full space-y-5">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-3" aria-label="Ringkasan tahun ajaran">
+        <article class="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:gap-4 sm:p-5">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 sm:h-12 sm:w-12">
+                <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+            </span>
+            <div class="min-w-0">
+                <p class="text-xl font-extrabold leading-none text-slate-900 sm:text-2xl">{{ $tahunAjarans->total() }}</p>
+                <p class="mt-1.5 break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500 sm:text-xs">Total Periode</p>
             </div>
-        </div>
+        </article>
 
-        <div class="col-xl-4 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Status Aktif</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">
-                                {{ $tahunAjarans->where('is_active', 1)->count() }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-check-circle fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
+        <article class="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:gap-4 sm:p-5">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 sm:h-12 sm:w-12">
+                <i class="fas fa-check-circle" aria-hidden="true"></i>
+            </span>
+            <div class="min-w-0">
+                <p class="text-xl font-extrabold leading-none text-slate-900 sm:text-2xl">{{ $tahunAjarans->where('is_active', 1)->count() }}</p>
+                <p class="mt-1.5 break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500 sm:text-xs">Periode Aktif</p>
             </div>
-        </div>
+        </article>
 
-        <div class="col-xl-4 col-md-12 mb-4">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Tahun Ajaran Saat Ini</div>
-                            <div class="h6 mb-0 font-weight-bold text-gray-800">
-                                {{ $tahunAjarans->where('is_active', 1)->first()->nama_tahun_ajaran ?? 'Tidak ada yang aktif' }}
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-clock fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
+        <article class="col-span-2 flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-1 sm:gap-4 sm:p-5">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 sm:h-12 sm:w-12">
+                <i class="fas fa-clock" aria-hidden="true"></i>
+            </span>
+            <div class="min-w-0">
+                <p class="truncate text-base font-extrabold leading-tight text-slate-900 sm:text-lg" title="{{ $tahunAjarans->where('is_active', 1)->first()->nama_tahun_ajaran ?? 'Tidak ada' }}">
+                    {{ $tahunAjarans->where('is_active', 1)->first()->nama_tahun_ajaran ?? 'Tidak ada' }}
+                </p>
+                <p class="mt-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 sm:text-xs">Tahun Berjalan</p>
             </div>
-        </div>
-    </div>
+        </article>
+    </section>
 
-    {{-- 2. FILTER CARD --}}
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 bg-light">
-            <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-filter mr-1"></i> Filter Status</h6>
-        </div>
-        <div class="card-body">
-            <form action="{{ route('admin.tahun-ajaran.index') }}" method="GET">
-                <div class="row align-items-end">
-                    <div class="col-md-9 mb-2">
-                        <label class="small font-weight-bold text-dark">STATUS TAHUN AJARAN</label>
-                        <select class="form-control shadow-sm border-left-primary" name="status">
-                            <option value="">Semua Status</option>
-                            <option value="1" {{ request('status') == '1' ? 'selected' : '' }}>Aktif</option>
-                            <option value="0" {{ request('status') === '0' ? 'selected' : '' }}>Tidak Aktif</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3 mb-2">
-                        <button type="submit" class="btn btn-primary btn-block shadow-sm">
-                            <i class="fas fa-search mr-1"></i> Terapkan
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- 3. FILTER INFO BADGE --}}
     @if(request('status') !== null)
-        <div class="alert alert-info shadow-sm d-flex justify-content-between align-items-center border-left-info">
-            <div>
-                <i class="fas fa-info-circle mr-2"></i>
-                <strong>Filter Aktif:</strong> Status {{ request('status') == '1' ? 'Aktif' : 'Tidak Aktif' }}
-                <span class="badge badge-light ml-2">{{ $tahunAjarans->total() }} data</span>
+        <section class="flex flex-col gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex min-w-0 items-center gap-2">
+                <i class="fas fa-filter shrink-0 text-blue-600" aria-hidden="true"></i>
+                <p class="min-w-0">
+                    Status: <strong>{{ request('status') == '1' ? 'Aktif' : 'Tidak Aktif' }}</strong>
+                    <span class="ml-1 inline-flex rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">{{ $tahunAjarans->total() }} data</span>
+                </p>
             </div>
-            <a href="{{ route('admin.tahun-ajaran.index') }}" class="btn btn-sm btn-light text-primary font-weight-bold">
-                <i class="fas fa-times mr-1"></i> Hapus Filter
+            <a href="{{ route('admin.tahun-ajaran.index') }}" class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-white px-3 text-xs font-bold text-blue-700 no-underline ring-1 ring-blue-200 hover:bg-blue-100">
+                <i class="fas fa-times" aria-hidden="true"></i> Reset filter
             </a>
-        </div>
+        </section>
     @endif
 
-    {{-- 4. DATA TABLE CARD --}}
-    <div class="card shadow mb-4">
-        <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between bg-white">
-            <h6 class="m-0 font-weight-bold text-primary">Daftar Tahun Ajaran</h6>
-            <a href="{{ route('admin.tahun-ajaran.create') }}" class="btn btn-primary btn-sm shadow-sm font-weight-bold">
-                <i class="fas fa-plus-circle mr-1"></i> Tambah Tahun Ajaran
-            </a>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead class="bg-light text-primary small font-weight-bold">
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <div class="min-w-0">
+                <h2 class="flex items-center gap-2 text-base font-extrabold text-slate-900 sm:text-lg">
+                    <i class="fas fa-list text-brand-600" aria-hidden="true"></i>
+                    Daftar Tahun Ajaran
+                </h2>
+                <p class="mt-1 text-xs text-slate-500">Periode terbaru dan status penggunaannya.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <form action="{{ route('admin.tahun-ajaran.index') }}" method="GET" class="min-w-0 flex-1 sm:flex-none">
+                    <label for="status-filter" class="sr-only">Filter status</label>
+                    <select id="status-filter" name="status" data-auto-submit class="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 sm:w-40">
+                        <option value="">Semua Status</option>
+                        <option value="1" {{ request('status') == '1' ? 'selected' : '' }}>Hanya Aktif</option>
+                        <option value="0" {{ request('status') === '0' ? 'selected' : '' }}>Tidak Aktif</option>
+                    </select>
+                </form>
+                <a href="{{ route('admin.tahun-ajaran.create') }}" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 text-xs font-bold text-white no-underline shadow-sm hover:bg-brand-700 sm:px-4">
+                    <i class="fas fa-plus" aria-hidden="true"></i>
+                    <span class="hidden sm:inline">Tahun Ajaran</span>
+                    <span class="sm:hidden">Tambah</span>
+                </a>
+            </div>
+        </header>
+
+        @forelse($tahunAjarans as $index => $ta)
+            @if($loop->first)
+                <div class="divide-y divide-slate-100 md:hidden">
+            @endif
+            <article id="m-{{ $loop->iteration }}" class="p-4">
+                <div class="flex min-w-0 items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h3 class="truncate text-sm font-extrabold text-slate-900">{{ $ta->nama_tahun_ajaran }}</h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-500">
+                            <i class="far fa-calendar-alt mr-1" aria-hidden="true"></i>
+                            {{ \Carbon\Carbon::parse($ta->tanggal_mulai)->format('d M Y') }}–{{ \Carbon\Carbon::parse($ta->tanggal_selesai)->format('d M Y') }}
+                        </p>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold {{ $ta->is_active ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200' }}">
+                        <i class="fas {{ $ta->is_active ? 'fa-check-circle' : 'fa-power-off' }}" aria-hidden="true"></i>
+                        {{ $ta->is_active ? 'Aktif' : 'Nonaktif' }}
+                    </span>
+                </div>
+                <div class="mt-4 grid grid-cols-2 gap-2">
+                    <a href="{{ route('admin.tahun-ajaran.show', $ta->id) }}" class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-blue-50 px-3 text-xs font-bold text-blue-700 no-underline hover:bg-blue-100">
+                        <i class="fas fa-eye" aria-hidden="true"></i> Detail
+                    </a>
+                    <a href="{{ route('admin.tahun-ajaran.edit', $ta->id) }}" class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-amber-50 px-3 text-xs font-bold text-amber-700 no-underline hover:bg-amber-100">
+                        <i class="fas fa-edit" aria-hidden="true"></i> Edit
+                    </a>
+                    @if(!$ta->is_active)
+                        <form action="{{ route('admin.tahun-ajaran.activate', $ta->id) }}" method="POST" data-confirm data-confirm-title="Aktifkan tahun ajaran?" data-confirm-message="{{ $ta->nama_tahun_ajaran }} akan menjadi periode aktif dan periode lain otomatis dinonaktifkan." data-confirm-text="Ya, aktifkan" data-confirm-danger="false">
+                            @csrf
+                            <button type="submit" class="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-emerald-50 px-3 text-xs font-bold text-emerald-700 hover:bg-emerald-100">
+                                <i class="fas fa-power-off" aria-hidden="true"></i> Aktifkan
+                            </button>
+                        </form>
+                    @endif
+                    <form action="{{ route('admin.tahun-ajaran.destroy', $ta->id) }}" method="POST" data-confirm data-confirm-title="Hapus tahun ajaran?" data-confirm-message="{{ $ta->nama_tahun_ajaran }} akan dihapus permanen." data-confirm-text="Ya, hapus periode">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-red-50 px-3 text-xs font-bold text-red-700 hover:bg-red-100">
+                            <i class="fas fa-trash" aria-hidden="true"></i> Hapus
+                        </button>
+                    </form>
+                </div>
+            </article>
+            @if($loop->last)
+                </div>
+            @endif
+        @empty
+            <div class="px-5 py-14 text-center">
+                <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-xl text-slate-400"><i class="fas fa-calendar-times" aria-hidden="true"></i></span>
+                <h3 class="mt-4 text-sm font-extrabold text-slate-800">Belum ada tahun ajaran</h3>
+                <p class="mt-1 text-xs text-slate-500">Tambahkan periode akademik pertama untuk memulai.</p>
+            </div>
+        @endforelse
+
+        @if($tahunAjarans->isNotEmpty())
+            <div class="hidden overflow-x-auto md:block">
+                <table class="w-full min-w-[760px] border-collapse text-left text-sm">
+                    <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                         <tr>
-                            <th class="text-center" width="50">NO</th>
-                            <th>TAHUN AJARAN</th>
-                            <th class="text-center">TANGGAL MULAI</th>
-                            <th class="text-center">TANGGAL SELESAI</th>
-                            <th class="text-center">STATUS</th>
-                            <th class="text-center" width="180">AKSI</th>
+                            <th class="px-5 py-3 text-center">No</th>
+                            <th class="px-5 py-3">Tahun Ajaran</th>
+                            <th class="px-5 py-3">Periode</th>
+                            <th class="px-5 py-3 text-center">Status</th>
+                            <th class="px-5 py-3 text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        @forelse($tahunAjarans as $index => $tahunAjaran)
-                        <tr>
-                            <td class="text-center align-middle font-weight-bold">{{ $tahunAjarans->firstItem() + $index }}</td>
-                            <td class="align-middle text-dark font-weight-bold">{{ $tahunAjaran->nama_tahun_ajaran }}</td>
-                            <td class="text-center align-middle small">{{ \Carbon\Carbon::parse($tahunAjaran->tanggal_mulai)->format('d M Y') }}</td>
-                            <td class="text-center align-middle small">{{ \Carbon\Carbon::parse($tahunAjaran->tanggal_selesai)->format('d M Y') }}</td>
-                            <td class="text-center align-middle">
-                                @if($tahunAjaran->is_active)
-                                    <span class="badge badge-success px-3 py-2 shadow-sm">
-                                        <i class="fas fa-check-circle mr-1"></i> AKTIF
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach($tahunAjarans as $index => $ta)
+                            <tr id="d-{{ $loop->iteration }}" class="hover:bg-slate-50/80">
+                                <td class="px-5 py-4 text-center text-xs text-slate-500">{{ $tahunAjarans->firstItem() + $index }}</td>
+                                <td class="px-5 py-4 font-bold text-slate-900">{{ $ta->nama_tahun_ajaran }}</td>
+                                <td class="whitespace-nowrap px-5 py-4 text-xs text-slate-600">
+                                    {{ \Carbon\Carbon::parse($ta->tanggal_mulai)->format('d M Y') }}–{{ \Carbon\Carbon::parse($ta->tanggal_selesai)->format('d M Y') }}
+                                </td>
+                                <td class="px-5 py-4 text-center">
+                                    <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold {{ $ta->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">
+                                        <i class="fas {{ $ta->is_active ? 'fa-check-circle' : 'fa-power-off' }}" aria-hidden="true"></i>
+                                        {{ $ta->is_active ? 'Aktif' : 'Nonaktif' }}
                                     </span>
-                                @else
-                                    <span class="badge badge-secondary px-3 py-2">
-                                        <i class="fas fa-times-circle mr-1"></i> TIDAK AKTIF
-                                    </span>
-                                @endif
-                            </td>
-                            <td class="text-center align-middle">
-                                <div class="btn-group shadow-sm">
-                                    <a href="{{ route('admin.tahun-ajaran.show', $tahunAjaran->id) }}" class="btn btn-info btn-sm" title="Detail"><i class="fas fa-eye"></i></a>
-                                    <a href="{{ route('admin.tahun-ajaran.edit', $tahunAjaran->id) }}" class="btn btn-warning btn-sm" title="Edit"><i class="fas fa-edit"></i></a>
-                                    
-                                    @if(!$tahunAjaran->is_active)
-                                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#activateModal{{ $tahunAjaran->id }}" title="Aktifkan">
-                                        <i class="fas fa-power-off"></i>
-                                    </button>
-                                    @endif
-
-                                    <button type="button" class="btn btn-danger btn-sm" onclick="confirmDelete({{ $tahunAjaran->id }}, '{{ addslashes($tahunAjaran->nama_tahun_ajaran) }}')" title="Hapus">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                        @empty
-                        <tr>
-                            <td colspan="6" class="text-center py-5">
-                                <i class="fas fa-calendar-alt fa-3x text-gray-200 mb-3"></i>
-                                <h6 class="text-gray-500">Data tahun ajaran belum tersedia</h6>
-                            </td>
-                        </tr>
-                        @endforelse
+                                </td>
+                                <td class="px-5 py-4">
+                                    <div class="flex justify-end gap-1.5">
+                                        <x-cleanflow.table-action href="{{ route('admin.tahun-ajaran.show', $ta->id) }}" tone="view" icon="fas fa-eye" label="Detail {{ $ta->nama_tahun_ajaran }}" />
+                                        <x-cleanflow.table-action href="{{ route('admin.tahun-ajaran.edit', $ta->id) }}" tone="edit" icon="fas fa-edit" label="Edit {{ $ta->nama_tahun_ajaran }}" />
+                                        @if(!$ta->is_active)
+                                            <form action="{{ route('admin.tahun-ajaran.activate', $ta->id) }}" method="POST" data-confirm data-confirm-title="Aktifkan tahun ajaran?" data-confirm-message="{{ $ta->nama_tahun_ajaran }} akan menjadi periode aktif dan periode lain otomatis dinonaktifkan." data-confirm-text="Ya, aktifkan" data-confirm-danger="false">
+                                                @csrf
+                                                <x-cleanflow.table-action type="submit" tone="success" icon="fas fa-power-off" label="Aktifkan {{ $ta->nama_tahun_ajaran }}" />
+                                            </form>
+                                        @endif
+                                        <form action="{{ route('admin.tahun-ajaran.destroy', $ta->id) }}" method="POST" data-confirm data-confirm-title="Hapus tahun ajaran?" data-confirm-message="{{ $ta->nama_tahun_ajaran }} akan dihapus permanen." data-confirm-text="Ya, hapus periode">
+                                            @csrf
+                                            @method('DELETE')
+                                            <x-cleanflow.table-action type="submit" tone="delete" icon="fas fa-trash" label="Hapus {{ $ta->nama_tahun_ajaran }}" />
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
                     </tbody>
                 </table>
             </div>
-        </div>
-        @if($tahunAjarans->hasPages())
-        <div class="card-footer bg-white border-top py-3">
-            <div class="d-flex justify-content-center">
-                {{ $tahunAjarans->appends(request()->query())->links() }}
-            </div>
-        </div>
         @endif
-    </div>
+
+        <x-cleanflow.muat-lagi :items="$tahunAjarans" />
+    </section>
 </div>
-
-{{-- 5. MODALS SECTION --}}
-@foreach($tahunAjarans as $tahunAjaran)
-    {{-- Activate Modal --}}
-    @if(!$tahunAjaran->is_active)
-    <div class="modal fade" id="activateModal{{ $tahunAjaran->id }}" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title fw-bold"><i class="fas fa-check-circle me-2"></i>Aktifkan Tahun Ajaran</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body text-center py-4">
-                    <p class="mb-1">Anda akan mengaktifkan tahun ajaran:</p>
-                    <h5 class="fw-bold text-dark">{{ $tahunAjaran->nama_tahun_ajaran }}</h5>
-                    <div class="alert alert-warning small mt-3 mb-0">
-                        <i class="fas fa-exclamation-triangle me-1"></i>
-                        <strong>Penting:</strong> Tahun ajaran aktif lainnya akan dinonaktifkan secara otomatis.
-                    </div>
-                </div>
-                <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                    <form action="{{ route('admin.tahun-ajaran.activate', $tahunAjaran->id) }}" method="POST" style="display: inline;">
-                        @csrf
-                        <button type="submit" class="btn btn-success btn-sm px-4 shadow">Ya, Aktifkan</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-    @endif
-@endforeach
-
-{{-- Delete Modal (Single Reusable) --}}
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title fw-bold"><i class="fas fa-exclamation-triangle me-2"></i>Konfirmasi Hapus</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body text-center py-4">
-                <p class="mb-1">Apakah Anda yakin ingin menghapus tahun ajaran:</p>
-                <h5 class="fw-bold text-danger" id="deleteTahunAjaranName"></h5>
-                <p class="text-muted small mt-2">Data yang sudah dihapus tidak dapat dikembalikan.</p>
-            </div>
-            <div class="modal-footer bg-light">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-                <form id="deleteForm" method="POST" style="display: inline;">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger btn-sm px-4 shadow">Ya, Hapus Permanen</button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-function confirmDelete(id, name) {
-    // Set the tahun ajaran name in the modal
-    document.getElementById('deleteTahunAjaranName').textContent = name;
-
-    // Set the form action URL
-    const form = document.getElementById('deleteForm');
-    form.action = "{{ route('admin.tahun-ajaran.index') }}/" + id;
-
-    // Show the modal using Bootstrap 5 API
-    const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
-    modal.show();
-}
-</script>
 @endsection

@@ -1,518 +1,127 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Validasi Akses')
 @section('page-title', 'Validasi Akses Ujian & Rapor')
-@section('page-subtitle', 'Validasi akses berdasarkan status pembayaran siswa')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-    <style>
-        .stat-card {
-            padding: 24px;
-            border-radius: 12px;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-            transition: transform 0.2s;
-            height: 100%;
-            color: white;
-            border: none;
-        }
-
-        .stat-card:hover {
-            transform: translateY(-5px);
-        }
-
-        .stat-content {
-            position: relative;
-            z-index: 2;
-        }
-
-        .stat-title {
-            font-size: 12px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            opacity: 0.9;
-            margin-bottom: 8px;
-        }
-
-        .stat-number {
-            font-size: 28px;
-            font-weight: 700;
-            margin-bottom: 4px;
-            line-height: 1.2;
-        }
-
-        .stat-label-sub {
-            font-size: 13px;
-            opacity: 0.8;
-        }
-
-        .stat-icon-bg {
-            position: absolute;
-            right: 15px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 60px;
-            opacity: 0.15;
-            z-index: 1;
-        }
-
-        .bg-gradient-blue {
-            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-        }
-
-        .bg-gradient-green {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-        }
-
-        .bg-gradient-purple {
-            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-        }
-
-        .bg-gradient-orange {
-            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-        }
-
-        .table thead th {
-            background: #f8f9fc;
-            color: #4e73df;
-            font-weight: 700;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border-bottom: 2px solid #e3e6f0;
-            text-align: center;
-        }
-
-        .badge-status {
-            padding: 6px 12px;
-            border-radius: 50px;
-            font-weight: 700;
-            font-size: 11px;
-        }
-
-        .currency-font {
-            font-family: 'Nunito', sans-serif;
-            font-weight: 700;
-        }
-    </style>
-@endsection
+@section('page-subtitle', 'Kendalikan akses berdasarkan pembayaran dan persetujuan Ketua PKBM')
 
 @section('content')
-    <div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-        <div class="container-fluid px-0">
+@php
+    $hasActiveFilter = request()->hasAny(['search', 'cabang_id', 'jenjang', 'kelas_id', 'status_ujian', 'status_rapor']);
+    $quickClasses = $quickKelasList ?? $kelasList;
+    $studentIds = $siswa->getCollection()->map(fn ($student) => (string) $student->id)->values();
+    $raporEligibleIds = $siswa->getCollection()->filter(fn ($student) => $student->validasi_rapor_ketua)->map(fn ($student) => (string) $student->id)->values();
+    $inputClass = 'h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-700 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
+    $isBendahara = request()->routeIs('bendahara.*');
+    $routePrefix = $isBendahara ? 'bendahara.validasi-akses' : 'admin.keuangan.validasi-akses';
+    $tagihanRoutePrefix = $isBendahara ? 'bendahara.tagihan' : 'admin.keuangan.tagihan';
+@endphp
 
-            {{-- STATISTIK --}}
-            <div class="row mb-4">
-                <div class="col-xl-3 col-md-6 mb-3">
-                    <div class="stat-card bg-gradient-blue">
-                        <div class="stat-content">
-                            <div class="stat-title">Total Siswa Aktif</div>
-                            <div class="stat-number">{{ $totalSiswa }}</div>
-                            <div class="stat-label-sub">Siswa Terdaftar</div>
-                        </div>
-                        <div class="stat-icon-bg"><i class="fas fa-user-graduate"></i></div>
-                    </div>
-                </div>
-                <div class="col-xl-3 col-md-6 mb-3">
-                    <div class="stat-card bg-gradient-green">
-                        <div class="stat-content">
-                            <div class="stat-title">Akses Ujian Valid</div>
-                            <div class="stat-number">{{ $validasiUjian }}</div>
-                            <div class="stat-label-sub">Sudah Divalidasi</div>
-                        </div>
-                        <div class="stat-icon-bg"><i class="fas fa-file-signature"></i></div>
-                    </div>
-                </div>
-                <div class="col-xl-3 col-md-6 mb-3">
-                    <div class="stat-card bg-gradient-purple">
-                        <div class="stat-content">
-                            <div class="stat-title">Akses Rapor Valid</div>
-                            <div class="stat-number">{{ $validasiRapor }}</div>
-                            <div class="stat-label-sub">Sudah Divalidasi</div>
-                        </div>
-                        <div class="stat-icon-bg"><i class="fas fa-file-invoice"></i></div>
-                    </div>
-                </div>
-                <div class="col-xl-3 col-md-6 mb-3">
-                    <div class="stat-card bg-gradient-orange">
-                        <div class="stat-content">
-                            <div class="stat-title">Belum Divalidasi</div>
-                            <div class="stat-number">{{ $belumValidasi }}</div>
-                            <div class="stat-label-sub">Menunggu Antrean</div>
-                        </div>
-                        <div class="stat-icon-bg"><i class="fas fa-hourglass-half"></i></div>
-                    </div>
-                </div>
-            </div>
+<div class="min-w-0 w-full space-y-5" data-validasi-akses x-data="{
+    selected: [],
+    allIds: @js($studentIds),
+    raporEligible: @js($raporEligibleIds),
+    toggleAll() { this.selected = this.selected.length === this.allIds.length ? [] : [...this.allIds]; },
+    selectedEligible() { return this.selected.filter(id => this.raporEligible.includes(id)); },
+    async runBulk(type) {
+        if (!this.selected.length) {
+            await Swal.fire({ icon: 'info', title: 'Pilih siswa dahulu', text: 'Pilih minimal satu siswa untuk melanjutkan.', confirmButtonColor: '#285dcc' });
+            return;
+        }
+        const eligible = type === 'rapor' ? this.selectedEligible() : this.selected;
+        if (!eligible.length) {
+            await Swal.fire({ icon: 'warning', title: 'Belum dapat divalidasi', text: 'Siswa yang dipilih belum mendapat persetujuan rapor dari Ketua PKBM.', confirmButtonColor: '#285dcc' });
+            return;
+        }
+        const skipped = this.selected.length - eligible.length;
+        const result = await Swal.fire({ icon: 'question', title: `Validasi akses ${type}?`, text: `${eligible.length} siswa akan divalidasi${skipped ? `; ${skipped} siswa yang belum disetujui Ketua akan dilewati` : ''}.`, showCancelButton: true, confirmButtonText: 'Ya, validasi', cancelButtonText: 'Batal', confirmButtonColor: '#285dcc', reverseButtons: true });
+        if (result.isConfirmed) {
+            this.$refs.bulkType.value = type;
+            this.$nextTick(() => this.$refs.bulkForm.requestSubmit());
+        }
+    },
+    async openDispensasi() {
+        if (!this.selected.length) {
+            await Swal.fire({ icon: 'info', title: 'Pilih siswa dahulu', text: 'Centang siswa yang akan diajukan dispensasi.', confirmButtonColor: '#285dcc' });
+            return;
+        }
+        this.$refs.dispensasiDialog.showModal();
+    }
+}">
 
-            {{-- FILTER & MASS ACTIONS --}}
-            <div class="card shadow mb-4">
-                <div class="card-body">
-                    <div class="row align-items-end">
-                        <div class="col-lg-8">
-                            <form action="{{ route('admin.keuangan.validasi-akses.index') }}" method="GET" class="row">
-                                <div class="col-md-4 mb-2">
-                                    <label class="form-label small fw-bold">KELAS</label>
-                                    <select name="kelas_id"
-                                        class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                                        <option value="">Semua Kelas</option>
-                                        @foreach($kelasList as $kelas)
-                                            <option value="{{ $kelas->id }}" {{ request('kelas_id') == $kelas->id ? 'selected' : '' }}>{{ $kelas->nama_kelas }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="col-md-4 mb-2">
-                                    <label class="form-label small fw-bold">STATUS</label>
-                                    <select name="status"
-                                        class="form-select form-select-sm border-start border-primary border-3 shadow-sm">
-                                        <option value="">Semua Status</option>
-                                        <option value="ujian_valid" {{ request('status') == 'ujian_valid' ? 'selected' : '' }}>Ujian Valid</option>
-                                        <option value="ujian_belum" {{ request('status') == 'ujian_belum' ? 'selected' : '' }}>Ujian Belum</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-4 mb-2">
-                                    <label class="form-label small fw-bold">PENCARIAN</label>
-                                    <div class="input-group input-group-sm">
-                                        <input type="text" name="search" class="form-control shadow-sm"
-                                            placeholder="Nama/NISN..." value="{{ request('search') }}">
-                                        <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i></button>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
-                        <div class="col-lg-4 mb-2 text-end">
-                            <button type="button" class="btn btn-success btn-sm shadow-sm fw-bold"
-                                onclick="bulkValidasiUjian()">
-                                <i class="fas fa-check-double me-1"></i> Validasi Ujian
-                            </button>
-                            <button type="button" class="btn btn-info btn-sm shadow-sm fw-bold ms-1"
-                                onclick="bulkValidasiRapor()">
-                                <i class="fas fa-check-double me-1"></i> Validasi Rapor
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <section class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        @foreach([
+            ['Total siswa', $totalSiswa, 'Siswa aktif terdaftar', 'fa-user-graduate', 'bg-brand-50 text-brand-600'],
+            ['Ujian valid', $validasiUjian, 'Akses telah divalidasi', 'fa-file-signature', 'bg-emerald-50 text-emerald-600'],
+            ['Rapor valid', $validasiRapor, 'Akses telah divalidasi', 'fa-file-invoice', 'bg-violet-50 text-violet-600'],
+            ['Belum validasi', $belumValidasi, 'Masih dalam antrean', 'fa-hourglass-half', 'bg-amber-50 text-amber-600'],
+        ] as [$label, $value, $description, $icon, $tone])
+            <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"><div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:items-start sm:justify-between sm:gap-x-2"><div class="contents sm:block sm:min-w-0"><p class="break-words leading-tight text-xl font-extrabold text-slate-950">{{ $value }}</p><p class="col-span-2 mt-1 break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500">{{ $label }}</p></div><span class="col-start-2 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $tone }}"><i class="fas {{ $icon }}" aria-hidden="true"></i></span></div><p class="mt-3 break-words leading-tight border-t border-slate-100 pt-3 text-[11px] text-slate-500">{{ $description }}</p></article>
+        @endforeach
+    </section>
 
-            {{-- TABEL SISWA --}}
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 bg-white">
-                    <h6 class="m-0 fw-bold text-primary"><i class="fas fa-user-shield me-2"></i>Daftar Kendali Akses Siswa
-                    </h6>
-                </div>
-                <div class="card-body p-0">
-                    <form id="bulk-form" action="{{ route('admin.keuangan.validasi-akses.bulk-validasi-selected') }}"
-                        method="POST">
-                        @csrf
-                        <input type="hidden" name="action" id="bulk-action" value="">
+    <section class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 p-4 sm:p-5"><h2 class="flex items-center gap-2 text-base font-extrabold text-slate-950"><i class="fas fa-user-shield text-brand-600" aria-hidden="true"></i>Daftar kendali akses siswa</h2><p class="mt-1 text-xs leading-5 text-slate-500">Cari siswa, pilih akses yang perlu dibuka, atau ajukan dispensasi kepada Ketua PKBM.</p></header>
 
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th width="40"><input type="checkbox" id="select-all" onclick="toggleSelectAll()">
-                                        </th>
-                                        <th width="50">NO</th>
-                                        <th class="text-start">IDENTITAS SISWA</th>
-                                        <th>KELAS</th>
-                                        <th>TAGIHAN</th>
-                                        <th>SISA</th>
-                                        <th>AKSES UJIAN</th>
-                                        <th>AKSES RAPOR</th>
-                                        <th>AKSI</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($siswa as $index => $s)
-                                        <tr>
-                                            <td class="text-center align-middle"><input type="checkbox" name="siswa_ids[]"
-                                                    value="{{ $s->id }}" class="siswa-checkbox form-check-input"></td>
-                                            <td class="text-center align-middle fw-bold text-gray-600">
-                                                {{ $siswa->firstItem() + $index }}</td>
-                                            <td class="align-middle text-start">
-                                                <div class="fw-bold text-gray-900">{{ $s->nama_lengkap }}</div>
-                                                <small class="text-muted fw-bold">{{ $s->nisn }} |
-                                                    {{ $s->cabang->nama_cabang ?? '-' }}</small>
-                                            </td>
-                                            <td class="text-center align-middle fw-bold text-primary small">
-                                                {{ $s->kelas->nama_kelas ?? '-' }}</td>
-                                            <td class="align-middle currency-font">Rp
-                                                {{ number_format($s->total_tagihan, 0, ',', '.') }}</td>
-                                            <td
-                                                class="align-middle currency-font {{ $s->sisa_tagihan > 0 ? 'text-danger' : 'text-success' }}">
-                                                Rp {{ number_format($s->sisa_tagihan, 0, ',', '.') }}
-                                            </td>
-                                            <td class="text-center align-middle">
-                                                @if($s->validasi_ujian_bendahara)
-                                                    <span class="badge bg-success badge-status shadow-sm"><i
-                                                            class="fas fa-check-circle"></i> VALID</span>
-                                                    <div class="text-xs text-muted mt-1">
-                                                        {{ \Carbon\Carbon::parse($s->tanggal_validasi_ujian_bendahara)->format('d/m/Y') }}
-                                                    </div>
-                                                @else
-                                                    <span class="badge bg-warning badge-status text-white shadow-sm">⏳ BELUM</span>
-                                                @endif
-                                            </td>
-                                            <td class="text-center align-middle">
-                                                @if($s->validasi_rapor_bendahara)
-                                                    <span class="badge bg-success badge-status shadow-sm"><i
-                                                            class="fas fa-check-circle"></i> VALID</span>
-                                                    <div class="text-xs text-muted mt-1">
-                                                        {{ \Carbon\Carbon::parse($s->tanggal_validasi_rapor_bendahara)->format('d/m/Y') }}
-                                                    </div>
-                                                @else
-                                                    <span class="badge bg-warning badge-status text-white shadow-sm">⏳ BELUM</span>
-                                                @endif
-                                            </td>
-                                            <td class="text-center align-middle">
-                                                <div class="btn-group gap-1">
-                                                    @if(!$s->validasi_ujian_bendahara)
-                                                        <button form="none"
-                                                            onclick="confirmAction('{{ route('admin.keuangan.validasi-akses.validasi-ujian', $s->id) }}', 'Validasi ujian {{ $s->nama_lengkap }}?')"
-                                                            class="btn btn-sm btn-success rounded-circle" title="Validasi Ujian"><i
-                                                                class="fas fa-check"></i></button>
-                                                    @else
-                                                        <button form="none"
-                                                            onclick="confirmAction('{{ route('admin.keuangan.validasi-akses.batalkan-ujian', $s->id) }}', 'Batalkan validasi ujian?')"
-                                                            class="btn btn-sm btn-outline-danger rounded-circle"
-                                                            title="Batal Ujian"><i class="fas fa-undo"></i></button>
-                                                    @endif
+        <form action="{{ route($routePrefix.'.index') }}" method="GET" class="grid gap-2 border-b border-slate-200 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_repeat(5,minmax(130px,0.45fr))_auto] sm:p-5">
+            <label class="relative sm:col-span-2 xl:col-span-1"><span class="sr-only">Cari siswa</span><i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" aria-hidden="true"></i><input type="search" name="search" value="{{ request('search') }}" placeholder="Cari nama atau NISN..." class="{{ $inputClass }} !pl-10"></label>
+            <select name="cabang_id" class="{{ $inputClass }}" @change="$el.form.submit()"><option value="">Semua cabang</option>@foreach($cabangList as $cabang)<option value="{{ $cabang->id }}" @selected(request('cabang_id') == $cabang->id)>{{ $cabang->nama_cabang }}</option>@endforeach</select>
+            <select name="jenjang" class="{{ $inputClass }}" @change="$el.form.submit()"><option value="">Semua jenjang</option>@foreach($jenjangList as $jenjang)<option value="{{ $jenjang }}" @selected(request('jenjang') == $jenjang)>{{ $jenjang }}</option>@endforeach</select>
+            <select name="kelas_id" class="{{ $inputClass }}" @change="$el.form.submit()"><option value="">Semua kelas</option>@foreach($kelasList as $kelas)<option value="{{ $kelas->id }}" @selected(request('kelas_id') == $kelas->id)>{{ $kelas->nama_kelas }} · {{ $kelas->cabang->nama_cabang ?? 'Tanpa cabang' }}</option>@endforeach</select>
+            <select name="status_ujian" class="{{ $inputClass }}" @change="$el.form.submit()"><option value="">Status ujian</option><option value="valid" @selected(request('status_ujian') === 'valid')>Valid</option><option value="belum" @selected(request('status_ujian') === 'belum')>Belum</option></select>
+            <select name="status_rapor" class="{{ $inputClass }}" @change="$el.form.submit()"><option value="">Status rapor</option><option value="valid" @selected(request('status_rapor') === 'valid')>Valid</option><option value="belum" @selected(request('status_rapor') === 'belum')>Belum</option></select>
+            <div class="flex gap-2"><button type="submit" class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white hover:bg-slate-900"><i class="fas fa-filter" aria-hidden="true"></i>Filter</button>@if($hasActiveFilter)<a href="{{ route($routePrefix.'.index') }}" class="inline-flex h-11 items-center justify-center rounded-xl bg-red-50 px-3 text-xs font-bold text-red-700 no-underline ring-1 ring-inset ring-red-100" aria-label="Reset filter" title="Reset filter"><i class="fas fa-xmark" aria-hidden="true"></i></a>@endif</div>
+        </form>
 
-                                                    @if(!$s->validasi_rapor_bendahara)
-                                                        <button form="none"
-                                                            onclick="confirmAction('{{ route('admin.keuangan.validasi-akses.validasi-rapor', $s->id) }}', 'Validasi rapor {{ $s->nama_lengkap }}?')"
-                                                            class="btn btn-sm btn-info rounded-circle" title="Validasi Rapor"><i
-                                                                class="fas fa-check"></i></button>
-                                                    @else
-                                                        <button form="none"
-                                                            onclick="confirmAction('{{ route('admin.keuangan.validasi-akses.batalkan-rapor', $s->id) }}', 'Batalkan validasi rapor?')"
-                                                            class="btn btn-sm btn-outline-danger rounded-circle"
-                                                            title="Batal Rapor"><i class="fas fa-undo"></i></button>
-                                                    @endif
-
-                                                    <a href="{{ route('admin.keuangan.tagihan.show', $s->id) }}"
-                                                        class="btn btn-sm btn-secondary rounded-circle"
-                                                        title="Detail Tagihan"><i class="fas fa-file-invoice"></i></a>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="10" class="text-center py-5 text-muted fst-italic">Data tidak ditemukan
-                                            </td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </form>
-                    <div class="px-4 py-3 bg-light border-top">
-                        <div class="d-flex justify-content-center">
-                            {{ $siswa->withQueryString()->links() }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- QUICK VALIDATION CARDS --}}
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 bg-white">
-                    <h6 class="m-0 fw-bold text-primary"><i class="fas fa-bolt me-2 text-warning"></i>Validasi Kilat Per
-                        Kelas</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        @foreach($kelasList->take(6) as $kelas)
-                            <div class="col-md-4 mb-3">
-                                <div class="card border-start border-primary border-4 shadow-sm h-100">
-                                    <div class="card-body py-3">
-                                        <div class="fw-bold text-gray-800 mb-1">{{ $kelas->nama_kelas }}</div>
-                                        <div class="text-xs text-muted mb-3">{{ $kelas->jenjang }} •
-                                            {{ $kelas->siswa->count() }} Siswa</div>
-                                        <div class="row g-2">
-                                            <div class="col">
-                                                <form id="form-ujian-{{ $kelas->id }}"
-                                                    action="{{ route('admin.keuangan.validasi-akses.bulk-validasi-ujian', $kelas->id) }}"
-                                                    method="POST">
-                                                    @csrf
-                                                    <button type="button" class="btn btn-success btn-sm w-100 fw-bold"
-                                                        onclick="confirmClassAction('form-ujian-{{ $kelas->id }}', 'Validasi Ujian Se-Kelas', 'Validasi ujian untuk seluruh siswa di kelas {{ $kelas->nama_kelas }}?')">UJIAN</button>
-                                                </form>
-                                            </div>
-                                            <div class="col">
-                                                <form id="form-rapor-{{ $kelas->id }}"
-                                                    action="{{ route('admin.keuangan.validasi-akses.bulk-validasi-rapor', $kelas->id) }}"
-                                                    method="POST">
-                                                    @csrf
-                                                    <button type="button" class="btn btn-info btn-sm w-100 fw-bold"
-                                                        onclick="confirmClassAction('form-rapor-{{ $kelas->id }}', 'Validasi Rapor Se-Kelas', 'Validasi rapor untuk seluruh siswa di kelas {{ $kelas->nama_kelas }}?')">RAPOR</button>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            </div>
-
+        <div class="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div class="flex items-center gap-3"><label class="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700"><input type="checkbox" @change="toggleAll()" :checked="allIds.length > 0 && selected.length === allIds.length" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">Pilih semua</label><span class="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-brand-700 ring-1 ring-slate-200"><span x-text="selected.length">0</span> terpilih</span></div>
+            <div class="grid grid-cols-2 gap-2 sm:flex"><button type="button" @click="runBulk('ujian')" :disabled="!selected.length" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"><i class="fas fa-check-double" aria-hidden="true"></i>Validasi ujian</button><button type="button" @click="runBulk('rapor')" :disabled="!selected.length" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 text-xs font-bold text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:bg-slate-300"><i class="fas fa-file-circle-check" aria-hidden="true"></i>Validasi rapor</button><button type="button" @click="openDispensasi()" class="col-span-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-amber-100 px-3 text-xs font-bold text-amber-800 hover:bg-amber-200"><i class="fas fa-hand-holding-heart" aria-hidden="true"></i>Ajukan dispensasi @if(($dispensasiPending ?? 0) > 0)<span class="rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] text-white">{{ $dispensasiPending }}</span>@endif</button></div>
         </div>
-    </div>
-@endsection
 
-@section('scripts')
-    {{-- MODAL KONFIRMASI --}}
-    <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header bg-warning bg-opacity-10 border-bottom-0">
-                    <h5 class="modal-title fw-bold text-dark">
-                        <i class="fas fa-exclamation-triangle text-warning me-2"></i>
-                        <span id="modalTitle">Konfirmasi Aksi</span>
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body py-4">
-                    <p class="mb-0 text-gray-800" id="modalMessage">Apakah Anda yakin?</p>
-                </div>
-                <div class="modal-footer border-top-0">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">
-                        <i class="fas fa-times me-1"></i> Batal
-                    </button>
-                    <button type="button" class="btn btn-warning fw-bold" id="confirmBtn">
-                        <i class="fas fa-check me-1"></i> Ya, Lanjutkan
-                    </button>
-                </div>
-            </div>
+        <form x-ref="bulkForm" action="{{ route($routePrefix.'.bulk-validasi-selected') }}" method="POST" class="hidden">@csrf<input x-ref="bulkType" type="hidden" name="tipe"><template x-for="id in selected" :key="id"><input type="hidden" name="siswa_ids[]" :value="id"></template></form>
+
+        <div class="divide-y divide-slate-100 lg:hidden">
+            @forelse($siswa as $s)
+                <article id="m-{{ $loop->iteration }}" class="p-4">
+                    <div class="flex min-w-0 items-start gap-3"><input type="checkbox" value="{{ $s->id }}" x-model="selected" class="mt-3 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xs font-extrabold text-brand-700">{{ strtoupper(substr($s->nama_lengkap, 0, 1)) }}</span><div class="min-w-0 flex-1"><h3 class="break-words text-sm font-extrabold text-slate-900">{{ $s->nama_lengkap }}</h3><p class="mt-0.5 break-words text-[11px] text-slate-500">{{ $s->nisn ?: 'NISN belum tersedia' }} · {{ $s->cabang->nama_cabang ?? '-' }}</p></div><span class="shrink-0 rounded-full bg-brand-50 px-2 py-1 text-[9px] font-bold text-brand-700">{{ $s->kelas->nama_kelas ?? '-' }}</span></div>
+                    <dl class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-xs"><div><dt class="text-[9px] font-bold uppercase tracking-wide text-slate-400">Total tagihan</dt><dd class="mt-1 whitespace-nowrap font-bold text-slate-800">Rp {{ number_format($s->total_tagihan, 0, ',', '.') }}</dd></div><div><dt class="text-[9px] font-bold uppercase tracking-wide text-slate-400">Sisa</dt><dd class="mt-1 whitespace-nowrap font-extrabold {{ $s->sisa_tagihan > 0 ? 'text-red-700' : 'text-emerald-700' }}">Rp {{ number_format($s->sisa_tagihan, 0, ',', '.') }}</dd></div><div><dt class="text-[9px] font-bold uppercase tracking-wide text-slate-400">Akses ujian</dt><dd class="mt-1 font-bold {{ ($s->punya_akses_ujian ?? false) ? 'text-emerald-700' : 'text-amber-700' }}">{{ ($s->punya_akses_ujian ?? false) ? 'Valid' : 'Belum' }}</dd></div><div><dt class="text-[9px] font-bold uppercase tracking-wide text-slate-400">Akses rapor</dt><dd class="mt-1 font-bold {{ $s->validasi_rapor_bendahara ? 'text-emerald-700' : 'text-amber-700' }}">{{ $s->validasi_rapor_bendahara ? 'Valid' : ($s->validasi_rapor_ketua ? 'Siap divalidasi' : 'Tunggu Ketua') }}</dd></div></dl>
+                    <div class="mt-3 grid grid-cols-3 gap-2">
+                        <form action="{{ $s->validasi_ujian_bendahara ? route($routePrefix.'.batalkan-ujian', $s->id) : route($routePrefix.'.validasi-ujian', $s->id) }}" method="POST" data-confirm data-confirm-title="{{ $s->validasi_ujian_bendahara ? 'Batalkan validasi ujian?' : 'Validasi akses ujian?' }}" data-confirm-message="Akses ujian {{ $s->nama_lengkap }} akan diperbarui." data-confirm-text="Ya, perbarui">@csrf<button type="submit" class="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl {{ $s->validasi_ujian_bendahara ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700' }} text-[11px] font-bold ring-1 ring-inset ring-current/10"><i class="fas {{ $s->validasi_ujian_bendahara ? 'fa-rotate-left' : 'fa-check' }}" aria-hidden="true"></i>Ujian</button></form>
+                        @if($s->validasi_rapor_bendahara || $s->validasi_rapor_ketua)<form action="{{ $s->validasi_rapor_bendahara ? route($routePrefix.'.batalkan-rapor', $s->id) : route($routePrefix.'.validasi-rapor', $s->id) }}" method="POST" data-confirm data-confirm-title="{{ $s->validasi_rapor_bendahara ? 'Batalkan validasi rapor?' : 'Validasi akses rapor?' }}" data-confirm-message="Akses rapor {{ $s->nama_lengkap }} akan diperbarui." data-confirm-text="Ya, perbarui">@csrf<button type="submit" class="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl {{ $s->validasi_rapor_bendahara ? 'bg-red-50 text-red-700' : 'bg-violet-50 text-violet-700' }} text-[11px] font-bold ring-1 ring-inset ring-current/10"><i class="fas {{ $s->validasi_rapor_bendahara ? 'fa-rotate-left' : 'fa-check' }}" aria-hidden="true"></i>Rapor</button></form>@else<button type="button" disabled class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-[11px] font-bold text-slate-400"><i class="fas fa-lock" aria-hidden="true"></i>Rapor</button>@endif
+                        <a href="{{ route($tagihanRoutePrefix.'.show', $s->id) }}" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-blue-50 text-[11px] font-bold text-blue-700 no-underline ring-1 ring-inset ring-blue-100"><i class="fas fa-file-invoice" aria-hidden="true"></i>Tagihan</a>
+                    </div>
+                </article>
+            @empty
+                <div class="px-5 py-14 text-center text-sm text-slate-500"><i class="fas fa-search mb-3 block text-4xl text-slate-300" aria-hidden="true"></i>Data siswa tidak ditemukan.<p class="mt-1 text-xs">Coba ubah kata kunci atau filter aktif.</p></div>
+            @endforelse
         </div>
-    </div>
 
-    {{-- MODAL ALERT/PERINGATAN --}}
-    <div class="modal fade" id="alertModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header bg-danger bg-opacity-10 border-bottom-0">
-                    <h5 class="modal-title fw-bold text-dark">
-                        <i class="fas fa-exclamation-circle text-danger me-2"></i>
-                        <span id="alertTitle">Peringatan</span>
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body py-4">
-                    <p class="mb-0 text-gray-800" id="alertMessage">Terjadi kesalahan!</p>
-                </div>
-                <div class="modal-footer border-top-0">
-                    <button type="button" class="btn btn-primary fw-bold" data-bs-dismiss="modal">
-                        <i class="fas fa-check me-1"></i> Mengerti
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+        @if($siswa->isNotEmpty())
+            <div class="hidden overflow-x-auto lg:block"><table class="w-full min-w-[1060px] table-fixed text-left text-xs">
+                <colgroup><col class="w-12"><col class="w-12"><col><col class="w-36"><col class="w-36"><col class="w-36"><col class="w-32"><col class="w-32"><col class="w-36"></colgroup>
+                <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3"><input type="checkbox" @change="toggleAll()" :checked="allIds.length > 0 && selected.length === allIds.length" class="h-4 w-4 rounded border-slate-300 text-brand-600"></th><th class="px-2 py-3 text-center">No</th><th class="px-3 py-3">Siswa</th><th class="px-3 py-3">Kelas</th><th class="px-3 py-3">Tagihan</th><th class="px-3 py-3">Sisa</th><th class="px-3 py-3">Ujian</th><th class="px-3 py-3">Rapor</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">@foreach($siswa as $index => $s)<tr id="d-{{ $loop->iteration }}" class="hover:bg-slate-50/70">
+                    <td class="px-3 py-4"><input type="checkbox" value="{{ $s->id }}" x-model="selected" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"></td><td class="px-2 py-4 text-center text-slate-400">{{ $siswa->firstItem() + $index }}</td>
+                    <td class="min-w-0 px-3 py-4"><div class="flex min-w-0 items-center gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 font-extrabold text-brand-700">{{ strtoupper(substr($s->nama_lengkap, 0, 1)) }}</span><div class="min-w-0"><p class="truncate text-sm font-bold text-slate-900" title="{{ $s->nama_lengkap }}">{{ $s->nama_lengkap }}</p><p class="truncate text-[11px] text-slate-500" title="{{ $s->nisn }} · {{ $s->cabang->nama_cabang ?? '-' }}">{{ $s->nisn ?: 'Tanpa NISN' }} · {{ $s->cabang->nama_cabang ?? '-' }}</p></div></div></td>
+                    <td class="px-3 py-4"><span class="inline-flex max-w-full truncate rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-700">{{ $s->kelas->nama_kelas ?? '-' }}</span></td><td class="whitespace-nowrap px-3 py-4 font-bold text-slate-700">Rp {{ number_format($s->total_tagihan, 0, ',', '.') }}</td><td class="whitespace-nowrap px-3 py-4 font-extrabold {{ $s->sisa_tagihan > 0 ? 'text-red-700' : 'text-emerald-700' }}">Rp {{ number_format($s->sisa_tagihan, 0, ',', '.') }}</td>
+                    <td class="px-3 py-4">@if($s->punya_akses_ujian ?? false)<span class="inline-flex whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700"><i class="fas fa-check-circle mr-1" aria-hidden="true"></i>Valid</span><p class="mt-1 text-[10px] text-slate-400">{{ $s->validasi_ujian_bendahara ? \Carbon\Carbon::parse($s->tanggal_validasi_ujian_bendahara)->format('d/m/Y') : ($s->is_lunas ? 'Lunas' : 'Dispensasi') }}</p>@else<span class="inline-flex whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">Belum</span>@endif</td>
+                    <td class="px-3 py-4">@if($s->validasi_rapor_bendahara)<span class="inline-flex whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">Valid</span><p class="mt-1 text-[10px] text-slate-400">{{ \Carbon\Carbon::parse($s->tanggal_validasi_rapor_bendahara)->format('d/m/Y') }}</p>@elseif($s->validasi_rapor_ketua)<span class="inline-flex whitespace-nowrap rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700">Siap</span>@else<span class="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">Tunggu Ketua</span>@endif</td>
+                    <td class="px-4 py-4"><div class="flex justify-end gap-1.5"><form action="{{ $s->validasi_ujian_bendahara ? route($routePrefix.'.batalkan-ujian', $s->id) : route($routePrefix.'.validasi-ujian', $s->id) }}" method="POST" data-confirm data-confirm-title="{{ $s->validasi_ujian_bendahara ? 'Batalkan validasi ujian?' : 'Validasi akses ujian?' }}" data-confirm-message="Akses ujian {{ $s->nama_lengkap }} akan diperbarui." data-confirm-text="Ya, perbarui">@csrf<x-cleanflow.table-action type="submit" :tone="$s->validasi_ujian_bendahara ? 'delete' : 'success'" icon="fas {{ $s->validasi_ujian_bendahara ? 'fa-rotate-left' : 'fa-check' }}" label="{{ $s->validasi_ujian_bendahara ? 'Batalkan validasi ujian' : 'Validasi akses ujian' }}" /></form>@if($s->validasi_rapor_bendahara || $s->validasi_rapor_ketua)<form action="{{ $s->validasi_rapor_bendahara ? route($routePrefix.'.batalkan-rapor', $s->id) : route($routePrefix.'.validasi-rapor', $s->id) }}" method="POST" data-confirm data-confirm-title="{{ $s->validasi_rapor_bendahara ? 'Batalkan validasi rapor?' : 'Validasi akses rapor?' }}" data-confirm-message="Akses rapor {{ $s->nama_lengkap }} akan diperbarui." data-confirm-text="Ya, perbarui">@csrf<x-cleanflow.table-action type="submit" :tone="$s->validasi_rapor_bendahara ? 'delete' : 'visibility'" icon="fas {{ $s->validasi_rapor_bendahara ? 'fa-rotate-left' : 'fa-check' }}" label="{{ $s->validasi_rapor_bendahara ? 'Batalkan validasi rapor' : 'Validasi akses rapor' }}" /></form>@else<x-cleanflow.table-action type="button" icon="fas fa-lock" label="Menunggu persetujuan Ketua" disabled />@endif<x-cleanflow.table-action href="{{ route($tagihanRoutePrefix.'.show', $s->id) }}" tone="view" icon="fas fa-file-invoice" label="Detail tagihan" /></div></td>
+                </tr>@endforeach</tbody>
+            </table></div>
+        @endif
+        <x-cleanflow.muat-lagi :items="$siswa" />
+    </section>
 
-    <script>
-        {{-- Hidden Form untuk Aksi Baris --}}
-        const actionForm = document.createElement('form');
-        actionForm.id = 'action-form';
-        actionForm.method = 'POST';
-        actionForm.style.display = 'none';
-        const csrfInput = document.createElement('input');
-        csrfInput.type = 'hidden';
-        csrfInput.name = '_token';
-        csrfInput.value = '{{ csrf_token() }}';
-        actionForm.appendChild(csrfInput);
-        document.body.appendChild(actionForm);
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="flex items-center justify-between gap-3 border-b border-slate-200 p-4 sm:p-5"><div><h2 class="flex items-center gap-2 text-base font-extrabold text-slate-950"><i class="fas fa-bolt text-amber-500" aria-hidden="true"></i>Validasi kilat per kelas</h2><p class="mt-1 text-xs leading-5 text-slate-500">Validasi satu kelas sekaligus sesuai cabang dan jenjang pada filter.</p></div><span class="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{{ $quickClasses->count() }} kelas</span></header>
+        <div class="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3 sm:p-5">@forelse($quickClasses as $kelas)<article class="rounded-xl border border-slate-200 p-4"><div class="flex min-w-0 items-start justify-between gap-3"><div class="min-w-0"><h3 class="truncate text-sm font-extrabold text-slate-900">{{ $kelas->nama_kelas }}</h3><p class="mt-1 truncate text-[11px] text-slate-500" title="{{ $kelas->cabang->nama_cabang ?? '-' }}">{{ $kelas->jenjang }} · {{ $kelas->cabang->nama_cabang ?? '-' }}</p></div><span class="shrink-0 rounded-lg bg-brand-50 px-2 py-1 text-[10px] font-bold text-brand-700">{{ $kelas->siswa_aktif_count ?? $kelas->siswa->count() }} siswa</span></div><div class="mt-4 grid grid-cols-2 gap-2"><form action="{{ route($routePrefix.'.bulk-validasi-ujian', $kelas->id) }}" method="POST" data-confirm data-confirm-title="Validasi ujian sekelas?" data-confirm-message="Seluruh siswa kelas {{ $kelas->nama_kelas }} akan divalidasi untuk akses ujian." data-confirm-text="Ya, validasi">@csrf<button type="submit" class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-100 hover:bg-emerald-100"><i class="fas fa-check-double" aria-hidden="true"></i>Ujian</button></form><form action="{{ route($routePrefix.'.bulk-validasi-rapor', $kelas->id) }}" method="POST" data-confirm data-confirm-title="Validasi rapor sekelas?" data-confirm-message="Siswa kelas {{ $kelas->nama_kelas }} yang sudah disetujui Ketua akan divalidasi." data-confirm-text="Ya, validasi">@csrf<button type="submit" class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-violet-50 text-xs font-bold text-violet-700 ring-1 ring-inset ring-violet-100 hover:bg-violet-100"><i class="fas fa-file-circle-check" aria-hidden="true"></i>Rapor</button></form></div></article>@empty<div class="col-span-full py-10 text-center text-sm text-slate-500"><i class="fas fa-school mb-3 block text-4xl text-slate-300" aria-hidden="true"></i>Tidak ada kelas untuk filter aktif.</div>@endforelse</div>
+    </section>
 
-        const confirmModal = new bootstrap.Modal(document.getElementById('confirmModal'));
-        const alertModal = new bootstrap.Modal(document.getElementById('alertModal'));
-        let confirmCallback = null;
-
-        function showConfirmModal(title, message, callback) {
-            document.getElementById('modalTitle').textContent = title;
-            document.getElementById('modalMessage').textContent = message;
-            confirmCallback = callback;
-            confirmModal.show();
-        }
-
-        function showAlertModal(title, message) {
-            document.getElementById('alertTitle').textContent = title;
-            document.getElementById('alertMessage').textContent = message;
-            alertModal.show();
-        }
-
-        document.getElementById('confirmBtn').addEventListener('click', function () {
-            if (confirmCallback) {
-                confirmCallback();
-                confirmCallback = null;
-            }
-            confirmModal.hide();
-        });
-
-        function toggleSelectAll() {
-            const selectAll = document.getElementById('select-all');
-            const checkboxes = document.querySelectorAll('.siswa-checkbox');
-            checkboxes.forEach(cb => cb.checked = selectAll.checked);
-        }
-
-        function bulkValidasiUjian() {
-            const checked = document.querySelectorAll('.siswa-checkbox:checked');
-            if (checked.length === 0) {
-                showAlertModal('Data Belum Dipilih', 'Silakan pilih minimal satu siswa terlebih dahulu!');
-                return;
-            }
-            showConfirmModal(
-                'Validasi Akses Ujian',
-                'Validasi akses ujian untuk ' + checked.length + ' siswa terpilih?',
-                function () {
-                    document.getElementById('bulk-action').value = 'ujian';
-                    document.getElementById('bulk-form').submit();
-                }
-            );
-        }
-
-        function bulkValidasiRapor() {
-            const checked = document.querySelectorAll('.siswa-checkbox:checked');
-            if (checked.length === 0) {
-                showAlertModal('Data Belum Dipilih', 'Silakan pilih minimal satu siswa terlebih dahulu!');
-                return;
-            }
-            showConfirmModal(
-                'Validasi Akses Rapor',
-                'Validasi akses rapor untuk ' + checked.length + ' siswa terpilih?',
-                function () {
-                    document.getElementById('bulk-action').value = 'rapor';
-                    document.getElementById('bulk-form').submit();
-                }
-            );
-        }
-
-        function confirmAction(url, message) {
-            showConfirmModal(
-                'Konfirmasi Aksi',
-                message,
-                function () {
-                    const form = document.getElementById('action-form');
-                    form.action = url;
-                    form.submit();
-                }
-            );
-        }
-
-        function confirmClassAction(formId, title, message) {
-            showConfirmModal(
-                title,
-                message,
-                function () {
-                    document.getElementById(formId).submit();
-                }
-            );
-        }
-    </script>
+    <dialog x-ref="dispensasiDialog" class="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-slate-950/60" @click.self="$el.close()">
+        <form action="{{ route($routePrefix.'.dispensasi') }}" method="POST">@csrf<template x-for="id in selected" :key="id"><input type="hidden" name="siswa_ids[]" :value="id"></template><header class="flex items-start justify-between gap-4 border-b border-slate-200 p-4 sm:p-5"><div><h2 class="text-base font-extrabold text-slate-950">Ajukan dispensasi</h2><p class="mt-1 text-xs text-slate-500"><strong x-text="selected.length"></strong> siswa akan diajukan kepada Ketua PKBM.</p></div><button type="button" @click="$refs.dispensasiDialog.close()" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200" aria-label="Tutup"><i class="fas fa-xmark" aria-hidden="true"></i></button></header>
+            <div class="space-y-4 p-4 sm:p-5"><label class="block text-xs font-bold text-slate-700">Jenis akses<select name="tipe" required class="{{ $inputClass }} mt-2"><option value="ujian">Akses ujian</option><option value="rapor">Akses rapor</option></select></label><label class="block text-xs font-bold text-slate-700">Periode<select name="periode" class="{{ $inputClass }} mt-2"><option value="">Semua periode</option><option value="pts_ganjil">PTS Ganjil</option><option value="pas_ganjil">PAS Ganjil</option><option value="pts_genap">PTS Genap</option><option value="pas_genap">PAS Genap</option><option value="ujian_akhir">Ujian Akhir</option></select></label><label class="block text-xs font-bold text-slate-700">Alasan dispensasi <span class="text-red-600">*</span><textarea name="alasan" rows="4" maxlength="500" required class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100" placeholder="Jelaskan alasan secara ringkas dan objektif."></textarea></label><p class="rounded-xl bg-blue-50 p-3 text-[11px] leading-5 text-blue-700"><i class="fas fa-circle-info mr-1" aria-hidden="true"></i>Pengajuan tidak langsung membuka akses; Ketua PKBM tetap harus menyetujuinya.</p></div>
+            <footer class="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-5"><button type="button" @click="$refs.dispensasiDialog.close()" class="h-10 px-4 text-xs font-bold text-slate-600">Batal</button><button type="submit" class="inline-flex h-10 items-center gap-2 rounded-xl bg-amber-500 px-4 text-xs font-bold text-white hover:bg-amber-600"><i class="fas fa-paper-plane" aria-hidden="true"></i>Kirim pengajuan</button></footer>
+        </form>
+    </dialog>
+</div>
 @endsection

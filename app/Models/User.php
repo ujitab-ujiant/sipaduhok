@@ -13,9 +13,13 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'personal_email',
         'foto_profil',
         'username',
         'password',
+        'security_question',
+        'security_answer',
+        'security_pin',
         'phone',
         'avatar',
         'role', // keep for backward compatibility during migration
@@ -26,6 +30,8 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password',
+        'security_answer',
+        'security_pin',
         'remember_token',
     ];
 
@@ -57,6 +63,33 @@ class User extends Authenticatable
     public function roleRelation()
     {
         return $this->belongsTo(Role::class, 'role_id');
+    }
+
+    /**
+     * Label peran yang mudah dibaca. Utamakan sistem role baru (roleRelation),
+     * lalu peta enum `role`, terakhir fallback rapi. Dipakai mis. widget dashboard.
+     */
+    public function getRoleLabelAttribute(): string
+    {
+        if ($this->roleRelation && !empty($this->roleRelation->role_name)) {
+            return $this->roleRelation->role_name;
+        }
+
+        $labels = [
+            'admin' => 'Admin',
+            'ketua_pkbm' => 'Ketua PKBM',
+            'wakil_kepala_sekolah' => 'Wakil Kepala Sekolah',
+            'sekretaris' => 'Sekretaris',
+            'bendahara' => 'Bendahara',
+            'wali_kelas' => 'Wali Kelas',
+            'guru_pengajar' => 'Guru Pengajar',
+            'siswa' => 'Siswa',
+            'orang_tua' => 'Wali Siswa',
+        ];
+
+        $role = $this->attributes['role'] ?? null;
+
+        return $labels[$role] ?? ($role ? ucwords(str_replace('_', ' ', $role)) : 'Pengguna');
     }
 
     // For parent users - students they are responsible for
@@ -157,7 +190,7 @@ class User extends Authenticatable
         if ($this->role_id && $this->roleRelation) {
             return $this->roleRelation->name === 'orang_tua';
         }
-        return false; // No old enum for this
+        return $this->attributes['role'] === 'orang_tua';
     }
 
     // Check if user has role level equal or higher
@@ -183,7 +216,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Relasi untuk orang tua - mendapatkan anak-anak (siswa)
+     * Relasi untuk wali siswa - mendapatkan anak-anak (siswa)
      * Menggunakan tabel pivot student_parents
      */
     public function children()
@@ -191,6 +224,22 @@ class User extends Authenticatable
         return $this->belongsToMany(Siswa::class, 'student_parents', 'parent_id', 'siswa_id')
                     ->withPivot('relationship', 'is_primary', 'is_financial_responsible', 'can_access_academic')
                     ->withTimestamps();
+    }
+
+    /**
+     * Anak yang relasinya memberi hak melihat presensi/rapor dan mengajukan izin.
+     */
+    public function academicChildren()
+    {
+        return $this->children()->wherePivot('can_access_academic', true);
+    }
+
+    /**
+     * Anak yang relasinya memberi tanggung jawab pembayaran.
+     */
+    public function financialChildren()
+    {
+        return $this->children()->wherePivot('is_financial_responsible', true);
     }
 
     /**

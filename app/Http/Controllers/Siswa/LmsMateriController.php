@@ -27,22 +27,28 @@ class LmsMateriController extends Controller
         }
 
         $mataPelajaran = MataPelajaran::findOrFail($mapelId);
+        
+        // Cek akses agama
+        if (!$siswa->canAccessMapel($mataPelajaran)) {
+            return redirect()->route('siswa.lms.dashboard')
+                ->with('error', 'Akses ditolak: Mata pelajaran ini tidak sesuai dengan agama Anda.');
+        }
 
-        // Materi
+        // Ambil semua materi
         $materiList = Materi::where('kelas_id', $siswa->kelas_id)
             ->where('mata_pelajaran_id', $mapelId)
             ->orderBy('tanggal_upload', 'desc')
+            ->orderBy('created_at', 'desc')
             ->get();
 
-        // Tugas & Latihan
         $tugasList = Tugas::where('kelas_id', $siswa->kelas_id)
             ->where('mata_pelajaran_id', $mapelId)
             ->orderBy('tanggal_mulai', 'desc')
             ->get();
 
-        // Ujian
         $ujianList = Ujian::where('kelas_id', $siswa->kelas_id)
             ->where('mata_pelajaran_id', $mapelId)
+            ->where('tipe_ujian', '!=', 'latihan')
             ->orderBy('tanggal_mulai', 'desc')
             ->get();
 
@@ -73,6 +79,12 @@ class LmsMateriController extends Controller
             ->where('mata_pelajaran_id', $mapelId)
             ->with(['mataPelajaran', 'guru'])
             ->firstOrFail();
+
+        // Cek akses agama
+        if (!$siswa->canAccessMapel($materi->mataPelajaran)) {
+            return redirect()->route('siswa.lms.dashboard')
+                ->with('error', 'Akses ditolak: Mata pelajaran ini tidak sesuai dengan agama Anda.');
+        }
 
         return view('siswa.lms.mata-pelajaran.materi', compact('siswa', 'materi'));
     }

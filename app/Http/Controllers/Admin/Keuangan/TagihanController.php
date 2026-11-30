@@ -2,91 +2,34 @@
 
 namespace App\Http\Controllers\Admin\Keuangan;
 
+use App\Exports\Templates\TagihanTemplate;
 use App\Http\Controllers\Bendahara\TagihanController as BendaharaTagihanController;
+use App\Imports\TagihanImport;
+use App\Models\Pembayaran;
+use App\Models\Tagihan;
+use App\Models\TahunAjaran;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class TagihanController extends BendaharaTagihanController
 {
-    /**
-     * Override index method to use admin view
-     */
-    public function index(Request $request)
+    protected function getRoutePrefix(): string
     {
-        // Call parent method to get data
-        $response = parent::index($request);
-
-        // If response is a view, change the view path
-        if ($response instanceof \Illuminate\View\View) {
-            return view('admin.keuangan.tagihan.index', $response->getData());
-        }
-
-        return $response;
+        return 'admin.keuangan.tagihan';
     }
 
-    /**
-     * Override show method to use admin view
-     */
-    public function show($siswa)
+    public function importForm(): View
     {
-        $response = parent::show($siswa);
+        $tahunAjarans = TahunAjaran::orderBy('tanggal_mulai', 'desc')->get();
 
-        if ($response instanceof \Illuminate\View\View) {
-            return view('admin.keuangan.tagihan.show', $response->getData());
-        }
-
-        return $response;
-    }
-
-    /**
-     * Override edit method to use admin view
-     */
-    public function edit($siswa)
-    {
-        $response = parent::edit($siswa);
-
-        if ($response instanceof \Illuminate\View\View) {
-            return view('admin.keuangan.tagihan.edit', $response->getData());
-        }
-
-        return $response;
-    }
-
-    /**
-     * Override bulkCreate method to use admin view
-     */
-    public function bulkCreate(Request $request)
-    {
-        $response = parent::bulkCreate($request);
-
-        if ($response instanceof \Illuminate\View\View) {
-            return view('admin.keuangan.tagihan.bulk-create', $response->getData());
-        }
-
-        return $response;
-    }
-
-    /**
-     * Override cetak method to use admin/bendahara view (same view for both)
-     */
-    public function cetak($siswa)
-    {
-        // Use parent method which already returns the correct view
-        return parent::cetak($siswa);
-    }
-
-    /**
-     * Show import form.
-     */
-    public function importForm()
-    {
-        $tahunAjarans = \App\Models\TahunAjaran::orderBy('tanggal_mulai', 'desc')->get();
         return view('admin.keuangan.tagihan.import', compact('tahunAjarans'));
     }
 
-    /**
-     * Process import from Excel.
-     */
-    public function import(Request $request)
+    public function import(Request $request): RedirectResponse
     {
         $request->validate([
             'file' => 'required|mimes:xlsx,xls|max:5120',
@@ -94,46 +37,76 @@ class TagihanController extends BendaharaTagihanController
         ]);
 
         try {
-            $import = new \App\Imports\TagihanImport($request->tahun_ajaran_id);
-            \Maatwebsite\Excel\Facades\Excel::import($import, $request->file('file'));
+            $import = new TagihanImport($request->integer('tahun_ajaran_id'));
+            Excel::import($import, $request->file('file'));
 
             $imported = $import->getImportedCount();
             $skipped = $import->getSkippedCount();
             $missingSiswa = $import->getMissingSiswa();
+            $warnings = $import->getWarnings();
 
             $message = "Berhasil mengimport {$imported} tagihan.";
             if ($skipped > 0) {
                 $message .= " {$skipped} data dilewati.";
             }
 
-            // Build warning message
-            $warningMessage = '';
-            if (!empty($missingSiswa)) {
-                $warningMessage .= "Siswa tidak ditemukan: " . implode(', ', $missingSiswa) . ". ";
-            }
+            $warningMessage = ! empty($warnings)
+                ? implode(' | ', $warnings)
+                : (! empty($missingSiswa) ? 'Siswa tidak ditemukan: '.implode(', ', $missingSiswa).'.' : '');
 
-            if (!empty($warningMessage)) {
-                return redirect()->route('admin.keuangan.tagihan.index')
-                    ->with('success', $message)
-                    ->with('warning', $warningMessage);
-            }
+            $redirect = redirect()->route($this->getRoutePrefix().'.index')->with('success', $message);
 
-            return redirect()->route('admin.keuangan.tagihan.index')
-                ->with('success', $message);
-        } catch (\Exception $e) {
-            return back()->with('error', 'Gagal mengimport: ' . $e->getMessage());
+            return $warningMessage !== ''
+                ? $redirect->with('warning', $warningMessage)
+                : $redirect;
+        } catch (\Throwable $exception) {
+            return back()->with('error', 'Gagal mengimport: '.$exception->getMessage());
         }
     }
 
-    /**
-     * Download import template.
-     */
-    public function downloadTemplate()
+    public function downloadTemplate(): BinaryFileResponse
     {
-        return \Maatwebsite\Excel\Facades\Excel::download(
-            new \App\Exports\Templates\TagihanTemplate(),
-            'template_tagihan.xlsx'
-        );
+        return Excel::download(new TagihanTemplate, 'template_tagihan.xlsx');
+    }
+
+    /**
+     * Fitur pemulihan khusus Admin selama masa percobaan sistem.
+     */
+    public function resetTagihan(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'siswa_ids' => 'required|string',
+            'tahun_ajaran_id' => 'required|exists:tahun_ajaran,id',
+        ]);
+
+        $siswaIds = json_decode($validated['siswa_ids'], true);
+        if (empty($siswaIds) || ! is_array($siswaIds)) {
+            return back()->with('error', 'Tidak ada siswa yang dipilih.');
+        }
+
+        try {
+            [$deletedTagihan, $deletedPembayaran] = DB::transaction(function () use ($siswaIds, $validated) {
+                $tagihanIds = Tagihan::whereIn('siswa_id', $siswaIds)
+                    ->where('tahun_ajaran_id', $validated['tahun_ajaran_id'])
+                    ->pluck('id');
+
+                $deletedPembayaran = Pembayaran::whereIn('tagihan_id', $tagihanIds)->count();
+                Pembayaran::whereIn('tagihan_id', $tagihanIds)->delete();
+
+                $deletedTagihan = Tagihan::whereIn('siswa_id', $siswaIds)
+                    ->where('tahun_ajaran_id', $validated['tahun_ajaran_id'])
+                    ->delete();
+
+                return [$deletedTagihan, $deletedPembayaran];
+            });
+
+            $siswaCount = count($siswaIds);
+
+            return redirect()->route($this->getRoutePrefix().'.index', [
+                'tahun_ajaran_id' => $validated['tahun_ajaran_id'],
+            ])->with('success', "Reset berhasil! {$deletedTagihan} tagihan dan {$deletedPembayaran} pembayaran dari {$siswaCount} siswa telah dihapus. Status kembali ke \"KOSONG\".");
+        } catch (\Throwable $exception) {
+            return back()->with('error', 'Gagal mereset tagihan: '.$exception->getMessage());
+        }
     }
 }
-

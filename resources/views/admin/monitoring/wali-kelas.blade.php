@@ -1,227 +1,31 @@
-{{-- resources/views/ketua/monitoring/wali-kelas.blade.php --}}
-
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Monitoring Wali Kelas')
-
-@section('page-title', 'Monitoring Data Wali Kelas')
-@section('page-subtitle', 'Lihat progress penyelesaian rapor per wali kelas')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-.card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    margin-bottom: 24px;
-}
-
-.card-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #f9fafb;
-}
-
-.card-header h5 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #1a1a1a;
-}
-
-.card-body {
-    padding: 24px;
-}
-
-.table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.table thead {
-    background: #f9fafb;
-}
-
-.table th {
-    padding: 12px 16px;
-    text-align: left;
-    font-weight: 600;
-    color: #374151;
-    border-bottom: 2px solid #e5e7eb;
-    font-size: 13px;
-    text-transform: uppercase;
-}
-
-.table td {
-    padding: 14px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    color: #374151;
-}
-
-.table tbody tr:hover {
-    background: #f9fafb;
-}
-
-.badge {
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-.badge-info {
-    background: #dbeafe;
-    color: #1e40af;
-}
-
-.badge-success {
-    background: #d1fae5;
-    color: #065f46;
-}
-
-.badge-warning {
-    background: #fef3c7;
-    color: #92400e;
-}
-
-.badge-danger {
-    background: #fee2e2;
-    color: #991b1b;
-}
-
-/* Progress Bar */
-.progress-bar-container {
-    width: 100%;
-    height: 24px;
-    background: #e5e7eb;
-    border-radius: 12px;
-    overflow: hidden;
-    position: relative;
-}
-
-.progress-bar-fill {
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    font-weight: 600;
-    color: white;
-    transition: width 0.3s ease;
-}
-
-.progress-100 { background: #10b981; }
-.progress-75 { background: #3b82f6; }
-.progress-50 { background: #f59e0b; }
-.progress-25 { background: #ef4444; }
-
-.empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: #9ca3af;
-}
-
-.empty-state i {
-    font-size: 48px;
-    color: #d1d5db;
-    margin-bottom: 16px;
-}
-</style>
-@endsection
+@section('page-title', 'Monitoring Wali Kelas')
+@section('page-subtitle', 'Pantau penyelesaian rapor pada setiap kelas')
 
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-    <div class="card">
-        <div class="card-header">
-            <h5><i class="fas fa-user-tie"></i> Monitoring Wali Kelas & Progress Rapor</h5>
-        </div>
-        <div class="card-body">
-            @if($waliKelas->count() > 0)
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Nama Wali Kelas</th>
-                        <th>Kelas</th>
-                        <th>Tahun Ajaran</th>
-                        <th>Total Siswa</th>
-                        <th>Rapor Selesai</th>
-                        <th style="width: 250px;">Progress</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($waliKelas as $wali)
-                    <tr>
-                        <td><strong>{{ $wali->nama_lengkap }}</strong></td>
-                        <td>
-                            <span class="badge badge-info">{{ $wali->kelas_info->nama_kelas }}</span>
-                        </td>
-                        <td>{{ $wali->kelas_info->tahunAjaran->nama_tahun_ajaran }}</td>
-                        <td style="text-align: center;">
-                            <strong style="font-size: 16px;">{{ $wali->total_siswa }}</strong>
-                        </td>
-                        <td style="text-align: center;">
-                            <strong style="font-size: 16px; color: #10b981;">{{ $wali->rapor_selesai }}</strong>
-                        </td>
-                        <td>
-                            <div class="progress-bar-container">
-                                <div class="progress-bar-fill 
-                                    @if($wali->progress_rapor == 100) progress-100
-                                    @elseif($wali->progress_rapor >= 75) progress-75
-                                    @elseif($wali->progress_rapor >= 50) progress-50
-                                    @else progress-25
-                                    @endif" 
-                                    style="width: {{ $wali->progress_rapor }}%">
-                                    {{ number_format($wali->progress_rapor, 1) }}%
-                                </div>
-                            </div>
-                            <small style="color: #6b7280; margin-top: 4px; display: block;">
-                                @if($wali->progress_rapor == 100)
-                                    <i class="fas fa-check-circle"></i> Semua rapor sudah selesai
-                                @elseif($wali->progress_rapor >= 75)
-                                    <i class="fas fa-file-alt"></i> Hampir selesai
-                                @elseif($wali->progress_rapor >= 50)
-                                    ⏳ Sedang proses
-                                @else
-                                    <i class="fas fa-exclamation-triangle"></i> Perlu ditindaklanjuti
-                                @endif
-                            </small>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-            @else
-            <div class="empty-state">
-                <i class="fas fa-user-tie"></i>
-                <p style="font-weight: 500; font-size: 16px; margin-bottom: 8px;">Belum Ada Wali Kelas</p>
-                <small>Data wali kelas akan muncul setelah ditugaskan oleh Admin</small>
-            </div>
-            @endif
-        </div>
-    </div>
+@php
+    $isWaka = request()->routeIs('waka.*');
+    $routeName = $isWaka ? 'waka.monitoring.wali-kelas' : (request()->routeIs('ketua.*') ? 'ketua.monitoring.wali-kelas' : 'admin.monitoring.wali-kelas');
+    $rows=$waliKelas->getCollection();
+    $totalSiswa=$rows->sum('total_siswa');
+    $raporSelesai=$rows->sum('rapor_selesai');
+    $avgProgress=$rows->isNotEmpty()?round($rows->avg('progress_rapor'),1):0;
+@endphp
+<div class="min-w-0 w-full space-y-4">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">@foreach([['value'=>$waliKelas->total(),'label'=>'Wali kelas','icon'=>'fas fa-user-tie','tone'=>'bg-blue-50 text-blue-700'],['value'=>$rows->sum('kelas_count'),'label'=>'Kelas yang tampil','icon'=>'fas fa-school','tone'=>'bg-violet-50 text-violet-700'],['value'=>$totalSiswa,'label'=>'Siswa terpantau','icon'=>'fas fa-users','tone'=>'bg-emerald-50 text-emerald-700'],['value'=>$raporSelesai,'label'=>'Rapor selesai ('.number_format($avgProgress,1).'%)','icon'=>'fas fa-file-circle-check','tone'=>'bg-amber-50 text-amber-700']] as $stat)<article class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-2xl sm:flex sm:items-center sm:gap-x-3 border border-slate-200 bg-white p-3 shadow-sm sm:p-4"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $stat['tone'] }}"><i class="{{ $stat['icon'] }}"></i></span><div class="contents sm:block sm:min-w-0"><strong class="block text-xl font-extrabold text-slate-950">{{ $stat['value'] }}</strong><span class="col-span-2 block break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500">{{ $stat['label'] }}</span></div></article>@endforeach</section>
 
-    {{-- Info Card --}}
-    <div class="card" style="background: #eff6ff; border: 1px solid #bfdbfe;">
-        <div class="card-body" style="padding: 20px;">
-            <div style="display: flex; align-items: start; gap: 16px;">
-                <div style="font-size: 32px;">ℹ️</div>
-                <div>
-                    <strong style="color: #1e40af; display: block; margin-bottom: 8px;">Informasi Progress Rapor</strong>
-                    <ul style="color: #1e40af; margin: 0; padding-left: 20px; line-height: 1.8;">
-                        <li>Progress dihitung berdasarkan jumlah rapor yang sudah diterbitkan dibanding total siswa</li>
-                        <li>Rapor dengan status "Diterbitkan" dihitung sebagai selesai</li>
-                        <li>Warna hijau (100%) = Semua rapor selesai</li>
-                        <li>Warna biru (75-99%) = Hampir selesai</li>
-                        <li>Warna kuning (50-74%) = Sedang proses</li>
-                        <li>Warna merah (<50%) = Perlu perhatian khusus</li>
-                    </ul>
-                </div>
-            </div>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-3"><div><h3 class="font-extrabold text-slate-950"><i class="fas fa-chart-line mr-2 text-brand-600"></i>Progress per wali kelas</h3><p class="mt-1 text-xs text-slate-500">Rapor selesai dihitung dari rapor berstatus diterbitkan.</p></div>@if(request()->anyFilled(['search','cabang_id','tahun_ajaran_id']))<a href="{{ route($routeName) }}" class="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700 no-underline">Reset filter</a>@endif</div><form action="{{ route($routeName) }}" method="GET" class="mt-4 grid gap-2 sm:grid-cols-2 {{ $isWaka ? 'xl:grid-cols-[minmax(240px,1fr)_170px_auto]' : 'xl:grid-cols-[minmax(240px,1fr)_220px_170px_auto]' }}"><label class="relative sm:col-span-2 xl:col-span-1"><i class="fas fa-search absolute left-3.5 top-3.5 text-xs text-slate-400"></i><input name="search" value="{{ request('search') }}" placeholder="Cari wali kelas..." class="h-11 w-full rounded-xl border border-slate-300 !pl-10 pr-3 text-sm"></label>@unless($isWaka)<select name="cabang_id" @change="$el.form.submit()" class="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm"><option value="">Semua cabang</option>@foreach($cabangs as $cabang)<option value="{{ $cabang->id }}" @selected((string)request('cabang_id')===(string)$cabang->id)>{{ $cabang->nama_cabang }}</option>@endforeach</select>@endunless<select name="tahun_ajaran_id" @change="$el.form.submit()" class="h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm">@foreach($tahunAjarans as $tahun)<option value="{{ $tahun->id }}" @selected((int)$taFilterId===$tahun->id)>{{ $tahun->nama_tahun_ajaran }}{{ $tahun->is_active?' (Aktif)':'' }}</option>@endforeach</select><button class="h-11 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white">Cari</button></form></header>
+        <div class="divide-y divide-slate-100 lg:hidden">
+            @forelse($waliKelas as $wali)
+                @php $progress=$wali->progress_rapor??0; $kelasNames=$wali->kelas_names?:($wali->kelas_info?->nama_kelas??'-'); $cabangNames=$wali->cabang_names?:($wali->kelas_info?->cabang?->nama_cabang??'-'); $tahunNames=$wali->tahun_ajaran_names?:($wali->kelas_info?->tahunAjaran?->nama_tahun_ajaran??'-'); @endphp
+                <article id="m-{{ $loop->iteration }}" class="p-4"><div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xs font-extrabold text-blue-700">{{ strtoupper(substr($wali->nama_lengkap,0,1)) }}</span><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-slate-950">{{ $wali->nama_lengkap }}</strong><span class="block truncate text-xs text-slate-500">{{ $wali->nip ?: 'NIP belum diisi' }} &middot; {{ $tahunNames }}</span></div><span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $progress>=75?'bg-emerald-50 text-emerald-700':($progress>=50?'bg-amber-50 text-amber-700':'bg-red-50 text-red-700') }}">{{ number_format($progress,1) }}%</span></div><div class="mt-3 rounded-xl bg-slate-50 p-3"><span class="block truncate text-xs font-bold text-slate-800">{{ $kelasNames }}</span><small class="block truncate text-slate-400">{{ $cabangNames }}</small><div class="mt-2 flex justify-between text-[10px] text-slate-500"><span>{{ $wali->rapor_selesai??0 }} dari {{ $wali->total_siswa??0 }} rapor terbit</span><span>{{ $progress>=100?'Selesai':($progress>=75?'Hampir selesai':($progress>=50?'Proses':'Perlu tindak lanjut')) }}</span></div><progress max="100" value="{{ min($progress,100) }}" class="mt-1 h-2 w-full accent-brand-600"></progress></div></article>
+            @empty<p class="p-10 text-center text-sm text-slate-500">Belum ada penugasan wali kelas pada periode ini.</p>@endforelse
         </div>
-    </div>
+        <div class="hidden overflow-x-auto lg:block"><table class="w-full table-fixed text-left text-sm"><colgroup><col class="w-[23%]"><col><col class="w-[16%]"><col class="w-20"><col class="w-24"><col class="w-[18%]"></colgroup><thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Wali kelas</th><th class="px-3 py-3">Kelas dan cabang</th><th class="px-3 py-3">Tahun ajaran</th><th class="px-3 py-3 text-center">Siswa</th><th class="px-3 py-3 text-center">Rapor terbit</th><th class="px-5 py-3">Progress</th></tr></thead><tbody class="divide-y divide-slate-100">@forelse($waliKelas as $wali)@php $progress=$wali->progress_rapor??0; $kelasNames=$wali->kelas_names?:($wali->kelas_info?->nama_kelas??'-'); $cabangNames=$wali->cabang_names?:($wali->kelas_info?->cabang?->nama_cabang??'-'); $tahunNames=$wali->tahun_ajaran_names?:($wali->kelas_info?->tahunAjaran?->nama_tahun_ajaran??'-'); @endphp<tr id="d-{{ $loop->iteration }}"><td class="px-5 py-3"><strong class="block truncate text-slate-950">{{ $wali->nama_lengkap }}</strong><span class="block truncate text-xs text-slate-500">{{ $wali->nip ?: 'NIP belum diisi' }}</span></td><td class="px-3 py-3"><span class="block truncate text-xs font-bold text-slate-700" title="{{ $kelasNames }}">{{ $kelasNames }}</span><small class="block truncate text-slate-400" title="{{ $cabangNames }}">{{ $cabangNames }}</small></td><td class="px-3 py-3"><span class="block truncate whitespace-nowrap text-xs text-slate-600">{{ $tahunNames }}</span></td><td class="px-3 py-3 text-center font-bold text-slate-800">{{ $wali->total_siswa??0 }}</td><td class="px-3 py-3 text-center font-bold text-emerald-700">{{ $wali->rapor_selesai??0 }}</td><td class="px-5 py-3"><div class="flex justify-between text-[10px] text-slate-500"><span>{{ number_format($progress,1) }}%</span><span>{{ $progress>=100?'Selesai':($progress>=75?'Hampir':($progress>=50?'Proses':'Tindak lanjut')) }}</span></div><progress max="100" value="{{ min($progress,100) }}" class="mt-1 h-2 w-full accent-brand-600"></progress></td></tr>@empty<tr><td colspan="6" class="p-10 text-center text-sm text-slate-500">Belum ada penugasan wali kelas pada periode ini.</td></tr>@endforelse</tbody></table></div>
+        <x-cleanflow.muat-lagi :items="$waliKelas" />
+    </section>
 </div>
 @endsection

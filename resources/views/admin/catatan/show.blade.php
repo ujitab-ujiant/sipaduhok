@@ -1,296 +1,83 @@
-{{-- resources/views/ketua/catatan/show.blade.php --}}
-
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Detail Catatan')
-
 @section('page-title', 'Detail Catatan')
-@section('page-subtitle', 'Lihat detail catatan yang telah dikirim')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-.card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    margin-bottom: 24px;
-}
-
-.card-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #f9fafb;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.card-header h5 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #1a1a1a;
-}
-
-.card-body {
-    padding: 24px;
-}
-
-.btn {
-    padding: 10px 20px;
-    border-radius: 8px;
-    font-weight: 500;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    transition: all 0.3s;
-    border: none;
-    cursor: pointer;
-}
-
-.btn-secondary {
-    background: #e5e7eb;
-    color: #374151;
-}
-
-.btn-secondary:hover {
-    background: #d1d5db;
-}
-
-.detail-section {
-    margin-bottom: 24px;
-}
-
-.detail-label {
-    font-weight: 600;
-    color: #6b7280;
-    font-size: 13px;
-    text-transform: uppercase;
-    margin-bottom: 8px;
-}
-
-.detail-value {
-    color: #1a1a1a;
-    font-size: 15px;
-    line-height: 1.6;
-}
-
-.badge {
-    padding: 6px 14px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 600;
-    display: inline-block;
-}
-
-.badge-biasa {
-    background: #e5e7eb;
-    color: #4b5563;
-}
-
-.badge-penting {
-    background: #fef3c7;
-    color: #92400e;
-}
-
-.badge-mendesak {
-    background: #fee2e2;
-    color: #991b1b;
-}
-
-.badge-semua {
-    background: #dbeafe;
-    color: #1e40af;
-}
-
-.badge-role {
-    background: #d1fae5;
-    color: #065f46;
-}
-
-.badge-individu {
-    background: #fce7f3;
-    color: #9f1239;
-}
-
-.pembaca-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-height: 400px;
-    overflow-y: auto;
-}
-
-.pembaca-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px;
-    background: #f9fafb;
-    border-radius: 8px;
-    border: 1px solid #e5e7eb;
-}
-
-.pembaca-avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    font-weight: 600;
-    font-size: 16px;
-}
-
-.pembaca-info {
-    flex: 1;
-}
-
-.pembaca-name {
-    font-weight: 600;
-    color: #1a1a1a;
-    margin-bottom: 2px;
-}
-
-.pembaca-time {
-    font-size: 12px;
-    color: #6b7280;
-}
-
-.empty-pembaca {
-    text-align: center;
-    padding: 40px 20px;
-    color: #9ca3af;
-}
-
-.divider {
-    height: 1px;
-    background: #e5e7eb;
-    margin: 24px 0;
-}
-</style>
-@endsection
+@section('page-subtitle', 'Isi, penerima, dan status baca catatan')
 
 @section('content')
-<div style="max-width: 900px; margin: 0 auto; padding: 0 1rem;">
-    <div class="card">
-        <div class="card-header">
-            <h5><i class="fas fa-envelope-open"></i> Detail Catatan</h5>
-            <a href="{{ route('admin.catatan.index') }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left"></i>
-                Kembali
-            </a>
-        </div>
-        <div class="card-body">
-            {{-- Judul --}}
-            <div class="detail-section">
-                <div class="detail-label">Judul</div>
-                <div class="detail-value" style="font-size: 20px; font-weight: 600;">
-                    {{ $catatan->judul }}
-                </div>
-            </div>
+@php
+    $routePrefix = request()->routeIs('waka.*') ? 'waka' : (request()->routeIs('ketua.*') ? 'ketua' : 'admin');
+    $sentAt = $catatan->tanggal_kirim ? \Carbon\Carbon::parse($catatan->tanggal_kirim) : $catatan->created_at;
+    $priority = $catatan->prioritas ?: 'biasa';
+    $readers = $catatan->relationLoaded('pembaca') ? $catatan->pembaca : collect();
+    $readerCount = $catatan->relationLoaded('pembaca') ? $readers->count() : $catatan->totalPembaca();
+    $priorityMeta = [
+        'biasa' => ['Biasa', 'fa-file-lines', 'bg-blue-50 text-blue-700 ring-blue-200'],
+        'penting' => ['Penting', 'fa-triangle-exclamation', 'bg-amber-50 text-amber-700 ring-amber-200'],
+        'mendesak' => ['Mendesak', 'fa-circle-exclamation', 'bg-red-50 text-red-700 ring-red-200'],
+    ][$priority] ?? ['Biasa', 'fa-file-lines', 'bg-blue-50 text-blue-700 ring-blue-200'];
+    $recipient = match($catatan->tipe_penerima) {
+        'semua' => ['Semua pengguna', 'fa-users', 'bg-blue-50 text-blue-700 ring-blue-200'],
+        'role' => [ucwords(str_replace('_', ' ', $catatan->role_penerima)), 'fa-user-tag', 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
+        default => [$catatan->penerima->name ?? 'Individu', 'fa-user', 'bg-violet-50 text-violet-700 ring-violet-200'],
+    };
+@endphp
 
-            {{-- Info Grid --}}
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 24px;">
-                <div class="detail-section" style="margin: 0;">
-                    <div class="detail-label">Dikirim Oleh</div>
-                    <div class="detail-value">
-                        <strong>{{ $catatan->pengirim->name }}</strong>
-                    </div>
-                </div>
-
-                <div class="detail-section" style="margin: 0;">
-                    <div class="detail-label">Tanggal Kirim</div>
-                    <div class="detail-value">
-                        {{ $catatan->tanggal_kirim->format('d F Y, H:i') }} WIB
-                    </div>
-                </div>
-
-                <div class="detail-section" style="margin: 0;">
-                    <div class="detail-label">Prioritas</div>
-                    <div class="detail-value">
-                        <span class="badge badge-{{ $catatan->prioritas }}">
-                            @if($catatan->prioritas === 'biasa') <i class="fas fa-file-alt"></i>
-                            @elseif($catatan->prioritas === 'penting') <i class="fas fa-exclamation-triangle"></i>
-                            @else 🚨
-                            @endif
-                            {{ strtoupper($catatan->prioritas) }}
-                        </span>
-                    </div>
-                </div>
-
-                <div class="detail-section" style="margin: 0;">
-                    <div class="detail-label">Penerima</div>
-                    <div class="detail-value">
-                        @if($catatan->tipe_penerima === 'semua')
-                            <span class="badge badge-semua"><i class="fas fa-bullhorn"></i> Semua Pengguna</span>
-                        @elseif($catatan->tipe_penerima === 'role')
-                            <span class="badge badge-role">
-                                <i class="fas fa-users"></i> {{ ucwords(str_replace('_', ' ', $catatan->role_penerima)) }}
-                            </span>
-                        @else
-                            <span class="badge badge-individu">
-                                👤 {{ $catatan->penerima->name ?? 'User' }}
-                            </span>
-                        @endif
-                    </div>
-                </div>
-            </div>
-
-            <div class="divider"></div>
-
-            {{-- Isi Catatan --}}
-            <div class="detail-section">
-                <div class="detail-label">Isi Catatan</div>
-                <div class="detail-value" style="background: #f9fafb; padding: 20px; border-radius: 8px; white-space: pre-wrap;">{{ $catatan->isi_catatan }}</div>
-            </div>
-
-            <div class="divider"></div>
-
-            {{-- Daftar Pembaca --}}
-            <div class="detail-section">
-                <div class="detail-label" style="margin-bottom: 16px;">
-                    Dibaca Oleh ({{ $catatan->totalPembaca() }} orang)
-                </div>
-                
-                @if($catatan->pembaca->count() > 0)
-                <div class="pembaca-list">
-                    @foreach($catatan->pembaca as $pembaca)
-                    <div class="pembaca-item">
-                        <div class="pembaca-avatar">
-                            {{ strtoupper(substr($pembaca->name, 0, 1)) }}
-                        </div>
-                        <div class="pembaca-info">
-                            <div class="pembaca-name">{{ $pembaca->name }}</div>
-                            <div class="pembaca-time">
-                                <i class="fas fa-clock"></i>
-                                Dibaca {{ $pembaca->pivot->dibaca_pada->diffForHumans() }}
-                            </div>
-                        </div>
-                        <div>
-                            <span class="badge" style="background: #d1fae5; color: #065f46;">
-                                ✓ Sudah dibaca
-                            </span>
-                        </div>
-                    </div>
-                    @endforeach
-                </div>
-                @else
-                <div class="empty-pembaca">
-                    <i class="fas fa-eye-slash" style="font-size: 36px; color: #d1d5db; margin-bottom: 12px;"></i>
-                    <p style="font-weight: 500;">Belum ada yang membaca catatan ini</p>
-                    <small>Status akan update otomatis ketika ada yang membaca</small>
-                </div>
-                @endif
-            </div>
-        </div>
+<div class="space-y-4">
+    <div class="flex items-center justify-between gap-3">
+        <a href="{{ route($routePrefix . '.catatan.index') }}" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-700 no-underline transition hover:border-brand-300 hover:text-brand-700"><i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali</a>
+        @if((int) $catatan->pengirim_id === (int) auth()->id())
+        <form action="{{ route($routePrefix . '.catatan.destroy', $catatan->id) }}" method="POST" data-confirm data-confirm-title="Hapus catatan ini?" data-confirm-message="Riwayat catatan akan dihapus dan tidak dapat dipulihkan." data-confirm-text="Ya, hapus">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-red-50 px-3.5 text-sm font-bold text-red-700 hover:bg-red-100"><i class="fas fa-trash" aria-hidden="true"></i>Hapus</button>
+        </form>
+        @endif
     </div>
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 px-4 py-5 sm:px-6">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs font-bold uppercase tracking-wider text-brand-600">Catatan terkirim</p>
+                    <h2 class="mt-1 break-words text-xl font-extrabold leading-tight text-slate-950 sm:text-2xl">{{ $catatan->judul }}</h2>
+                    <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-500">
+                        <span><i class="fas fa-user mr-1.5 text-slate-400" aria-hidden="true"></i>{{ $catatan->pengirim->name ?? '-' }}</span>
+                        <span><i class="far fa-clock mr-1.5 text-slate-400" aria-hidden="true"></i>{{ $sentAt?->locale('id')->translatedFormat('d F Y, H:i') }} WIB</span>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 {{ $priorityMeta[2] }}"><i class="fas {{ $priorityMeta[1] }}" aria-hidden="true"></i>{{ $priorityMeta[0] }}</span>
+                    <span class="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 {{ $recipient[2] }}"><i class="fas {{ $recipient[1] }}" aria-hidden="true"></i><span class="truncate">{{ $recipient[0] }}</span></span>
+                </div>
+            </div>
+        </header>
+
+        <div class="p-4 sm:p-6">
+            <h3 class="flex items-center gap-2 text-sm font-extrabold text-slate-900"><i class="fas fa-align-left text-brand-600" aria-hidden="true"></i>Isi catatan</h3>
+            <div class="mt-3 whitespace-pre-wrap break-words rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-7 text-slate-700 sm:p-5">{{ $catatan->isi_catatan }}</div>
+        </div>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+            <div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><i class="fas fa-eye" aria-hidden="true"></i></span><div><h3 class="font-extrabold text-slate-950">Status pembaca</h3><p class="mt-0.5 text-xs text-slate-500">Pengguna yang sudah membuka catatan.</p></div></div>
+            <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">{{ number_format($readerCount) }} dibaca</span>
+        </header>
+
+        @if($readers->isNotEmpty())
+            <div class="grid gap-2 p-4 sm:grid-cols-2 xl:grid-cols-3 sm:p-5">
+                @foreach($readers as $reader)
+                    <article class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-violet-500 text-sm font-extrabold text-white">{{ strtoupper(substr($reader->name, 0, 1)) }}</span>
+                        <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-slate-900">{{ $reader->name }}</span><span class="mt-0.5 block text-xs text-slate-500">{{ $reader->pivot->dibaca_pada ? \Carbon\Carbon::parse($reader->pivot->dibaca_pada)->locale('id')->diffForHumans() : 'Waktu tidak tersedia' }}</span></span>
+                        <i class="fas fa-circle-check shrink-0 text-emerald-500" aria-label="Sudah dibaca"></i>
+                    </article>
+                @endforeach
+            </div>
+        @else
+            <div class="px-5 py-12 text-center"><span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-xl text-slate-400"><i class="fas fa-eye-slash" aria-hidden="true"></i></span><h4 class="mt-4 font-extrabold text-slate-800">Belum ada pembaca</h4><p class="mt-1 text-sm text-slate-500">Status diperbarui ketika penerima membuka catatan.</p></div>
+        @endif
+    </section>
 </div>
 @endsection

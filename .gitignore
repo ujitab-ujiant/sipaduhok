@@ -1,4 +1,5 @@
 /.phpunit.cache
+/.claude
 /node_modules
 /public/build
 /public/hot
@@ -20,3 +21,36 @@ yarn-error.log
 
 # SSL Certificate Bundle
 /cacert.pem
+
+# Internal documentation & test artifacts (not for repo)
+BILLING_SYSTEM_OVERVIEW.md
+DEPLOYMENT_GUIDE.md
+GOOGLE_SHEETS_COMPLETION_REPORT.md
+implementation_plan.md.resolved
+PRODUCTION_FIX_INSTRUCTIONS.md
+SETUP.md
+START_HERE_TESTING.md
+TESTING_DATA_GENERATOR.md
+TESTING_GUIDE.md
+TESTING_GUIDE_INDONESIA.md
+TESTING_QUICK_REFERENCE.md
+VERIFICATION_AND_DELIVERY_REPORT.md
+kontak_html.txt
+groq_models.json
+
+/*.md
+!/README.md
+
+# clean-production branch only: internal docs/diagrams/flow not needed on VPS
+/docs/
+/flow.md
+
+# Berkas laporan/pengujian internal - lokal saja, jangan di-push
+/laporan-pengujian/
+
+# Kredensial skrip screenshot UI - JANGAN PERNAH di-commit
+/tools/ui-capture/akun.local.json
+# Hasil screenshot (berat, dan bisa memuat data siswa nyata)
+/docs/figma/screenshots/
+# Arsip zip UI kit (3,9 MB) - duplikat dari folder docs/figma/ui-kit/ yang sudah dilacak
+/docs/figma/ui-kit.zip

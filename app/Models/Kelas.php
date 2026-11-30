@@ -37,15 +37,17 @@ class Kelas extends Model
         return $this->belongsTo(TenagaPendidik::class, 'wali_kelas_id');
     }
 
+    public function jadwalPelajaran()
+    {
+        return $this->belongsToMany(JadwalPelajaran::class, 'jadwal_kelas');
+    }
+
     public function siswa()
     {
         return $this->hasMany(Siswa::class);
     }
 
-    public function jadwalPelajaran()
-    {
-        return $this->hasMany(JadwalPelajaran::class);
-    }
+
 
     public function materi()
     {
@@ -78,5 +80,37 @@ class Kelas extends Model
     public function guruPengajar()
     {
         return $this->hasMany(\App\Models\GuruPengajarKelas::class, 'kelas_id');
+    }
+
+    /**
+     * Get wali kelas assignments (many-to-many).
+     */
+    public function waliKelasAssignments()
+    {
+        return $this->hasMany(\App\Models\WaliKelasAssignment::class, 'kelas_id');
+    }
+
+    /**
+     * Get all wali kelas untuk kelas ini (via pivot).
+     */
+    public function waliKelasMultiple()
+    {
+        return $this->belongsToMany(TenagaPendidik::class, 'wali_kelas_assignments', 'kelas_id', 'tenaga_pendidik_id')
+            ->withPivot('assigned_at')
+            ->withTimestamps();
+    }
+
+    public function isTingkatAkhir(): bool
+    {
+        $jenjang = strtoupper($this->jenjang ?? '');
+        preg_match('/(\d+)/', $this->nama_kelas ?? '', $matches);
+        $tingkat = (int) ($matches[1] ?? 0);
+
+        return match ($jenjang) {
+            'SD' => $tingkat === 6,
+            'SMP' => $tingkat === 9,
+            'SMA' => $tingkat === 12,
+            default => false,
+        };
     }
 }

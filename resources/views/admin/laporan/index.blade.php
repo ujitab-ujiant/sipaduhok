@@ -1,421 +1,65 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
-@section('title', 'Cetak Laporan')
-
-@section('page-title', 'Cetak Laporan')
-@section('page-subtitle', 'Cetak berbagai jenis laporan')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-.stats-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 20px;
-    margin-bottom: 30px;
-}
-
-@media (max-width: 1200px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 576px) { .stats-row { grid-template-columns: 1fr; } }
-
-.stat-mini {
-    background: white;
-    border-radius: 12px;
-    padding: 20px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-}
-
-.stat-mini-icon {
-    width: 50px;
-    height: 50px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-}
-
-.stat-mini-icon.blue { background: #eff6ff; }
-.stat-mini-icon.green { background: #f0fdf4; }
-.stat-mini-icon.purple { background: #faf5ff; }
-.stat-mini-icon.orange { background: #fff7ed; }
-
-.stat-mini-info h4 { font-size: 24px; font-weight: 700; color: #111827; margin: 0; }
-.stat-mini-info p { font-size: 13px; color: #6b7280; margin: 0; }
-
-.report-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
-}
-
-@media (max-width: 992px) { .report-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 576px) { .report-grid { grid-template-columns: 1fr; } }
-
-.report-card {
-    background: white;
-    border-radius: 16px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-    overflow: hidden;
-    transition: all 0.3s;
-}
-
-.report-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 8px 30px rgba(0,0,0,0.12);
-}
-
-.report-card-header {
-    padding: 24px;
-    color: white;
-    position: relative;
-    overflow: hidden;
-}
-
-.report-card-header::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    right: -30%;
-    width: 150px;
-    height: 150px;
-    background: rgba(255,255,255,0.1);
-    border-radius: 50%;
-}
-
-.report-card-header.blue { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.report-card-header.green { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-.report-card-header.purple { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); }
-.report-card-header.orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-.report-card-header.teal { background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%); }
-.report-card-header.pink { background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); }
-
-.report-card-icon { font-size: 32px; margin-bottom: 12px; position: relative; z-index: 1; }
-.report-card-title { font-size: 18px; font-weight: 600; margin: 0; position: relative; z-index: 1; color: white; }
-
-.report-card-body { padding: 24px; }
-.report-card-desc { font-size: 14px; color: #6b7280; margin-bottom: 20px; line-height: 1.6; }
-
-.report-form { display: flex; flex-direction: column; gap: 12px; }
-
-.form-group { display: flex; flex-direction: column; gap: 6px; }
-.form-group label { font-size: 12px; font-weight: 600; color: #374151; text-transform: uppercase; }
-
-.form-group select, .form-group input {
-    padding: 10px 14px;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    font-size: 14px;
-    transition: all 0.2s;
-}
-
-.form-group select:focus, .form-group input:focus {
-    outline: none;
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.btn-print {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 12px 20px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s;
-    color: white;
-    margin-top: 8px;
-}
-
-.btn-print.blue { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.btn-print.green { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-.btn-print.purple { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); }
-.btn-print.orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-.btn-print.teal { background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%); }
-.btn-print.pink { background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); }
-
-.btn-print:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
-
-.section-title {
-    font-size: 20px;
-    font-weight: 600;
-    color: #111827;
-    margin-bottom: 20px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.section-title i { color: #6b7280; }
-</style>
-@endsection
+@section('title', 'Pusat Laporan')
+@section('page-title', 'Pusat Laporan')
+@section('page-subtitle', 'Pilih data dan cakupan sebelum membuka dokumen cetak')
 
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-    {{-- Quick Stats --}}
-    <div class="stats-row">
-        <div class="stat-mini">
-            <div class="stat-mini-icon blue"><i class="fas fa-graduation-cap"></i></div>
-            <div class="stat-mini-info">
-                <h4>{{ $stats['totalSiswa'] }}</h4>
-                <p>Siswa Aktif</p>
-            </div>
-        </div>
-        <div class="stat-mini">
-            <div class="stat-mini-icon green"><i class="fas fa-school"></i></div>
-            <div class="stat-mini-info">
-                <h4>{{ $stats['totalGuru'] }}</h4>
-                <p>Tenaga Pendidik</p>
-            </div>
-        </div>
-        <div class="stat-mini">
-            <div class="stat-mini-icon purple"><i class="fas fa-door-open"></i></div>
-            <div class="stat-mini-info">
-                <h4>{{ $stats['totalKelas'] }}</h4>
-                <p>Kelas Aktif</p>
-            </div>
-        </div>
-        <div class="stat-mini">
-            <div class="stat-mini-icon orange"><i class="fas fa-school"></i></div>
-            <div class="stat-mini-info">
-                <h4>{{ $stats['totalCabang'] }}</h4>
-                <p>Cabang</p>
-            </div>
-        </div>
-    </div>
+@php
+    $routePrefix = $routePrefix ?? 'admin.laporan';
+    $supportsAcademic = $supportsAcademic ?? false;
+    $classOptions = $kelasList->map(fn ($kelas) => ['id' => (string) $kelas->id, 'name' => $kelas->nama_kelas, 'level' => $kelas->jenjang, 'branchId' => (string) $kelas->cabang_id, 'branch' => $kelas->cabang->nama_cabang ?? 'Cabang belum diatur'])->values();
+    $fieldClass = 'h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
+    $cards = [
+        ['key' => 'siswa', 'title' => 'Daftar siswa', 'desc' => 'Data siswa menurut periode, lokasi, dan kelas.', 'icon' => 'fa-user-graduate', 'tone' => 'bg-blue-50 text-blue-700'],
+        ['key' => 'tenaga-pendidik', 'title' => 'Tenaga pendidik', 'desc' => 'Daftar guru, wali kelas, dan staf sekolah.', 'icon' => 'fa-chalkboard-user', 'tone' => 'bg-emerald-50 text-emerald-700'],
+        ['key' => 'kelas', 'title' => 'Daftar kelas', 'desc' => 'Kelas, wali, jumlah siswa, dan kapasitas.', 'icon' => 'fa-school', 'tone' => 'bg-violet-50 text-violet-700'],
+        ['key' => 'wali-kelas', 'title' => 'Wali kelas', 'desc' => 'Penugasan wali dan jumlah siswa per kelas.', 'icon' => 'fa-user-tie', 'tone' => 'bg-amber-50 text-amber-700'],
+        ['key' => 'guru-pengajar', 'title' => 'Guru pengajar', 'desc' => 'Guru beserta kelas dan mata pelajaran.', 'icon' => 'fa-person-chalkboard', 'tone' => 'bg-cyan-50 text-cyan-700'],
+        ['key' => 'rekap', 'title' => 'Rekap statistik', 'desc' => 'Ringkasan sekolah per cabang dan jenjang.', 'icon' => 'fa-chart-column', 'tone' => 'bg-rose-50 text-rose-700'],
+    ];
+@endphp
 
-    <h3 class="section-title"><i class="fas fa-print"></i> Pilih Jenis Laporan</h3>
+<div data-admin-report-center class="min-w-0 w-full space-y-4" x-data="{ classes: @js($classOptions), studentBranch: '', studentLevel: '', studentClass: '', get studentLevels() { return [...new Set(this.classes.filter(item => !this.studentBranch || item.branchId === this.studentBranch).map(item => item.level))].sort(); }, get studentClasses() { return this.classes.filter(item => (!this.studentBranch || item.branchId === this.studentBranch) && (!this.studentLevel || item.level === this.studentLevel)); }, resetStudentLevel() { this.studentLevel = ''; this.studentClass = ''; }, resetStudentClass() { this.studentClass = ''; } }">
+    <section class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        @foreach([['Siswa aktif', $stats['totalSiswa'], 'fa-user-graduate', 'bg-blue-50 text-blue-700'], ['Tenaga pendidik', $stats['totalGuru'], 'fa-chalkboard-user', 'bg-emerald-50 text-emerald-700'], ['Kelas aktif', $stats['totalKelas'], 'fa-school', 'bg-violet-50 text-violet-700'], ['Cabang aktif', $stats['totalCabang'], 'fa-building', 'bg-amber-50 text-amber-700']] as [$label, $value, $icon, $tone])
+            <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:items-start sm:justify-between sm:gap-x-3"><div class="contents sm:block sm:min-w-0"><strong class="block text-xl font-extrabold tabular-nums text-slate-950">{{ $value }}</strong><span class="col-span-2 mt-1 block break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500">{{ $label }}</span></div><span class="col-start-2 row-start-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $tone }}"><i class="fas {{ $icon }}"></i></span></div></article>
+        @endforeach
+    </section>
 
-    <div class="report-grid">
-        {{-- Laporan Siswa --}}
-        <div class="report-card">
-            <div class="report-card-header blue">
-                <div class="report-card-icon"><i class="fas fa-graduation-cap"></i></div>
-                <h4 class="report-card-title">Daftar Siswa</h4>
-            </div>
-            <div class="report-card-body">
-                <p class="report-card-desc">Cetak daftar siswa berdasarkan kelas, cabang, atau keseluruhan. Dapat diurutkan per abjad, kelas, atau lokasi.</p>
-                <form action="{{ route('admin.laporan.siswa') }}" method="GET" target="_blank" class="report-form">
-                    <div class="form-group">
-                        <label>Kelas</label>
-                        <select name="kelas_id">
-                            <option value="">Semua Kelas</option>
-                            @foreach($kelasList->groupBy('jenjang') as $jenjang => $kelasGroup)
-                                <optgroup label="{{ $jenjang }}">
-                                    @foreach($kelasGroup as $k)
-                                        <option value="{{ $k->id }}">{{ $k->nama_kelas }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Cabang</label>
-                        <select name="cabang_id">
-                            <option value="">Semua Cabang</option>
-                            @foreach($cabangs as $c)
-                                <option value="{{ $c->id }}">{{ $c->nama_cabang }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Urut Berdasarkan</label>
-                        <select name="sort_by">
-                            <option value="nama">Nama (Abjad)</option>
-                            <option value="kelas">Per Kelas</option>
-                            <option value="cabang">Per Cabang</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-print blue">
-                        <i class="fas fa-print"></i> Cetak Laporan
-                    </button>
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><i class="fas fa-route"></i></span><div><h2 class="text-lg font-extrabold text-slate-950">Pilih dokumen yang dibutuhkan</h2><p class="mt-1 text-sm leading-6 text-slate-500">Tentukan filter di dalam kartu, lalu pratinjau dokumen pada tab baru sebelum dicetak.</p></div></div></section>
+
+    <section class="grid gap-4 lg:grid-cols-2">
+        @foreach($cards as $card)
+            <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <header class="flex items-start gap-3 border-b border-slate-200 p-4 sm:p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $card['tone'] }}"><i class="fas {{ $card['icon'] }}"></i></span><div><h3 class="font-extrabold text-slate-950">{{ $card['title'] }}</h3><p class="mt-1 text-xs leading-5 text-slate-500">{{ $card['desc'] }}</p></div></header>
+                <form action="{{ route($routePrefix.'.'.$card['key']) }}" method="GET" target="_blank" class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
+                    @if($card['key'] === 'siswa')
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Tahun ajaran</span><select name="tahun_ajaran_id" class="{{ $fieldClass }}">@foreach($tahunAjarans as $ta)<option value="{{ $ta->id }}" @selected($tahunAjaranAktif?->id === $ta->id)>{{ $ta->nama_tahun_ajaran }}{{ $ta->is_active ? ' · Aktif' : '' }}</option>@endforeach</select></label>
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Status siswa</span><select name="status" class="{{ $fieldClass }}"><option value="aktif">Aktif</option><option value="lulus">Lulus / alumni</option></select></label>
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Cabang</span><select name="cabang_id" x-model="studentBranch" @change="resetStudentLevel" class="{{ $fieldClass }}"><option value="">Semua cabang</option>@foreach($cabangs as $branch)<option value="{{ $branch->id }}">{{ $branch->nama_cabang }}</option>@endforeach</select></label>
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Jenjang</span><select name="jenjang" x-model="studentLevel" @change="resetStudentClass" class="{{ $fieldClass }}"><option value="">Semua jenjang</option><template x-for="level in studentLevels" :key="level"><option :value="level" x-text="level"></option></template></select></label>
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Kelas</span><select name="kelas_id" x-model="studentClass" class="{{ $fieldClass }}"><option value="">Semua kelas</option><template x-for="item in studentClasses" :key="item.id"><option :value="item.id" x-text="`${item.name} · ${item.level} · ${item.branch}`"></option></template></select></label>
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Urutan</span><select name="sort_by" class="{{ $fieldClass }}"><option value="nama">Nama (abjad)</option><option value="kelas">Per kelas</option><option value="cabang">Per cabang</option></select></label>
+                    @elseif($card['key'] === 'tenaga-pendidik')
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Peran</span><select name="role" class="{{ $fieldClass }}"><option value="">Semua peran</option><option value="wali_kelas">Wali Kelas</option><option value="guru_pengajar">Guru Pengajar</option><option value="bendahara">Bendahara</option><option value="sekretaris">Sekretaris</option></select></label>
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Status akun</span><select name="status" class="{{ $fieldClass }}"><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></label>
+                        <label class="sm:col-span-2"><span class="mb-1 block text-xs font-bold text-slate-600">Urutan</span><select name="sort_by" class="{{ $fieldClass }}"><option value="nama">Nama (abjad)</option><option value="nip">NIP</option></select></label>
+                    @elseif(in_array($card['key'], ['kelas', 'wali-kelas']))
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Tahun ajaran</span><select name="tahun_ajaran_id" class="{{ $fieldClass }}">@foreach($tahunAjarans as $ta)<option value="{{ $ta->id }}" @selected($tahunAjaranAktif?->id === $ta->id)>{{ $ta->nama_tahun_ajaran }}{{ $ta->is_active ? ' · Aktif' : '' }}</option>@endforeach</select></label>
+                        <label><span class="mb-1 block text-xs font-bold text-slate-600">Jenjang</span><select name="jenjang" class="{{ $fieldClass }}"><option value="">Semua jenjang</option>@foreach(['PAUD','SD','SMP','SMA'] as $level)<option value="{{ $level }}">{{ $level }}</option>@endforeach</select></label>
+                        @if($card['key'] === 'kelas')<label class="sm:col-span-2"><span class="mb-1 block text-xs font-bold text-slate-600">Cabang</span><select name="cabang_id" class="{{ $fieldClass }}"><option value="">Semua cabang</option>@foreach($cabangs as $branch)<option value="{{ $branch->id }}">{{ $branch->nama_cabang }}</option>@endforeach</select></label>@endif
+                    @else
+                        <label class="sm:col-span-2"><span class="mb-1 block text-xs font-bold text-slate-600">Tahun ajaran</span><select name="tahun_ajaran_id" class="{{ $fieldClass }}">@foreach($tahunAjarans as $ta)<option value="{{ $ta->id }}" @selected($tahunAjaranAktif?->id === $ta->id)>{{ $ta->nama_tahun_ajaran }}{{ $ta->is_active ? ' · Aktif' : '' }}</option>@endforeach</select></label>
+                    @endif
+                    <button type="submit" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-xs font-bold text-white hover:bg-brand-700 sm:col-span-2"><i class="fas fa-print"></i>Buka pratinjau</button>
                 </form>
-            </div>
-        </div>
+            </article>
+        @endforeach
 
-        {{-- Laporan Tenaga Pendidik --}}
-        <div class="report-card">
-            <div class="report-card-header green">
-                <div class="report-card-icon"><i class="fas fa-school"></i></div>
-                <h4 class="report-card-title">Daftar Tenaga Pendidik</h4>
-            </div>
-            <div class="report-card-body">
-                <p class="report-card-desc">Cetak daftar tenaga pendidik (guru, wali kelas, staff) dengan data lengkap.</p>
-                <form action="{{ route('admin.laporan.tenaga-pendidik') }}" method="GET" target="_blank" class="report-form">
-                    <div class="form-group">
-                        <label>Role</label>
-                        <select name="role">
-                            <option value="">Semua Role</option>
-                            <option value="wali_kelas">Wali Kelas</option>
-                            <option value="guru_pengajar">Guru Pengajar</option>
-                            <option value="bendahara">Bendahara</option>
-                            <option value="sekretaris">Sekretaris</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Status</label>
-                        <select name="status">
-                            <option value="aktif">Aktif</option>
-                            <option value="nonaktif">Non-Aktif</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Urut Berdasarkan</label>
-                        <select name="sort_by">
-                            <option value="nama">Nama (Abjad)</option>
-                            <option value="nip">NIP</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-print green">
-                        <i class="fas fa-print"></i> Cetak Laporan
-                    </button>
-                </form>
-            </div>
-        </div>
-
-        {{-- Laporan Kelas --}}
-        <div class="report-card">
-            <div class="report-card-header purple">
-                <div class="report-card-icon"><i class="fas fa-door-open"></i></div>
-                <h4 class="report-card-title">Daftar Kelas</h4>
-            </div>
-            <div class="report-card-body">
-                <p class="report-card-desc">Cetak daftar kelas dengan informasi wali kelas, jumlah siswa, dan kuota.</p>
-                <form action="{{ route('admin.laporan.kelas') }}" method="GET" target="_blank" class="report-form">
-                    <div class="form-group">
-                        <label>Tahun Ajaran</label>
-                        <select name="tahun_ajaran_id">
-                            @foreach($tahunAjarans as $ta)
-                                <option value="{{ $ta->id }}" {{ $tahunAjaranAktif && $ta->id == $tahunAjaranAktif->id ? 'selected' : '' }}>
-                                    {{ $ta->nama_tahun_ajaran }} {{ $ta->is_active ? '(Aktif)' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Jenjang</label>
-                        <select name="jenjang">
-                            <option value="">Semua Jenjang</option>
-                            <option value="PAUD">PAUD</option>
-                            <option value="SD">SD</option>
-                            <option value="SMP">SMP</option>
-                            <option value="SMA">SMA</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Cabang</label>
-                        <select name="cabang_id">
-                            <option value="">Semua Cabang</option>
-                            @foreach($cabangs as $c)
-                                <option value="{{ $c->id }}">{{ $c->nama_cabang }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-print purple">
-                        <i class="fas fa-print"></i> Cetak Laporan
-                    </button>
-                </form>
-            </div>
-        </div>
-
-        {{-- Laporan Wali Kelas --}}
-        <div class="report-card">
-            <div class="report-card-header orange">
-                <div class="report-card-icon"><i class="fas fa-user-tie"></i></div>
-                <h4 class="report-card-title">Daftar Wali Kelas</h4>
-            </div>
-            <div class="report-card-body">
-                <p class="report-card-desc">Cetak daftar wali kelas beserta kelas yang diwalikan dan jumlah siswa.</p>
-                <form action="{{ route('admin.laporan.wali-kelas') }}" method="GET" target="_blank" class="report-form">
-                    <div class="form-group">
-                        <label>Tahun Ajaran</label>
-                        <select name="tahun_ajaran_id">
-                            @foreach($tahunAjarans as $ta)
-                                <option value="{{ $ta->id }}" {{ $tahunAjaranAktif && $ta->id == $tahunAjaranAktif->id ? 'selected' : '' }}>
-                                    {{ $ta->nama_tahun_ajaran }} {{ $ta->is_active ? '(Aktif)' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Jenjang</label>
-                        <select name="jenjang">
-                            <option value="">Semua Jenjang</option>
-                            <option value="PAUD">PAUD</option>
-                            <option value="SD">SD</option>
-                            <option value="SMP">SMP</option>
-                            <option value="SMA">SMA</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-print orange">
-                        <i class="fas fa-print"></i> Cetak Laporan
-                    </button>
-                </form>
-            </div>
-        </div>
-
-        {{-- Laporan Guru Pengajar --}}
-        <div class="report-card">
-            <div class="report-card-header teal">
-                <div class="report-card-icon"><i class="fas fa-chalkboard-teacher"></i></div>
-                <h4 class="report-card-title">Daftar Guru Pengajar</h4>
-            </div>
-            <div class="report-card-body">
-                <p class="report-card-desc">Cetak daftar guru pengajar beserta kelas dan mata pelajaran yang diajar.</p>
-                <form action="{{ route('admin.laporan.guru-pengajar') }}" method="GET" target="_blank" class="report-form">
-                    <div class="form-group">
-                        <label>Tahun Ajaran</label>
-                        <select name="tahun_ajaran_id">
-                            @foreach($tahunAjarans as $ta)
-                                <option value="{{ $ta->id }}" {{ $tahunAjaranAktif && $ta->id == $tahunAjaranAktif->id ? 'selected' : '' }}>
-                                    {{ $ta->nama_tahun_ajaran }} {{ $ta->is_active ? '(Aktif)' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-print teal">
-                        <i class="fas fa-print"></i> Cetak Laporan
-                    </button>
-                </form>
-            </div>
-        </div>
-
-        {{-- Rekap Statistik --}}
-        <div class="report-card">
-            <div class="report-card-header pink">
-                <div class="report-card-icon"><i class="fas fa-chart-bar"></i></div>
-                <h4 class="report-card-title">Rekap Statistik</h4>
-            </div>
-            <div class="report-card-body">
-                <p class="report-card-desc">Cetak rekap statistik sekolah per cabang dan per jenjang pendidikan.</p>
-                <form action="{{ route('admin.laporan.rekap') }}" method="GET" target="_blank" class="report-form">
-                    <div class="form-group">
-                        <label>Tahun Ajaran</label>
-                        <select name="tahun_ajaran_id">
-                            @foreach($tahunAjarans as $ta)
-                                <option value="{{ $ta->id }}" {{ $tahunAjaranAktif && $ta->id == $tahunAjaranAktif->id ? 'selected' : '' }}>
-                                    {{ $ta->nama_tahun_ajaran }} {{ $ta->is_active ? '(Aktif)' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-print pink">
-                        <i class="fas fa-print"></i> Cetak Laporan
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
+        @if($supportsAcademic)
+            <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><header class="flex items-start gap-3 border-b border-slate-200 p-4 sm:p-5"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><i class="fas fa-arrow-trend-up"></i></span><div><h3 class="font-extrabold text-slate-950">Rekap akademik per TA</h3><p class="mt-1 text-xs leading-5 text-slate-500">Snapshot kenaikan, kelulusan, tunggakan, dan dispensasi.</p></div></header><form action="{{ route($routePrefix.'.rekap-akademik') }}" method="GET" target="_blank" class="grid gap-3 p-4 sm:grid-cols-2 sm:p-5"><label><span class="mb-1 block text-xs font-bold text-slate-600">Tahun ajaran</span><select name="tahun_ajaran_id" class="{{ $fieldClass }}">@foreach($tahunAjarans as $ta)<option value="{{ $ta->id }}" @selected($tahunAjaranAktif?->id === $ta->id)>{{ $ta->nama_tahun_ajaran }}{{ $ta->is_active ? ' · Aktif' : '' }}</option>@endforeach</select></label><label><span class="mb-1 block text-xs font-bold text-slate-600">Cabang</span><select name="cabang_id" class="{{ $fieldClass }}"><option value="">Semua cabang</option>@foreach($cabangs as $branch)<option value="{{ $branch->id }}">{{ $branch->nama_cabang }}</option>@endforeach</select></label><button type="submit" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-xs font-bold text-white hover:bg-brand-700 sm:col-span-2"><i class="fas fa-print"></i>Buka pratinjau</button></form></article>
+        @endif
+    </section>
 </div>
 @endsection

@@ -1,252 +1,45 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Kelola Flyer')
-@section('page-title', 'Kelola Flyer / Iklan')
-@section('page-subtitle', 'Pop-up informasi untuk siswa saat login')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
-
-@section('styles')
-<style>
-/* === STYLE STAT CARD VIBRANT (KONSISTEN) === */
-.stat-card {
-    padding: 24px;
-    border-radius: 12px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-    transition: transform 0.2s;
-    height: 100%;
-    color: white;
-    border: none;
-}
-.stat-card:hover { transform: translateY(-5px); }
-.stat-content { position: relative; z-index: 2; }
-.stat-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; opacity: 0.9; margin-bottom: 8px; }
-.stat-number { font-size: 28px; font-weight: 800; margin-bottom: 4px; line-height: 1; }
-.stat-desc { font-size: 13px; opacity: 0.8; }
-.stat-icon-bg { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); font-size: 60px; opacity: 0.15; z-index: 1; }
-
-.bg-grad-blue   { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.bg-grad-green  { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-.bg-grad-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-
-/* === FLYER CARD IMPROVEMENT === */
-.flyer-card {
-    border: none;
-    border-radius: 15px;
-    overflow: hidden;
-    transition: all 0.3s ease;
-}
-.flyer-card:hover {
-    transform: translateY(-10px);
-    box-shadow: 0 15px 30px rgba(0,0,0,0.15) !important;
-}
-.flyer-img-container {
-    position: relative;
-    height: 200px;
-    overflow: hidden;
-}
-.flyer-img-container img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.5s ease;
-}
-.flyer-card:hover .flyer-img-container img {
-    transform: scale(1.1);
-}
-.flyer-status-overlay {
-    position: absolute;
-    top: 15px;
-    right: 15px;
-    z-index: 3;
-}
-.flyer-badge-info {
-    background: rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(5px);
-    color: #4e73df;
-    font-weight: 800;
-    font-size: 10px;
-    padding: 5px 12px;
-    border-radius: 50px;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-}
-</style>
-@endsection
+@section('page-title', 'Kelola Flyer')
+@section('page-subtitle', 'Atur pop-up informasi berdasarkan target dan periode tayang')
 
 @section('content')
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-<div class="container-fluid px-0">
+@php
+    $routeBase = request()->routeIs('sekretaris.*') ? 'sekretaris' : 'admin.akademik';
+    $items = is_object($flyer) && method_exists($flyer, 'getCollection') ? $flyer->getCollection() : collect($flyer);
+    $total = is_object($flyer) && method_exists($flyer, 'total') ? $flyer->total() : $items->count();
+@endphp
 
-    {{-- STATISTIK FLYER --}}
-    <div class="row mb-4">
-        <div class="col-xl-4 col-md-6 mb-3">
-            <div class="stat-card bg-grad-blue shadow">
-                <div class="stat-content">
-                    <div class="stat-title">Total Flyer</div>
-                    <div class="stat-number">{{ $flyer->total() }}</div>
-                    <div class="stat-desc">Media Promosi & Info</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-images"></i></div>
-            </div>
-        </div>
-        <div class="col-xl-4 col-md-6 mb-3">
-            <div class="stat-card bg-grad-green shadow">
-                <div class="stat-content">
-                    <div class="stat-title">Flyer Aktif</div>
-                    <div class="stat-number">{{ $flyer->where('status', 'aktif')->count() }}</div>
-                    <div class="stat-desc">Muncul saat Siswa Login</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-toggle-on"></i></div>
-            </div>
-        </div>
-        <div class="col-xl-4 col-md-12 mb-3">
-            <div class="stat-card bg-grad-orange shadow">
-                <div class="stat-content">
-                    <div class="stat-title">Antrean / Draft</div>
-                    <div class="stat-number">{{ $flyer->where('status', 'nonaktif')->count() }}</div>
-                    <div class="stat-desc">Belum Dipublikasi</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-layer-group"></i></div>
-            </div>
-        </div>
-    </div>
+<div class="min-w-0 w-full space-y-5">
+    <section class="grid grid-cols-3 gap-2 sm:gap-3">
+        @foreach([
+            ['label' => 'Total', 'value' => $total, 'tone' => 'bg-brand-50 text-brand-700'],
+            ['label' => 'Aktif', 'value' => $items->where('status', 'aktif')->count(), 'tone' => 'bg-emerald-50 text-emerald-700'],
+            ['label' => 'Belum Aktif', 'value' => $items->where('status', '!=', 'aktif')->count(), 'tone' => 'bg-slate-100 text-slate-700'],
+        ] as $stat)
+            <article class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"><p class="break-words leading-tight text-[10px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500">{{ $stat['label'] }}</p><p class="mt-2 text-xl font-extrabold text-slate-900">{{ number_format($stat['value']) }}</p><span class="mt-2 block h-1.5 w-10 rounded-full {{ $stat['tone'] }}"></span></article>
+        @endforeach
+    </section>
 
-    {{-- HEADER ACTIONS --}}
-    <div class="card shadow mb-4">
-        <div class="card-body py-3 d-flex flex-row align-items-center justify-content-between bg-white">
-            <h6 class="m-0 fw-bold text-primary"><i class="fas fa-ad me-2"></i>Daftar Konten Pop-up Siswa</h6>
-            <a href="{{ route('admin.akademik.flyer.create') }}" class="btn btn-primary btn-sm shadow-sm fw-bold">
-                <i class="fas fa-plus-circle me-1"></i> Tambah Flyer Baru
-            </a>
+    <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div class="min-w-0"><h2 class="flex items-center gap-2 text-base font-extrabold text-slate-900"><i class="fas fa-images text-brand-600" aria-hidden="true"></i>Daftar Flyer</h2><p class="mt-1 text-xs text-slate-500">Hanya flyer aktif dalam periode tayang yang muncul kepada pengguna.</p></div><a href="{{ route($routeBase . '.flyer.create') }}" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-xs font-bold text-white no-underline hover:bg-brand-700"><i class="fas fa-plus" aria-hidden="true"></i>Tambah Flyer</a></header>
+
+        <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            @forelse($items as $item)
+                @php
+                    $active = ($item->status ?? '') === 'aktif';
+                @endphp
+                <article id="m-{{ $loop->iteration }}" class="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <div class="relative aspect-[16/10] overflow-hidden bg-slate-100"><img src="{{ $item->gambar_url }}" alt="{{ $item->judul }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"><div class="absolute inset-x-0 top-0 flex items-start justify-between p-3"><span class="rounded-full px-2.5 py-1 text-[10px] font-extrabold shadow-sm {{ $active ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-slate-600' }}">{{ $item->status_badge['label'] ?? ucfirst($item->status) }}</span><span class="rounded-full bg-slate-900/75 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">Urutan {{ $item->urutan_tampil }}</span></div></div>
+                    <div class="p-4"><h3 class="break-words text-sm font-extrabold text-slate-900">{{ $item->judul }}</h3><p class="mt-1 min-h-10 text-xs leading-5 text-slate-500">{{ Str::limit($item->deskripsi ?? 'Tanpa deskripsi', 90) }}</p><dl class="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-[11px]"><div><dt class="font-bold uppercase tracking-wide text-slate-400">Target</dt><dd class="mt-1 font-bold text-slate-700">{{ $item->target_label }}</dd></div><div><dt class="font-bold uppercase tracking-wide text-slate-400">Periode</dt><dd class="mt-1 whitespace-nowrap font-bold text-slate-700">{{ $item->tanggal_mulai?->format('d M') ?? '-' }}–{{ $item->tanggal_selesai?->format('d M Y') ?? '-' }}</dd></div></dl>@if($item->link_url)<a href="{{ $item->link_url }}" target="_blank" rel="noopener" class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 no-underline hover:bg-brand-100"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>Buka tautan</a>@endif<div class="mt-3 grid grid-cols-2 gap-2"><a href="{{ route($routeBase . '.flyer.edit', $item->id) }}" class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-amber-50 text-xs font-bold text-amber-700 no-underline hover:bg-amber-100"><i class="fas fa-edit" aria-hidden="true"></i>Edit</a><form action="{{ route($routeBase . '.flyer.destroy', $item->id) }}" method="POST" data-confirm data-confirm-title="Hapus flyer?" data-confirm-message="{{ $item->judul }} akan dihapus permanen." data-confirm-text="Ya, hapus">@csrf @method('DELETE')<button type="submit" class="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-red-50 text-xs font-bold text-red-700 hover:bg-red-100"><i class="fas fa-trash" aria-hidden="true"></i>Hapus</button></form></div></div>
+                </article>
+            @empty
+                <div class="py-14 text-center sm:col-span-2 xl:col-span-3 2xl:col-span-4"><span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-xl text-slate-400"><i class="fas fa-images" aria-hidden="true"></i></span><h3 class="mt-4 text-sm font-extrabold text-slate-800">Belum ada flyer</h3><p class="mt-1 text-xs text-slate-500">Tambahkan pop-up informasi pertama untuk pengguna.</p></div>
+            @endforelse
         </div>
-    </div>
 
-    {{-- GRID FLYER --}}
-    <div class="row">
-        @forelse($flyer as $item)
-        <div class="col-xl-4 col-lg-6 mb-4">
-            <div class="card flyer-card shadow-sm h-100">
-                <div class="flyer-img-container">
-                    <img src="{{ $item->gambar_url }}" alt="{{ $item->judul }}">
-                    <div class="flyer-status-overlay">
-                        <span class="badge {{ $item->status_badge['class'] }} shadow-sm px-3 py-2">
-                            {{ $item->status_badge['label'] }}
-                        </span>
-                    </div>
-                </div>
-                
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <h5 class="card-title fw-bold text-gray-900 mb-0">{{ $item->judul }}</h5>
-                        <span class="flyer-badge-info" title="Urutan Tampil">#{{ $item->urutan_tampil }}</span>
-                    </div>
-                    
-                    <p class="card-text small text-muted mb-3">
-                        {{ Str::limit($item->deskripsi, 90) }}
-                    </p>
-
-                    <div class="bg-light p-2 rounded mb-3">
-                        <div class="d-flex align-items-center mb-1">
-                            <i class="fas fa-users fa-fw text-primary me-2 small"></i>
-                            <span class="small fw-bold text-dark">Target: {{ $item->target_label }}</span>
-                        </div>
-                        <div class="d-flex align-items-center">
-                            <i class="fas fa-calendar-alt fa-fw text-info me-2 small"></i>
-                            <span class="small text-muted">{{ $item->tanggal_mulai->format('d M') }} — {{ $item->tanggal_selesai->format('d M Y') }}</span>
-                        </div>
-                    </div>
-
-                    @if($item->link_url)
-                        <a href="{{ $item->link_url }}" target="_blank" class="btn btn-outline-info btn-sm w-100 mb-3 fw-bold">
-                            <i class="fas fa-external-link-alt me-1"></i> Kunjungi Tautan
-                        </a>
-                    @endif
-
-                    <div class="row no-gutters gap-2">
-                        <div class="col pe-1">
-                            <a href="{{ route('admin.akademik.flyer.edit', $item->id) }}" class="btn btn-warning btn-sm w-100 fw-bold">
-                                <i class="fas fa-edit me-1"></i> Edit
-                            </a>
-                        </div>
-                        <div class="col ps-1">
-                            <button type="button" class="btn btn-danger btn-sm w-100 fw-bold" onclick="confirmDelete({{ $item->id }}, '{{ addslashes($item->judul) }}')">
-                                <i class="fas fa-trash me-1"></i> Hapus
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        @empty
-        <div class="col-12">
-            <div class="card shadow-sm border-0 py-5 text-center">
-                <div class="card-body">
-                    <i class="fas fa-images fa-4x text-gray-200 mb-3"></i>
-                    <h5 class="text-gray-500 fw-bold">Belum ada flyer yang dibuat</h5>
-                    <p class="small text-muted">Klik tombol "Tambah Flyer Baru" untuk membuat pop-up iklan login siswa.</p>
-                </div>
-            </div>
-        </div>
-        @endforelse
-    </div>
-
-    {{-- PAGINATION --}}
-    @if($flyer->hasPages())
-        <div class="card shadow-sm mb-4">
-            <div class="card-body py-3">
-                <div class="d-flex justify-content-center">
-                    {{ $flyer->links() }}
-                </div>
-            </div>
-        </div>
-    @endif
+        <x-cleanflow.muat-lagi :items="$flyer" class="-mx-4 -mb-4 mt-5 sm:-mx-5 sm:-mb-5" />
+    </section>
 </div>
-</div>
-
-{{-- Delete Confirmation Modal --}}
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-danger text-white border-0">
-                <h5 class="modal-title" id="deleteModalLabel">
-                    <i class="fas fa-exclamation-triangle me-2"></i>Konfirmasi Hapus
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body text-center py-4">
-                <i class="fas fa-trash-alt fa-3x text-danger mb-3"></i>
-                <h6 class="fw-bold mb-2">Apakah Anda yakin ingin menghapus flyer ini?</h6>
-                <p class="text-muted mb-0" id="deleteFlyerName"></p>
-                <small class="text-danger d-block mt-2">
-                    <i class="fas fa-info-circle me-1"></i>Tindakan ini tidak dapat dibatalkan
-                </small>
-            </div>
-            <div class="modal-footer border-0 bg-light">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="fas fa-times me-1"></i>Batal
-                </button>
-                <form id="deleteForm" method="POST" class="d-inline">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fas fa-trash me-1"></i>Ya, Hapus
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-function confirmDelete(id, name) {
-    document.getElementById('deleteFlyerName').textContent = name;
-    document.getElementById('deleteForm').action = '/admin/akademik/flyer/' + id;
-    const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
-    deleteModal.show();
-}
-</script>
 @endsection

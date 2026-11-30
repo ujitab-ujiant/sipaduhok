@@ -1,100 +1,90 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
-@section('title')
-Detail Tenaga Pendidik - {{ $tenagaPendidik->nama_lengkap ?? 'N/A' }}
-@endsection
-
+@section('title', 'Detail Tenaga Pendidik - ' . ($tenagaPendidik->nama_lengkap ?? 'N/A'))
 @section('page-title', 'Detail Tenaga Pendidik')
-
-@section('page-subtitle')
-{{ $tenagaPendidik->nama_lengkap ?? 'N/A' }}
-@endsection
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
+@section('page-subtitle', $tenagaPendidik->nama_lengkap ?? 'N/A')
 
 @section('content')
-<div style="max-width: 1000px; margin: 0 auto;">
+@php
+    $user = $tenagaPendidik->user;
+    $details = [
+        ['NIP', $tenagaPendidik->nip ?: '-'],
+        ['Jenis kelamin', $tenagaPendidik->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan'],
+        ['Tempat, tanggal lahir', trim(($tenagaPendidik->tempat_lahir ?: '-') . ($tenagaPendidik->tanggal_lahir ? ', ' . \Carbon\Carbon::parse($tenagaPendidik->tanggal_lahir)->locale('id')->translatedFormat('d F Y') : ''))],
+        ['Pendidikan terakhir', $tenagaPendidik->pendidikan_terakhir ?: '-'],
+        ['Alamat', $tenagaPendidik->alamat ?: '-'],
+    ];
+    $accountDetails = [
+        ['Email akun', $user->email ?: '-'],
+        ['Email pemulihan', $user->personal_email ?: '-'],
+        ['Nomor telepon', $tenagaPendidik->telepon ?: '-'],
+        ['Username', $user->username ?: '-'],
+        ['Cabang', $user->cabang->nama_cabang ?? 'Pusat'],
+    ];
+@endphp
 
-    <div style="background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden;">
-        {{-- Header Profil --}}
-        <div style="background: #f8fafc; padding: 30px; border-bottom: 1px solid #e2e8f0; text-align: center;">
-            <div style="width: 100px; height: 100px; background: #e2e8f0; border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 40px; color: #94a3b8; overflow: hidden;">
-                @if($tenagaPendidik->foto)
-                    <img src="{{ asset('storage/' . $tenagaPendidik->foto) }}" alt="Foto" style="width: 100%; height: 100%; object-fit: cover;">
-                @else
-                    <i class="fas fa-user"></i>
-                @endif
+<div class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <a href="{{ route('admin.users.tenaga-pendidik') }}" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-700 no-underline transition hover:border-brand-300 hover:text-brand-700">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali
+        </a>
+        <a href="{{ route('admin.users.edit-tenaga-pendidik', $tenagaPendidik->user_id) }}" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white no-underline shadow-sm transition hover:bg-brand-700">
+            <i class="fas fa-pen" aria-hidden="true"></i>Edit data
+        </a>
+    </div>
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="bg-gradient-to-r from-brand-700 to-brand-500 px-5 py-6 text-white sm:px-6">
+            <div class="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+                <div class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-white/40 bg-white/15 text-3xl">
+                    @if($tenagaPendidik->foto)
+                        <img src="{{ asset('storage/' . $tenagaPendidik->foto) }}" alt="Foto {{ $tenagaPendidik->nama_lengkap }}" class="h-full w-full object-cover">
+                    @else
+                        <i class="fas fa-user" aria-hidden="true"></i>
+                    @endif
+                </div>
+                <div class="min-w-0 flex-1">
+                    <p class="text-xs font-bold uppercase tracking-widest text-blue-100">Tenaga pendidik</p>
+                    <h2 class="mt-1 break-words text-2xl font-extrabold !text-white">{{ $tenagaPendidik->nama_lengkap }}</h2>
+                    <div class="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+                        <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-bold ring-1 ring-white/30">{{ ucwords(str_replace('_', ' ', $user->role)) }}</span>
+                        <span class="rounded-full px-3 py-1 text-xs font-bold {{ $user->is_active ? 'bg-emerald-400/20 text-emerald-50 ring-1 ring-emerald-200/40' : 'bg-red-400/20 text-red-50 ring-1 ring-red-200/40' }}">{{ $user->is_active ? 'Akun aktif' : 'Akun nonaktif' }}</span>
+                    </div>
+                </div>
             </div>
-            <h3 style="margin: 0; color: #1e293b; font-size: 24px;">{{ $tenagaPendidik->nama_lengkap }}</h3>
-            <div style="margin-top: 8px;">
-                <span style="background: #e0f2fe; color: #0284c7; padding: 4px 12px; border-radius: 50px; font-size: 12px; font-weight: 600;">
-                    {{ ucwords(str_replace('_', ' ', $tenagaPendidik->user->role)) }}
-                </span>
-                @if($tenagaPendidik->user->is_active)
-                    <span style="background: #dcfce7; color: #166534; padding: 4px 12px; border-radius: 50px; font-size: 12px; font-weight: 600; margin-left: 5px;">Aktif</span>
-                @else
-                    <span style="background: #fee2e2; color: #991b1b; padding: 4px 12px; border-radius: 50px; font-size: 12px; font-weight: 600; margin-left: 5px;">Non-Aktif</span>
-                @endif
+        </div>
+    </section>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><i class="fas fa-id-card" aria-hidden="true"></i></span>
+                <h3 class="font-extrabold text-slate-950">Informasi pribadi</h3>
             </div>
-        </div>
+            <dl class="divide-y divide-slate-100 px-4 sm:px-5">
+                @foreach($details as [$label, $value])
+                    <div class="grid gap-1 py-3.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+                        <dt class="text-xs font-bold uppercase tracking-wide text-slate-400">{{ $label }}</dt>
+                        <dd class="min-w-0 break-words text-sm font-semibold text-slate-800">{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </section>
 
-        {{-- Detail Data --}}
-        <div style="padding: 30px;">
-            <h5 style="margin-bottom: 20px; color: #3b82f6; border-bottom: 2px solid #3b82f6; display: inline-block; padding-bottom: 5px;">Informasi Pribadi</h5>
-            <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; width: 30%; border-bottom: 1px solid #f1f5f9;">NIP</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->nip ?? '-' }}</td>
-                </tr>
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Jenis Kelamin</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->jenis_kelamin == 'L' ? 'Laki-laki' : 'Perempuan' }}</td>
-                </tr>
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Tempat, Tanggal Lahir</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->tempat_lahir }}, {{ \Carbon\Carbon::parse($tenagaPendidik->tanggal_lahir)->format('d F Y') }}</td>
-                </tr>
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Pendidikan Terakhir</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->pendidikan_terakhir ?? '-' }}</td>
-                </tr>
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Alamat</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->alamat ?? '-' }}</td>
-                </tr>
-            </table>
-
-            <h5 style="margin-bottom: 20px; color: #3b82f6; border-bottom: 2px solid #3b82f6; display: inline-block; padding-bottom: 5px;">Kontak & Akun</h5>
-            <table style="width: 100%; border-collapse: collapse;">
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; width: 30%; border-bottom: 1px solid #f1f5f9;">Email</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->email }}</td>
-                </tr>
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">No. Telepon</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->telepon ?? '-' }}</td>
-                </tr>
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Username</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->user->username }}</td>
-                </tr>
-                <tr>
-                    <td style="padding: 12px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Cabang Penempatan</td>
-                    <td style="padding: 12px 0; font-weight: 500; border-bottom: 1px solid #f1f5f9;">{{ $tenagaPendidik->user->cabang->nama_cabang ?? 'Pusat' }}</td>
-                </tr>
-            </table>
-        </div>
-        
-        <div style="padding: 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
-            <a href="{{ route('admin.users.tenaga-pendidik') }}" style="background: #6b7280; color: white; padding: 10px 24px; border-radius: 6px; text-decoration: none; font-weight: 500; display: inline-block;">
-                <i class="fas fa-arrow-left"></i> Kembali
-            </a>
-            <a href="{{ route('admin.users.edit-tenaga-pendidik', $tenagaPendidik->id) }}" style="background: #f59e0b; color: white; padding: 10px 24px; border-radius: 6px; text-decoration: none; font-weight: 500; display: inline-block;">
-                <i class="fas fa-edit"></i> Edit Data
-            </a>
-        </div>
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><i class="fas fa-user-lock" aria-hidden="true"></i></span>
+                <h3 class="font-extrabold text-slate-950">Kontak dan akun</h3>
+            </div>
+            <dl class="divide-y divide-slate-100 px-4 sm:px-5">
+                @foreach($accountDetails as [$label, $value])
+                    <div class="grid gap-1 py-3.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+                        <dt class="text-xs font-bold uppercase tracking-wide text-slate-400">{{ $label }}</dt>
+                        <dd class="min-w-0 break-words text-sm font-semibold text-slate-800">{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </section>
     </div>
 </div>
 @endsection

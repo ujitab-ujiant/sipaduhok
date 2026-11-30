@@ -16,8 +16,10 @@ class Materi extends Model
         'mata_pelajaran_id',
         'guru_id',
         'judul_materi',
+        'kategori',
         'deskripsi',
         'file_materi',
+        'url_materi',
         'tipe_file',
         'tanggal_upload',
     ];

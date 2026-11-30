@@ -71,10 +71,11 @@ class Flyer extends Model
      */
     public function getGambarUrlAttribute()
     {
-        if ($this->gambar_flyer) {
+        if ($this->gambar_flyer && \Storage::disk('public')->exists($this->gambar_flyer)) {
             return asset('storage/' . $this->gambar_flyer);
         }
-        return asset('images/default-flyer.png');
+
+        return asset('img/hero-img.jpg');
     }
 
     /**
@@ -98,7 +99,7 @@ class Flyer extends Model
             'siswa' => 'Siswa',
             'guru' => 'Guru',
             'wali_kelas' => 'Wali Kelas',
-            'orang_tua' => 'Orang Tua'
+            'orang_tua' => 'Wali Siswa'
         ];
 
         return $labels[$this->target_audience] ?? 'Semua';

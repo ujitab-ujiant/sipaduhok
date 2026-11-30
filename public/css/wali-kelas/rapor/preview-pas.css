@@ -1,0 +1,304 @@
+body {
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 11pt;
+            margin: 0;
+            padding: 0;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Frame untuk simulasi margin per-halaman saat print (thead/tfoot repeat per page) */
+        .print-page-frame { width: 100%; border-collapse: collapse; }
+        .print-page-frame > thead > tr > td,
+        .print-page-frame > tbody > tr > td,
+        .print-page-frame > tfoot > tr > td {
+            border: 0;
+            padding: 0;
+        }
+
+        .rapor-wrapper {
+            width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            position: relative;
+            transform-origin: top left;
+        }
+
+        /* Watermark as background */
+        .rapor-wrapper.with-watermark::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('/img/logo/hok-watermark.png');
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: 75%;
+            opacity: 0.08;
+            pointer-events: none;
+            z-index: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .rapor-wrapper > * {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header Title */
+        h1 {
+            text-align: center;
+            font-size: 16pt;
+            font-weight: bold;
+            margin: 30px 0;
+            text-transform: uppercase;
+        }
+
+        /* Student Info Table - No borders */
+        .student-info-table {
+            width: 100%;
+            margin-bottom: 20px;
+            border-collapse: collapse;
+        }
+
+        .student-info-table td {
+            padding: 3px;
+            font-size: 10pt;
+        }
+
+        .student-info-table .label {
+            width: 23%;
+        }
+
+        .student-info-table .colon {
+            width: 2%;
+        }
+
+        .student-info-table .value {
+            width: 33%;
+            font-weight: bold;
+        }
+
+        .student-info-table .spacer {
+            width: 2%;
+        }
+
+        .student-info-table .label-right {
+            width: 18%;
+        }
+
+        .student-info-table .value-right {
+            width: 18%;
+            font-weight: bold;
+        }
+
+        /* Subject Table */
+        table.grade-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            table-layout: fixed;
+        }
+
+        table.grade-table th,
+        table.grade-table td {
+            border: 1px solid #000;
+            padding: 6px;
+            text-align: left;
+            background-color: transparent;
+        }
+
+        table.grade-table th {
+            background-color: rgba(184, 212, 232, 0.7);
+            font-weight: bold;
+            text-align: center;
+        }
+
+        table.grade-table td.text-center {
+            text-align: center;
+        }
+
+        table.grade-table .kelompok-header {
+            font-weight: bold;
+            background-color: rgba(243, 244, 246, 0.7);
+        }
+
+        /* Ekstra Table */
+        table.ekstra-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 25px;
+        }
+
+        table.ekstra-table th,
+        table.ekstra-table td {
+            border: 1px solid #000;
+            padding: 6px;
+            background-color: transparent;
+        }
+
+        table.ekstra-table th {
+            background-color: rgba(184, 212, 232, 0.7);
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* Attendance Table */
+        table.attendance-table {
+            width: 40%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        table.attendance-table td {
+            border: 1px solid #000;
+            padding: 6px;
+            background-color: transparent;
+        }
+
+        table.attendance-table td.text-center {
+            text-align: center;
+        }
+
+        /* Catatan Box */
+        .catatan-box {
+            border: 1px solid #000;
+            min-height: 100px;
+            padding: 12px;
+            margin-bottom: 25px;
+            margin-top: 10px;
+        }
+
+        /* Section Title */
+        h3 {
+            font-size: 12pt;
+            font-weight: bold;
+            margin-top: 25px;
+            margin-bottom: 10px;
+        }
+
+        /* Signature Table */
+        .signature-table {
+            width: 100%;
+            margin-top: 30px;
+        }
+
+        .signature-table td {
+            width: 50%;
+            vertical-align: top;
+            padding: 0 20px;
+        }
+
+        .signature-space {
+            height: 90px;
+        }
+
+        .signature-line {
+            margin: 0;
+            border-bottom: 1px solid #000;
+            display: inline-block;
+            padding: 0 50px 2px 50px;
+        }
+
+        .signature-line-wali {
+            margin: 0;
+            border-bottom: 1px solid #000;
+            display: inline-block;
+            padding: 0 10px 2px 10px;
+        }
+
+        /* Ketua PKBM Section */
+        .ketua-section {
+            text-align: center;
+            margin-top: 40px;
+        }
+
+        @media (max-width: 900px) { body { background: #e5e7eb; } }
+
+        /* Print Styles */
+        @media print {
+            /* @page margin = 0 → suppress browser-added header/footer (tgl, URL, page num).
+               Per-page margin top/bottom diatur via .print-page-frame table thead/tfoot
+               yang DIREPEAT di setiap halaman saat tabel multi-page.
+               Margin kiri/kanan diatur via .rapor-wrapper padding (konsisten antar halaman). */
+            @page {
+                margin: 0;
+                size: A4 portrait;
+            }
+
+            html, body {
+                margin: 0;
+                padding: 0;
+                background: white;
+                font-size: 10pt;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .print-page-frame > thead > tr > td.page-margin-top { height: 10mm; }
+            .print-page-frame > tfoot > tr > td.page-margin-bottom { height: 10mm; }
+
+            .rapor-wrapper {
+                box-shadow: none;
+                /* padding kiri/kanan = margin halaman, top/bottom = 0 (di-handle thead/tfoot table) */
+                padding: 0 10mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                box-sizing: border-box !important;
+                transform: none !important;
+            }
+            .rapor-wrapper * { box-sizing: border-box !important; }
+            .rapor-wrapper table { width: 100% !important; max-width: 100% !important; }
+
+            table.grade-table {
+                font-size: 9pt;
+            }
+
+            table th, table td {
+                padding: 3px 4px;
+            }
+
+            .btn-print {
+                display: none;
+            }
+            .print-bar {
+                display: none;
+            }
+
+            /* Watermark: fixed ke halaman (bukan wrapper) supaya selalu center A4 + repeat tiap halaman */
+            .rapor-wrapper.with-watermark::before {
+                content: '';
+                position: fixed !important;
+                top: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                bottom: 0 !important;
+                width: 100vw !important;
+                height: 100vh !important;
+                background-image: url('/img/logo/hok-watermark.png');
+                background-repeat: no-repeat;
+                background-position: center center;
+                background-size: 75%;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+                opacity: 0.10 !important;
+                display: block !important;
+                z-index: 0;
+                pointer-events: none;
+            }
+
+            /* Preserve preview colors in browser print preview. */
+            table th,
+            table td,
+            .grade-table .kelompok-header {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+        }

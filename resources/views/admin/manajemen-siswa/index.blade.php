@@ -1,559 +1,128 @@
-@extends('layouts.sneat')
+@extends('layouts.app')
 
 @section('title', 'Manajemen Siswa')
-
 @section('page-title', 'Manajemen Siswa')
-@section('page-subtitle', 'Kelola data dan penempatan kelas siswa')
-
-@section('sidebar-menu')
-    @include('admin.partials.sneat-sidebar-menu')
-@endsection
+@section('page-subtitle', 'Temukan siswa lalu atur penempatan kelasnya')
 
 @section('content')
-<style>
-.stat-card {
-    padding: 24px;
-    border-radius: 12px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-    transition: transform 0.2s;
-    height: 100%;
-    color: white;
-}
+@php
+    $routePrefix = request()->routeIs('waka.*') ? 'waka' : 'admin';
+    $isWaka = $routePrefix === 'waka';
+    $selectedKelasIds = collect((array) request('kelas_id'))->map(fn ($id) => (string) $id)->values();
+    $selectedTahun = $tahunAjarans->firstWhere('id', (int) $taFilterId);
+    $statusStyles = [
+        'aktif' => 'bg-emerald-50 text-emerald-700',
+        'lulus' => 'bg-blue-50 text-blue-700',
+        'pindah' => 'bg-amber-50 text-amber-700',
+        'keluar' => 'bg-slate-100 text-slate-600',
+    ];
+    $kelulusan = [
+        'NAIK_KELAS' => ['bg-emerald-50 text-emerald-700', 'Naik Kelas'],
+        'NAIK_KELAS_TUNGGAKAN' => ['bg-amber-50 text-amber-700', 'Naik (Dispensasi)'],
+        'TIDAK_NAIK_KELAS' => ['bg-red-50 text-red-700', 'Tidak Naik'],
+        'LULUS' => ['bg-blue-50 text-blue-700', 'Lulus'],
+        'LULUS_TUNGGAKAN' => ['bg-amber-50 text-amber-700', 'Lulus (Dispensasi)'],
+    ];
+@endphp
 
-.stat-card:hover { transform: translateY(-5px); }
+<div class="min-w-0 w-full space-y-4">
+    <header class="flex flex-wrap items-start justify-end gap-3">
+        <a href="{{ route($routePrefix.'.manajemen-siswa.print', request()->query()) }}" target="_blank" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white no-underline hover:bg-slate-700">
+            <i class="fas fa-print" aria-hidden="true"></i>Cetak daftar
+        </a>
+    </header>
 
-.stat-content { position: relative; z-index: 2; }
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        @foreach([
+            ['value' => $stats['totalSiswa'], 'label' => 'Total siswa', 'icon' => 'fas fa-user-graduate', 'tone' => 'bg-blue-50 text-blue-700'],
+            ['value' => $stats['siswaWithKelas'], 'label' => 'Sudah ada kelas', 'icon' => 'fas fa-circle-check', 'tone' => 'bg-emerald-50 text-emerald-700'],
+            ['value' => $stats['siswaNoKelas'], 'label' => 'Belum ada kelas', 'icon' => 'fas fa-hourglass-half', 'tone' => 'bg-amber-50 text-amber-700'],
+            ['value' => $stats['siswaLaki'], 'label' => 'Laki-laki', 'icon' => 'fas fa-mars', 'tone' => 'bg-cyan-50 text-cyan-700'],
+            ['value' => $stats['siswaPerempuan'], 'label' => 'Perempuan', 'icon' => 'fas fa-venus', 'tone' => 'bg-fuchsia-50 text-fuchsia-700'],
+        ] as $stat)
+            <article class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-2xl sm:flex sm:items-center sm:gap-x-3 border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $stat['tone'] }}"><i class="{{ $stat['icon'] }}" aria-hidden="true"></i></span>
+                <div class="contents sm:block sm:min-w-0"><strong class="block text-xl font-extrabold text-slate-950">{{ $stat['value'] }}</strong><span class="col-span-2 block break-words leading-tight text-[10px] sm:text-[11px] font-bold uppercase tracking-normal sm:tracking-wide text-slate-500">{{ $stat['label'] }}</span></div>
+            </article>
+        @endforeach
+    </section>
 
-.stat-title {
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    opacity: 0.9;
-    margin-bottom: 8px;
-}
-
-.stat-number {
-    font-size: 38px;
-    font-weight: 700;
-    margin-bottom: 4px;
-    line-height: 1.2;
-}
-
-.stat-desc { font-size: 13px; opacity: 0.8; }
-
-.stat-icon-bg {
-    position: absolute;
-    right: 20px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 70px;
-    opacity: 0.15;
-    z-index: 1;
-}
-
-.bg-gradient-blue { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.bg-gradient-green { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-.bg-gradient-orange { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-.bg-gradient-pink { background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); }
-.bg-gradient-cyan { background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); }
-
-.row { display: flex; flex-wrap: wrap; margin: -10px; }
-.col-md-2-4 { flex: 0 0 20%; max-width: 20%; padding: 10px; }
-
-@media (max-width: 1200px) { .col-md-2-4 { flex: 0 0 33.33%; max-width: 33.33%; } }
-@media (max-width: 768px) { .col-md-2-4 { flex: 0 0 50%; max-width: 50%; } }
-@media (max-width: 480px) { .col-md-2-4 { flex: 0 0 100%; max-width: 100%; } }
-
-.card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    margin-bottom: 24px;
-    border: none;
-}
-
-.card-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #fff;
-    border-radius: 12px 12px 0 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-}
-
-.card-header h5 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #111827;
-}
-
-.card-body { padding: 24px; }
-
-.filter-section {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-bottom: 24px;
-}
-
-.search-box { position: relative; }
-
-.search-box input {
-    padding: 10px 16px 10px 42px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
-    width: 220px;
-    transition: all 0.3s;
-}
-
-.search-box input:focus {
-    outline: none;
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.search-box i {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #9ca3af;
-}
-
-.filter-select {
-    padding: 10px 16px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
-    background: white;
-    min-width: 140px;
-    cursor: pointer;
-}
-
-.filter-select:focus { outline: none; border-color: #3b82f6; }
-
-.table-responsive { overflow-x: auto; }
-
-.table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.table th {
-    text-align: left;
-    padding: 14px 16px;
-    background: #f9fafb;
-    color: #4b5563;
-    font-weight: 600;
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    border-bottom: 2px solid #e5e7eb;
-}
-
-.table td {
-    padding: 14px 16px;
-    border-bottom: 1px solid #f3f4f6;
-    color: #374151;
-    font-size: 14px;
-    vertical-align: middle;
-}
-
-.table tr:hover td { background: #f9fafb; }
-
-.badge {
-    padding: 4px 10px;
-    border-radius: 50px;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-.badge-success { background: #dcfce7; color: #166534; }
-.badge-warning { background: #fef3c7; color: #92400e; }
-.badge-info { background: #e0f2fe; color: #075985; }
-.badge-purple { background: #f3e8ff; color: #7c3aed; }
-.badge-secondary { background: #f3f4f6; color: #6b7280; }
-
-.badge-l { background: #dbeafe; color: #1e40af; }
-.badge-p { background: #fce7f3; color: #9d174d; }
-
-.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 20px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    text-decoration: none;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.btn-primary {
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    color: white;
-}
-
-.btn-primary:hover {
-    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
-}
-
-.btn-outline {
-    background: white;
-    border: 1px solid #d1d5db;
-    color: #374151;
-}
-
-.btn-outline:hover { background: #f9fafb; }
-
-.btn-sm { padding: 8px 14px; font-size: 13px; }
-
-.btn-icon {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border-radius: 8px;
-}
-
-.btn-light-primary { background: #eff6ff; color: #3b82f6; border: none; }
-.btn-light-primary:hover { background: #dbeafe; }
-
-.btn-light-success { background: #dcfce7; color: #16a34a; border: none; }
-.btn-light-success:hover { background: #bbf7d0; }
-
-.btn-print {
-    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-    color: white;
-}
-
-.siswa-info {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.siswa-avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 600;
-    font-size: 14px;
-}
-
-.siswa-avatar.female {
-    background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
-}
-
-.siswa-details { display: flex; flex-direction: column; }
-
-.siswa-name { font-weight: 600; color: #111827; }
-
-.siswa-nisn {
-    font-size: 11px;
-    color: #6b7280;
-    font-family: 'Monaco', 'Consolas', monospace;
-}
-
-.kelas-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
-    border-radius: 8px;
-    font-size: 13px;
-    color: #166534;
-}
-
-.no-kelas {
-    color: #f59e0b;
-    font-style: italic;
-    font-size: 13px;
-}
-
-.action-buttons {
-    display: flex;
-    gap: 6px;
-    justify-content: center;
-}
-
-.empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: #9ca3af;
-}
-
-.empty-state i { font-size: 64px; margin-bottom: 16px; opacity: 0.5; }
-.empty-state h3 { font-size: 18px; color: #6b7280; margin-bottom: 8px; }
-
-.pagination-wrapper {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 0;
-    flex-wrap: wrap;
-    gap: 16px;
-}
-
-.pagination-info { font-size: 14px; color: #6b7280; }
-
-.quick-assign {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.quick-assign select {
-    padding: 6px 10px;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    font-size: 12px;
-    max-width: 150px;
-}
-</style>
-
-<div style="max-width: 1400px; margin: 0 auto; padding: 0 1rem;">
-    {{-- Stats Section --}}
-    <div class="row" style="margin-bottom: 24px;">
-        <div class="col-md-2-4">
-            <div class="stat-card bg-gradient-blue">
-                <div class="stat-content">
-                    <div class="stat-title">Total Siswa</div>
-                    <div class="stat-number">{{ $stats['totalSiswa'] }}</div>
-                    <div class="stat-desc">Siswa aktif</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-graduation-cap"></i></div>
-            </div>
+    @if($isHistorical)
+        <div class="flex items-start gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+            <i class="fas fa-clock-rotate-left mt-0.5" aria-hidden="true"></i>
+            <p><strong>Mode riwayat {{ $selectedTahun?->nama_tahun_ajaran }}.</strong> Kelas dan status di bawah berasal dari snapshot periode tersebut.</p>
         </div>
-        
-        <div class="col-md-2-4">
-            <div class="stat-card bg-gradient-green">
-                <div class="stat-content">
-                    <div class="stat-title">Sudah Ada Kelas</div>
-                    <div class="stat-number">{{ $stats['siswaWithKelas'] }}</div>
-                    <div class="stat-desc">Terdaftar di kelas</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-check-circle"></i></div>
-            </div>
-        </div>
-        
-        <div class="col-md-2-4">
-            <div class="stat-card bg-gradient-orange">
-                <div class="stat-content">
-                    <div class="stat-title">Belum Ada Kelas</div>
-                    <div class="stat-number">{{ $stats['siswaNoKelas'] }}</div>
-                    <div class="stat-desc">Perlu ditempatkan</div>
-                </div>
-                <div class="stat-icon-bg">⏳</div>
-            </div>
-        </div>
-        
-        <div class="col-md-2-4">
-            <div class="stat-card bg-gradient-cyan">
-                <div class="stat-content">
-                    <div class="stat-title">Laki-laki</div>
-                    <div class="stat-number">{{ $stats['siswaLaki'] }}</div>
-                    <div class="stat-desc">Siswa</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-male"></i></div>
-            </div>
-        </div>
+    @endif
 
-        <div class="col-md-2-4">
-            <div class="stat-card bg-gradient-pink">
-                <div class="stat-content">
-                    <div class="stat-title">Perempuan</div>
-                    <div class="stat-number">{{ $stats['siswaPerempuan'] }}</div>
-                    <div class="stat-desc">Siswi</div>
-                </div>
-                <div class="stat-icon-bg"><i class="fas fa-female"></i></div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Main Card --}}
-    <div class="card">
-        <div class="card-header">
-            <div>
-                <h5><i class="fas fa-user-graduate" style="color: #3b82f6; margin-right: 10px;"></i>Daftar Siswa</h5>
-                <small style="color: #6b7280;">Kelola penempatan siswa ke kelas</small>
-            </div>
-            <div style="display: flex; gap: 10px;">
-                <a href="{{ route('admin.manajemen-siswa.print', request()->query()) }}" class="btn btn-print" target="_blank">
-                    <i class="fas fa-print"></i> Cetak
-                </a>
-            </div>
-        </div>
-        
-        <div class="card-body">
-            {{-- Filter Section --}}
-            <form action="{{ route('admin.manajemen-siswa.index') }}" method="GET">
-                <div class="filter-section">
-                    <div class="search-box">
-                        <i class="fas fa-search"></i>
-                        <input type="text" name="search" placeholder="Cari nama/NISN/NIS..." value="{{ request('search') }}">
-                    </div>
-                    
-                    <select name="cabang_id" class="filter-select" onchange="this.form.submit()">
-                        <option value="">Semua Cabang</option>
-                        @foreach($cabangs as $c)
-                            <option value="{{ $c->id }}" {{ request('cabang_id') == $c->id ? 'selected' : '' }}>{{ $c->nama_cabang }}</option>
-                        @endforeach
-                    </select>
-
-                    <select name="jenjang" class="filter-select" onchange="this.form.submit()">
-                        <option value="">Semua Jenjang</option>
-                        @foreach($jenjangs as $j)
-                            <option value="{{ $j }}" {{ request('jenjang') == $j ? 'selected' : '' }}>{{ $j }}</option>
-                        @endforeach
-                    </select>
-
-                    <select name="kelas_id" class="filter-select" onchange="this.form.submit()">
-                        <option value="">Semua Kelas</option>
-                        @foreach($kelasList->groupBy('jenjang') as $jenjang => $kelasGroup)
-                            <optgroup label="{{ $jenjang }}">
-                                @foreach($kelasGroup as $k)
-                                    <option value="{{ $k->id }}" {{ request('kelas_id') == $k->id ? 'selected' : '' }}>
-                                        {{ $k->nama_kelas }}
-                                    </option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </select>
-                    
-                    <select name="status" class="filter-select" onchange="this.form.submit()">
-                        <option value="aktif" {{ request('status', 'aktif') == 'aktif' ? 'selected' : '' }}>Status: Aktif</option>
-                        <option value="lulus" {{ request('status') == 'lulus' ? 'selected' : '' }}>Lulus</option>
-                        <option value="pindah" {{ request('status') == 'pindah' ? 'selected' : '' }}>Pindah</option>
-                        <option value="keluar" {{ request('status') == 'keluar' ? 'selected' : '' }}>Keluar</option>
-                    </select>
-
-                    <label style="display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer;">
-                        <input type="checkbox" name="no_kelas" value="1" {{ request('no_kelas') == '1' ? 'checked' : '' }} onchange="this.form.submit()">
-                        Belum ada kelas
-                    </label>
-                    
-                    <button type="submit" class="btn btn-outline">
-                        <i class="fas fa-filter"></i> Filter
-                    </button>
-                    
-                    @if(request()->hasAny(['search', 'cabang_id', 'jenjang', 'kelas_id', 'no_kelas']) || request('status') != 'aktif')
-                        <a href="{{ route('admin.manajemen-siswa.index') }}" class="btn btn-outline">
-                            <i class="fas fa-times"></i> Reset
-                        </a>
-                    @endif
-                </div>
-            </form>
-
-            {{-- Table --}}
-            @if($siswaList->count() > 0)
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Siswa</th>
-                                <th>Jenis Kelamin</th>
-                                <th>Cabang</th>
-                                <th>Kelas</th>
-                                <th>Status</th>
-                                <th style="text-align: center; width: 120px;">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($siswaList as $siswa)
-                            <tr>
-                                <td>
-                                    <div class="siswa-info">
-                                        <div class="siswa-avatar {{ $siswa->jenis_kelamin == 'P' ? 'female' : '' }}">
-                                            {{ strtoupper(substr($siswa->nama_lengkap, 0, 1)) }}
-                                        </div>
-                                        <div class="siswa-details">
-                                            <span class="siswa-name">{{ $siswa->nama_lengkap }}</span>
-                                            <span class="siswa-nisn">NISN: {{ $siswa->nisn }}</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="badge {{ $siswa->jenis_kelamin == 'L' ? 'badge-l' : 'badge-p' }}">
-                                        {{ $siswa->jenis_kelamin == 'L' ? 'Laki-laki' : 'Perempuan' }}
-                                    </span>
-                                </td>
-                                <td>{{ $siswa->cabang->nama_cabang ?? '-' }}</td>
-                                <td>
-                                    @if($siswa->kelas)
-                                        <span class="kelas-badge">
-                                            <i class="fas fa-graduation-cap"></i>
-                                            {{ $siswa->kelas->nama_kelas }}
-                                        </span>
-                                    @else
-                                        <span class="no-kelas">Belum ada kelas</span>
-                                    @endif
-                                </td>
-                                <td>
-                                    @php
-                                        $statusClass = [
-                                            'aktif' => 'badge-success',
-                                            'lulus' => 'badge-info',
-                                            'pindah' => 'badge-warning',
-                                            'keluar' => 'badge-secondary',
-                                        ][$siswa->status] ?? 'badge-secondary';
-                                    @endphp
-                                    <span class="badge {{ $statusClass }}">{{ ucfirst($siswa->status) }}</span>
-                                </td>
-                                <td>
-                                    <div class="action-buttons">
-                                        <a href="{{ route('admin.manajemen-siswa.show', $siswa) }}" class="btn btn-icon btn-light-primary" title="Detail">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                        <a href="{{ route('admin.manajemen-siswa.print-kartu', $siswa) }}" class="btn btn-icon btn-light-success" title="Cetak Kartu" target="_blank">
-                                            <i class="fas fa-id-card"></i>
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                @if($siswaList->hasPages())
-                    <div class="pagination-wrapper">
-                        <div class="pagination-info">
-                            Menampilkan {{ $siswaList->firstItem() }} - {{ $siswaList->lastItem() }} dari {{ $siswaList->total() }} siswa
-                        </div>
-                        <div>
-                            {{ $siswaList->withQueryString()->links() }}
-                        </div>
-                    </div>
-                @endif
-            @else
-                <div class="empty-state">
-                    <i class="fas fa-user-graduate"></i>
-                    <h3>Tidak Ada Data Siswa</h3>
-                    <p>Belum ada siswa yang sesuai dengan filter yang dipilih.</p>
-                </div>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+            <div><h3 class="text-lg font-extrabold text-slate-950"><i class="fas fa-list mr-2 text-brand-600"></i>Daftar siswa</h3><p class="mt-1 text-xs text-slate-500">{{ $siswaList->total() }} siswa sesuai filter.</p></div>
+            @if(request()->hasAny(['search', 'cabang_id', 'jenjang', 'kelas_id', 'no_kelas', 'tahun_ajaran_id']) || request('status', 'aktif') !== 'aktif')
+                <a href="{{ route($routePrefix.'.manajemen-siswa.index') }}" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-red-50 px-3 text-xs font-bold text-red-700 no-underline hover:bg-red-100"><i class="fas fa-rotate-left"></i>Reset filter</a>
             @endif
+        </header>
+
+        <form action="{{ route($routePrefix.'.manajemen-siswa.index') }}" method="GET" class="grid gap-2 border-b border-slate-200 px-4 py-4 sm:grid-cols-2 {{ $isWaka ? 'xl:grid-cols-[minmax(260px,1fr)_130px_180px_160px_auto]' : 'xl:grid-cols-[minmax(260px,1fr)_180px_130px_180px_160px_auto]' }} sm:px-5">
+            <label class="relative sm:col-span-2 xl:col-span-1"><span class="sr-only">Cari siswa</span><i class="fas fa-search absolute left-3.5 top-3.5 text-xs text-slate-400"></i><input type="search" name="search" value="{{ request('search') }}" placeholder="Nama, NIS, atau NISN..." class="h-11 w-full rounded-xl border border-slate-300 !pl-10 pr-3 text-sm outline-none focus:border-brand-500"></label>
+            @unless($isWaka)<select name="cabang_id" @change="$el.form.submit()" class="h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm"><option value="">Semua cabang</option>@foreach($cabangs as $c)<option value="{{ $c->id }}" @selected((string)request('cabang_id') === (string)$c->id)>{{ $c->nama_cabang }}</option>@endforeach</select>@endunless
+            <select name="jenjang" @change="$el.form.submit()" @disabled($isHistorical) class="h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"><option value="">Semua jenjang</option>@foreach($jenjangs as $j)<option value="{{ $j }}" @selected(request('jenjang') === $j)>{{ $j }}</option>@endforeach</select>
+            <select name="status" @change="$el.form.submit()" class="h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm"><option value="aktif" @selected(request('status','aktif')==='aktif')>Status: Aktif</option><option value="lulus" @selected(request('status')==='lulus')>Lulus / Alumni</option><option value="pindah" @selected(request('status')==='pindah')>Pindah</option><option value="keluar" @selected(request('status')==='keluar')>Keluar</option></select>
+            <select name="tahun_ajaran_id" @change="$el.form.submit()" class="h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm"><option value="">Periode aktif</option>@foreach($tahunAjarans as $ta)<option value="{{ $ta->id }}" @selected((string)request('tahun_ajaran_id') === (string)$ta->id)>{{ $ta->nama_tahun_ajaran }}{{ $ta->is_active ? ' (Aktif)' : '' }}</option>@endforeach</select>
+            <button type="submit" class="h-11 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white"><i class="fas fa-filter mr-2"></i>Terapkan</button>
+
+            <div x-data="{ open: false, search: '', selected: @js($selectedKelasIds) }" class="relative sm:col-span-2 {{ $isWaka ? 'xl:col-span-5' : 'xl:col-span-6' }}">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" @click="open = !open" :aria-expanded="open" class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700"><i class="fas fa-school text-brand-600"></i><span x-text="selected.length ? selected.length + ' kelas dipilih' : 'Pilih beberapa kelas'"></span><i class="fas fa-chevron-down text-[10px] transition" :class="open && 'rotate-180'"></i></button>
+                    <label class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700"><input type="checkbox" name="no_kelas" value="1" @checked(request('no_kelas')==='1') @disabled($isHistorical) @change="$el.form.submit()" class="h-4 w-4 rounded border-slate-300 text-brand-600">Belum ada kelas</label>
+                </div>
+                <div x-cloak x-show="open" @click.outside="open = false" class="absolute left-0 top-12 z-20 w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                    <input type="search" x-model="search" placeholder="Cari kelas atau cabang..." class="mb-2 h-10 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-brand-500">
+                    <div class="max-h-64 space-y-1 overflow-y-auto">
+                        @forelse($kelasList as $k)
+                            <label x-show="search === '' || @js(strtolower($k->nama_kelas.' '.($k->cabang->nama_cabang ?? '').' '.$k->jenjang)).includes(search.toLowerCase())" class="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-slate-50">
+                                <input type="checkbox" name="kelas_id[]" value="{{ $k->id }}" x-model="selected" @disabled($isHistorical) class="h-4 w-4 rounded border-slate-300 text-brand-600">
+                                <span class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ $k->nama_kelas }} <span class="text-xs text-slate-400">{{ $k->jenjang }}</span></strong><small class="block truncate text-slate-500">{{ $k->cabang->nama_cabang ?? 'Tanpa cabang' }}</small></span>
+                            </label>
+                        @empty
+                            <p class="p-4 text-center text-sm text-slate-500">Belum ada kelas pada periode ini.</p>
+                        @endforelse
+                    </div>
+                    <div class="mt-3 flex justify-end gap-2 border-t border-slate-100 pt-3"><button type="button" @click="selected = []" class="min-h-9 rounded-lg px-3 text-xs font-bold text-slate-600">Kosongkan</button><button type="submit" class="min-h-9 rounded-lg bg-brand-600 px-3 text-xs font-bold text-white">Terapkan kelas</button></div>
+                </div>
+            </div>
+        </form>
+
+        <div class="divide-y divide-slate-100 lg:hidden">
+            @forelse($siswaList as $siswa)
+                @php $snapshot = $isHistorical ? $siswa->statusNaikKelas->first() : null; @endphp
+                <article id="m-{{ $loop->iteration }}" class="p-4">
+                    <div class="flex items-start gap-3"><span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl {{ $siswa->jenis_kelamin === 'P' ? 'bg-fuchsia-50 text-fuchsia-700' : 'bg-blue-50 text-blue-700' }} text-sm font-extrabold">{{ strtoupper(substr($siswa->nama_lengkap,0,1)) }}</span><div class="min-w-0 flex-1"><h4 class="truncate text-sm font-extrabold text-slate-950">{{ $siswa->nama_lengkap }}</h4><p class="truncate text-xs text-slate-500">NISN {{ $siswa->nisn ?: '-' }} &middot; {{ $siswa->cabang->nama_cabang ?? 'Tanpa cabang' }}</p></div><span class="rounded-full px-2 py-1 text-[10px] font-bold {{ $statusStyles[$siswa->status] ?? 'bg-slate-100 text-slate-600' }}">{{ ucfirst($siswa->status) }}</span></div>
+                    <div class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2"><div class="min-w-0"><span class="block text-[10px] font-bold uppercase tracking-wide text-slate-400">Kelas</span><strong class="block truncate text-sm text-slate-800">{{ $snapshot?->kelas_asal ?? $siswa->kelas?->nama_kelas ?? 'Belum ditempatkan' }}</strong>@if($snapshot?->kelas_tujuan)<small class="block truncate text-slate-500">Tujuan: {{ $snapshot->kelas_tujuan }}</small>@endif</div><div class="flex shrink-0 gap-2"><x-cleanflow.table-action :href="route($routePrefix.'.manajemen-siswa.show',$siswa)" tone="view" icon="fas fa-eye" label="Lihat siswa" /><x-cleanflow.table-action :href="route($routePrefix.'.manajemen-siswa.print-kartu',$siswa)" tone="success" icon="fas fa-id-card" label="Cetak kartu" target="_blank" /></div></div>
+                </article>
+            @empty
+                <div class="p-10 text-center"><i class="fas fa-user-graduate text-3xl text-slate-300"></i><h4 class="mt-3 font-extrabold text-slate-900">Siswa tidak ditemukan</h4><p class="mt-1 text-sm text-slate-500">Ubah atau kosongkan filter pencarian.</p></div>
+            @endforelse
         </div>
-    </div>
+
+        <div class="hidden overflow-x-auto lg:block">
+            <table class="w-full table-fixed text-left text-sm">
+                <colgroup><col class="w-[30%]"><col class="w-[13%]"><col><col class="w-[15%]"><col class="w-[10%]"><col class="w-28"></colgroup>
+                <thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Siswa</th><th class="px-3 py-3">Jenis kelamin</th><th class="px-3 py-3">Cabang</th><th class="px-3 py-3">Kelas</th><th class="px-3 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse($siswaList as $siswa)
+                        @php
+                            $snapshot = $isHistorical ? $siswa->statusNaikKelas->first() : null;
+                            [$snapshotStyle, $snapshotLabel] = $snapshot ? ($kelulusan[$snapshot->status_kelulusan] ?? ['bg-slate-100 text-slate-600', str_replace('_',' ',$snapshot->status_kelulusan)]) : [null, null];
+                        @endphp
+                        <tr id="d-{{ $loop->iteration }}" class="hover:bg-slate-50/70"><td class="px-5 py-3"><div class="flex min-w-0 items-center gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl {{ $siswa->jenis_kelamin === 'P' ? 'bg-fuchsia-50 text-fuchsia-700' : 'bg-blue-50 text-blue-700' }} text-xs font-extrabold">{{ strtoupper(substr($siswa->nama_lengkap,0,1)) }}</span><div class="min-w-0"><strong class="block truncate text-slate-950" title="{{ $siswa->nama_lengkap }}">{{ $siswa->nama_lengkap }}</strong><span class="block truncate text-xs text-slate-500">NISN {{ $siswa->nisn ?: '-' }}{{ $siswa->nis ? ' · NIS '.$siswa->nis : '' }}</span></div></div></td><td class="whitespace-nowrap px-3 py-3 text-xs text-slate-600">{{ $siswa->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan' }}</td><td class="px-3 py-3"><span class="block truncate text-xs text-slate-600" title="{{ $siswa->cabang->nama_cabang ?? '-' }}">{{ $siswa->cabang->nama_cabang ?? '-' }}</span></td><td class="px-3 py-3"><span class="block truncate whitespace-nowrap text-xs font-bold text-slate-800">{{ $snapshot?->kelas_asal ?? $siswa->kelas?->nama_kelas ?? 'Belum ada kelas' }}</span>@if($snapshot?->kelas_tujuan)<small class="block truncate text-slate-400">Tujuan {{ $snapshot->kelas_tujuan }}</small>@endif</td><td class="px-3 py-3">@if($snapshot)<span class="inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold {{ $snapshotStyle }}">{{ $snapshotLabel }}</span>@else<span class="inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold {{ $statusStyles[$siswa->status] ?? 'bg-slate-100 text-slate-600' }}">{{ ucfirst($siswa->status) }}</span>@endif</td><td class="px-5 py-3"><div class="flex justify-end gap-2"><x-cleanflow.table-action :href="route($routePrefix.'.manajemen-siswa.show',$siswa)" tone="view" icon="fas fa-eye" label="Lihat siswa" /><x-cleanflow.table-action :href="route($routePrefix.'.manajemen-siswa.print-kartu',$siswa)" tone="success" icon="fas fa-id-card" label="Cetak kartu" target="_blank" /></div></td></tr>
+                    @empty
+                        <tr><td colspan="6" class="p-10 text-center text-sm text-slate-500">Tidak ada siswa yang sesuai dengan filter.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <x-cleanflow.muat-lagi :items="$siswaList" />
+    </section>
 </div>
 @endsection

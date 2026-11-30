@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\Templates\KelasTemplate;
 use App\Http\Controllers\Controller;
-use App\Models\Kelas;
+use App\Imports\KelasImport;
 use App\Models\Cabang;
+use App\Models\Kelas;
+use App\Models\Siswa;
 use App\Models\TahunAjaran;
 use App\Models\TenagaPendidik;
-use App\Models\Siswa;
-use App\Imports\KelasImport;
-use App\Exports\Templates\KelasTemplate;
-use Maatwebsite\Excel\Facades\Excel;
+use App\Models\WaliKelasAssignment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 class KelasController extends Controller
 {
@@ -21,7 +22,7 @@ class KelasController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Kelas::with(['cabang', 'tahunAjaran', 'waliKelas']);
+        $query = Kelas::with(['cabang', 'tahunAjaran', 'waliKelasAssignments.tenagaPendidik']);
 
         // Filter by tahun ajaran
         if ($request->filled('tahun_ajaran_id')) {
@@ -56,7 +57,7 @@ class KelasController extends Controller
         $kelas = $query->withCount('siswa')
             ->orderBy('jenjang')
             ->orderBy('nama_kelas')
-            ->paginate(15);
+            ->tampil(15);
 
         // Data untuk filter
         $tahunAjarans = TahunAjaran::orderBy('tanggal_mulai', 'desc')->get();
@@ -73,12 +74,12 @@ class KelasController extends Controller
 
         // Statistics
         $stats = [
-            'totalKelas' => Kelas::when($currentTahunAjaran, fn($q) => $q->where('tahun_ajaran_id', $currentTahunAjaran->id))->count(),
+            'totalKelas' => Kelas::when($currentTahunAjaran, fn ($q) => $q->where('tahun_ajaran_id', $currentTahunAjaran->id))->count(),
             'totalSiswa' => Siswa::where('status', 'aktif')->count(),
-            'kelasWithWali' => Kelas::when($currentTahunAjaran, fn($q) => $q->where('tahun_ajaran_id', $currentTahunAjaran->id))
-                ->whereNotNull('wali_kelas_id')->count(),
-            'kelasWithoutWali' => Kelas::when($currentTahunAjaran, fn($q) => $q->where('tahun_ajaran_id', $currentTahunAjaran->id))
-                ->whereNull('wali_kelas_id')->count(),
+            'kelasWithWali' => Kelas::when($currentTahunAjaran, fn ($q) => $q->where('tahun_ajaran_id', $currentTahunAjaran->id))
+                ->whereHas('waliKelasAssignments')->count(),
+            'kelasWithoutWali' => Kelas::when($currentTahunAjaran, fn ($q) => $q->where('tahun_ajaran_id', $currentTahunAjaran->id))
+                ->whereDoesntHave('waliKelasAssignments')->count(),
         ];
 
         return view('admin.kelas.index', compact(
@@ -136,8 +137,8 @@ class KelasController extends Controller
         $tahunAjaran = TahunAjaran::find($validated['tahun_ajaran_id']);
         $tahun = date('Y', strtotime($tahunAjaran->tanggal_mulai));
 
-        $kodeKelas = $cabang->kode_cabang . '-' . $validated['jenjang'] . '-' .
-            strtoupper(str_replace(' ', '', $validated['nama_kelas'])) . '-' . $tahun;
+        $kodeKelas = $cabang->kode_cabang.'-'.$validated['jenjang'].'-'.
+            strtoupper(str_replace(' ', '', $validated['nama_kelas'])).'-'.$tahun;
 
         // Check if kode_kelas already exists
         $existingKelas = Kelas::where('kode_kelas', $kodeKelas)->first();
@@ -147,16 +148,23 @@ class KelasController extends Controller
 
         $validated['kode_kelas'] = $kodeKelas;
 
-        // PENTING: Hapus assignment lama jika wali kelas dipilih sudah mengajar di kelas lain
+        // Create kelas
+        $kelas = Kelas::create($validated);
+
+        // Sync with pivot table wali_kelas_assignments
         if (isset($validated['wali_kelas_id']) && $validated['wali_kelas_id']) {
-            // Hapus wali kelas dari kelas lain (set jadi NULL)
-            Kelas::where('wali_kelas_id', $validated['wali_kelas_id'])
-                ->update(['wali_kelas_id' => null]);
+            WaliKelasAssignment::updateOrCreate(
+                [
+                    'tenaga_pendidik_id' => $validated['wali_kelas_id'],
+                    'kelas_id' => $kelas->id,
+                ],
+                [
+                    'assigned_at' => now(),
+                ]
+            );
         }
 
-        Kelas::create($validated);
-
-        return redirect()->route('admin.kelas.index')
+        return redirect_to_previous('admin.kelas.index')
             ->with('success', 'Kelas berhasil ditambahkan!');
     }
 
@@ -170,7 +178,7 @@ class KelasController extends Controller
         // Get siswa in this kelas
         $siswa = Siswa::where('kelas_id', $kelas->id)
             ->orderBy('nama_lengkap')
-            ->paginate(20);
+            ->tampil(20);
 
         // Statistics
         $stats = [
@@ -222,21 +230,13 @@ class KelasController extends Controller
             'kuota_siswa.required' => 'Kuota siswa harus diisi',
         ]);
 
-        // PENTING: Hapus assignment lama jika wali kelas dipilih sudah mengajar di kelas lain
-        if (isset($validated['wali_kelas_id']) && $validated['wali_kelas_id']) {
-            // Hapus wali kelas dari kelas lain (set jadi NULL)
-            Kelas::where('wali_kelas_id', $validated['wali_kelas_id'])
-                ->where('id', '!=', $kelas->id)
-                ->update(['wali_kelas_id' => null]);
-        }
-
         // Regenerate kode_kelas jika ada perubahan
         $cabang = Cabang::find($validated['cabang_id']);
         $tahunAjaran = TahunAjaran::find($validated['tahun_ajaran_id']);
         $tahun = date('Y', strtotime($tahunAjaran->tanggal_mulai));
 
-        $newKodeKelas = $cabang->kode_cabang . '-' . $validated['jenjang'] . '-' .
-            strtoupper(str_replace(' ', '', $validated['nama_kelas'])) . '-' . $tahun;
+        $newKodeKelas = $cabang->kode_cabang.'-'.$validated['jenjang'].'-'.
+            strtoupper(str_replace(' ', '', $validated['nama_kelas'])).'-'.$tahun;
 
         // Check if new kode_kelas already exists (excluding current)
         if ($newKodeKelas !== $kelas->kode_kelas) {
@@ -249,7 +249,20 @@ class KelasController extends Controller
 
         $kelas->update($validated);
 
-        return redirect()->route('admin.kelas.index')
+        // Sync with pivot table wali_kelas_assignments
+        // First remove old assignment for this kelas
+        WaliKelasAssignment::where('kelas_id', $kelas->id)->delete();
+
+        // Then add new assignment if wali_kelas_id is set
+        if (isset($validated['wali_kelas_id']) && $validated['wali_kelas_id']) {
+            WaliKelasAssignment::create([
+                'tenaga_pendidik_id' => $validated['wali_kelas_id'],
+                'kelas_id' => $kelas->id,
+                'assigned_at' => now(),
+            ]);
+        }
+
+        return redirect_to_previous('admin.kelas.index')
             ->with('success', 'Kelas berhasil diperbarui!');
     }
 
@@ -261,13 +274,13 @@ class KelasController extends Controller
         // Check if kelas has siswa
         $siswaCount = Siswa::where('kelas_id', $kelas->id)->count();
         if ($siswaCount > 0) {
-            return redirect()->route('admin.kelas.index')
+            return redirect_to_previous('admin.kelas.index')
                 ->with('error', "Kelas tidak dapat dihapus karena masih memiliki {$siswaCount} siswa terdaftar.");
         }
 
         $kelas->delete();
 
-        return redirect()->route('admin.kelas.index')
+        return redirect_to_previous('admin.kelas.index')
             ->with('success', 'Kelas berhasil dihapus!');
     }
 
@@ -283,12 +296,9 @@ class KelasController extends Controller
             ->orderBy('nama_lengkap')
             ->get();
 
-        // Siswa yang belum memiliki kelas atau di kelas lain (untuk ditambahkan)
+        // Siswa yang belum memiliki kelas (untuk ditambahkan)
         $siswaAvailable = Siswa::where('status', 'aktif')
-            ->where(function ($q) use ($kelas) {
-                $q->whereNull('kelas_id')
-                    ->orWhere('kelas_id', '!=', $kelas->id);
-            })
+            ->whereNull('kelas_id')
             ->where('cabang_id', $kelas->cabang_id) // Filter by same cabang
             ->orderBy('nama_lengkap')
             ->get();
@@ -313,14 +323,14 @@ class KelasController extends Controller
         $newCount = count($validated['siswa_ids']);
 
         if (($currentCount + $newCount) > $kelas->kuota_siswa) {
-            return back()->with('error', 'Jumlah siswa melebihi kuota kelas. Sisa kuota: ' . ($kelas->kuota_siswa - $currentCount));
+            return back()->with('error', 'Jumlah siswa melebihi kuota kelas. Sisa kuota: '.($kelas->kuota_siswa - $currentCount));
         }
 
         // Update siswa kelas_id
         Siswa::whereIn('id', $validated['siswa_ids'])
             ->update(['kelas_id' => $kelas->id]);
 
-        return back()->with('success', $newCount . ' siswa berhasil ditambahkan ke kelas!');
+        return back()->with('success', $newCount.' siswa berhasil ditambahkan ke kelas!');
     }
 
     /**
@@ -335,7 +345,7 @@ class KelasController extends Controller
         $siswa = Siswa::find($validated['siswa_id']);
         $siswa->update(['kelas_id' => null]);
 
-        return back()->with('success', 'Siswa ' . $siswa->nama_lengkap . ' berhasil dikeluarkan dari kelas!');
+        return back()->with('success', 'Siswa '.$siswa->nama_lengkap.' berhasil dikeluarkan dari kelas!');
     }
 
     /**
@@ -349,9 +359,19 @@ class KelasController extends Controller
 
         $kelas->update(['wali_kelas_id' => $validated['wali_kelas_id']]);
 
+        // Sync with pivot table wali_kelas_assignments
+        WaliKelasAssignment::where('kelas_id', $kelas->id)->delete();
+
         if ($validated['wali_kelas_id']) {
+            WaliKelasAssignment::create([
+                'tenaga_pendidik_id' => $validated['wali_kelas_id'],
+                'kelas_id' => $kelas->id,
+                'assigned_at' => now(),
+            ]);
+
             $waliKelas = TenagaPendidik::find($validated['wali_kelas_id']);
-            return back()->with('success', $waliKelas->nama_lengkap . ' berhasil ditunjuk sebagai Wali Kelas!');
+
+            return back()->with('success', $waliKelas->nama_lengkap.' berhasil ditunjuk sebagai Wali Kelas!');
         } else {
             return back()->with('success', 'Wali Kelas berhasil dihapus dari kelas ini!');
         }
@@ -388,7 +408,9 @@ class KelasController extends Controller
             ? TahunAjaran::find($request->tahun_ajaran_id)
             : TahunAjaran::where('is_active', true)->first();
 
-        return view('admin.kelas.print', compact('kelas', 'tahunAjaran'));
+        $cabang = $request->cabang_id ? Cabang::find($request->cabang_id) : null;
+
+        return view('admin.kelas.print', compact('kelas', 'tahunAjaran', 'cabang'));
     }
 
     /**
@@ -413,7 +435,7 @@ class KelasController extends Controller
         ]);
 
         try {
-            $import = new KelasImport();
+            $import = new KelasImport;
             Excel::import($import, $request->file('file'));
 
             $imported = $import->getImportedCount();
@@ -428,14 +450,14 @@ class KelasController extends Controller
 
             // Build warning message
             $warningMessage = '';
-            if (!empty($missingCabang)) {
-                $warningMessage .= "Cabang tidak ditemukan: " . implode(', ', $missingCabang) . ". ";
+            if (! empty($missingCabang)) {
+                $warningMessage .= 'Cabang tidak ditemukan: '.implode(', ', $missingCabang).'. ';
             }
-            if (!empty($missingWaliKelas)) {
-                $warningMessage .= "Wali Kelas tidak ditemukan: " . implode(', ', $missingWaliKelas) . ". ";
+            if (! empty($missingWaliKelas)) {
+                $warningMessage .= 'Wali Kelas tidak ditemukan: '.implode(', ', $missingWaliKelas).'. ';
             }
 
-            if (!empty($warningMessage)) {
+            if (! empty($warningMessage)) {
                 return redirect()
                     ->route('admin.kelas.index')
                     ->with('success', $message)
@@ -447,7 +469,7 @@ class KelasController extends Controller
                 ->with('success', $message);
 
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal mengimport data: ' . $e->getMessage());
+            return back()->with('error', 'Gagal mengimport data: '.$e->getMessage());
         }
     }
 
@@ -456,7 +478,81 @@ class KelasController extends Controller
      */
     public function downloadTemplate()
     {
-        return Excel::download(new KelasTemplate(), 'template_kelas.xlsx');
+        return Excel::download(new KelasTemplate, 'template_kelas.xlsx');
+    }
+
+    /**
+     * Copy classes from one academic year to another.
+     */
+    public function copyClasses(Request $request)
+    {
+        $request->validate([
+            'source_tahun_ajaran_id' => 'required|exists:tahun_ajaran,id',
+            'target_tahun_ajaran_id' => 'required|exists:tahun_ajaran,id|different:source_tahun_ajaran_id',
+        ]);
+
+        $sourceTA = TahunAjaran::findOrFail($request->source_tahun_ajaran_id);
+        $targetTA = TahunAjaran::findOrFail($request->target_tahun_ajaran_id);
+
+        // Get classes from source TA
+        $sourceClasses = Kelas::where('tahun_ajaran_id', $sourceTA->id)->get();
+
+        if ($sourceClasses->isEmpty()) {
+            return back()->with('error', 'Tidak ada kelas ditemukan di Tahun Ajaran '.$sourceTA->nama_tahun_ajaran);
+        }
+
+        $targetYear = date('Y', strtotime($targetTA->tanggal_mulai));
+        $count = 0;
+        $skipped = 0;
+
+        DB::beginTransaction();
+        try {
+            foreach ($sourceClasses as $sourceClass) {
+                // Generate new kode_kelas for target year
+                $cabang = $sourceClass->cabang; // Assuming relationship exists
+                $newKodeKelas = $cabang->kode_cabang.'-'.$sourceClass->jenjang.'-'.
+                    strtoupper(str_replace(' ', '', $sourceClass->nama_kelas)).'-'.$targetYear;
+
+                // Check if class already exists in target TA
+                $exists = Kelas::where('tahun_ajaran_id', $targetTA->id)
+                    ->where('kode_kelas', $newKodeKelas)
+                    ->exists();
+
+                if ($exists) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                // Create new class
+                Kelas::create([
+                    'cabang_id' => $sourceClass->cabang_id,
+                    'tahun_ajaran_id' => $targetTA->id,
+                    'wali_kelas_id' => null, // Reset wali kelas as requested
+                    'nama_kelas' => $sourceClass->nama_kelas,
+                    'jenjang' => $sourceClass->jenjang,
+                    'kode_kelas' => $newKodeKelas,
+                    'kuota_siswa' => $sourceClass->kuota_siswa,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $count++;
+            }
+
+            DB::commit();
+
+            $message = "Berhasil menyalin {$count} kelas ke TA {$targetTA->nama_tahun_ajaran}.";
+            if ($skipped > 0) {
+                $message .= " ({$skipped} kelas dilewati karena sudah ada).";
+            }
+
+            return back()->with('success', $message);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return back()->with('error', 'Gagal menyalin kelas: '.$e->getMessage());
+        }
     }
 }
-
