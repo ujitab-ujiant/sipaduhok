@@ -203,9 +203,14 @@ export function registerLmsExam(Alpine) {
                 if (!document.hidden) this.monitor('heartbeat');
             }, 15000);
 
+            const isTouchDevice = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+                || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+
             this.listeners = [
-                [document, 'fullscreenchange', () => { if (!document.fullscreenElement && !this.submitting) this.lostFocus('exited_fullscreen'); }],
-                [window, 'blur', () => this.lostFocus('window_blur')],
+                ...(isTouchDevice ? [] : [
+                    [document, 'fullscreenchange', () => { if (!document.fullscreenElement && !this.submitting) this.lostFocus('exited_fullscreen'); }],
+                    [window, 'blur', () => this.lostFocus('window_blur')],
+                ]),
                 [window, 'focus', () => { this.tick(); this.returnedFocus('window_focus'); }],
                 [document, 'visibilitychange', () => {
                     if (document.hidden) this.lostFocus('visibility_hidden');

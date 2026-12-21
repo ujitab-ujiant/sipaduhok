@@ -1,4 +1,5 @@
 /* Standalone Nilai print document: keep browser table metrics without Tailwind preflight. */
+@config "../../tailwind.nilai-print.config.js";
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 @tailwind utilities;

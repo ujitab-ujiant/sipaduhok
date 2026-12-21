@@ -56,6 +56,10 @@ Alpine.data('carouselBerita', (berita = []) => ({
     sentuhX: 0,
     init() {
         this.mulai();
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.jeda();
+            else this.mulai();
+        });
         window.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowLeft') this.sebelumnya();
             if (e.key === 'ArrowRight') this.berikutnya();
@@ -77,7 +81,7 @@ Alpine.data('carouselBerita', (berita = []) => ({
     sebelumnya() { if (this.jumlah) this.aktif = (this.aktif - 1 + this.jumlah) % this.jumlah; },
     geser(arah) { arah > 0 ? this.berikutnya() : this.sebelumnya(); this.mulai(); },
     jeda() { clearInterval(this.timer); },
-    mulai() { this.jeda(); this.timer = setInterval(() => this.berikutnya(), 5000); },
+    mulai() { this.jeda(); if (!document.hidden) this.timer = setInterval(() => this.berikutnya(), 5000); },
     sentuhMulai(e) { this.sentuhX = e.changedTouches[0].screenX; this.jeda(); },
     sentuhSelesai(e) {
         const delta = e.changedTouches[0].screenX - this.sentuhX;
@@ -99,12 +103,16 @@ Alpine.data('carouselFasilitas', () => ({
     init() {
         this.jumlah = Math.min(this.$refs.jalur.children.length, GESER_SLIDE.length);
         this.mulai();
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.jeda();
+            else this.mulai();
+        });
     },
     get geser() { return GESER_SLIDE[this.aktif] || GESER_SLIDE[0]; },
     ke(i) { this.aktif = i; },
     berikutnya() { if (this.jumlah) this.aktif = (this.aktif + 1) % this.jumlah; },
     sebelumnya() { if (this.jumlah) this.aktif = (this.aktif - 1 + this.jumlah) % this.jumlah; },
-    mulai() { this.jeda(); this.timer = setInterval(() => this.berikutnya(), 5000); },
+    mulai() { this.jeda(); if (!document.hidden) this.timer = setInterval(() => this.berikutnya(), 5000); },
     jeda() { clearInterval(this.timer); this.timer = null; },
     sentuhMulai(e) { this.awalX = this.akhirX = e.touches[0].clientX; },
     sentuhGeser(e) { this.akhirX = e.touches[0].clientX; },
@@ -247,5 +255,9 @@ Alpine.start();
 window.addEventListener('load', tandaiFoto);
 window.addEventListener('resize', () => { clearTimeout(window.__tandaiFoto); window.__tandaiFoto = setTimeout(tandaiFoto, 200); });
 document.addEventListener('DOMContentLoaded', tandaiFoto);
-// Filter/tab bisa memunculkan foto baru: tandai ulang setelah interaksi.
-document.addEventListener('click', () => setTimeout(tandaiFoto, 80));
+// Filter/tab bisa memunculkan foto baru: tandai ulang hanya saat kontrol filter/tab diklik.
+document.addEventListener('click', (e) => {
+    if (e.target.closest('[x-data^="galeriPublik"] button, [data-tab]')) {
+        window.requestAnimationFrame(tandaiFoto);
+    }
+});

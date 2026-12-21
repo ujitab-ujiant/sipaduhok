@@ -183,6 +183,7 @@ class LandingPageController extends Controller
 
         if ($hasUpdatedSection) {
             $landingPage->touch();
+            \Illuminate\Support\Facades\Cache::forget('landing_page:footer');
         }
 
         return redirect()->route('admin.landing-pages.edit', $landingPage->slug)->with('success', 'Halaman berhasil diperbarui.');
@@ -231,6 +232,7 @@ class LandingPageController extends Controller
                 '--class' => 'FasilitasLibrarySeeder',
                 '--force' => true,
             ]);
+            \Illuminate\Support\Facades\Cache::forget('landing_page:footer');
 
             return redirect()->back()->with('success', 'Konten halaman berhasil direset ke pengaturan awal.');
         } catch (\Exception $e) {

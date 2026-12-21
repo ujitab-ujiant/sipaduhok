@@ -21,7 +21,7 @@
         $newsHeaderSection = $page->getSection('news_header');
         $newsHeader = $newsHeaderSection->content ?? [];
 
-        $galeriPage = \App\Models\LandingPage::where('slug', 'galeri')->with('sections')->first();
+        $galeriPage = $galeriPage ?? null;
         $gallerySection = $galeriPage ? $galeriPage->getSection('gallery_items') : null;
         $galleryContent = $gallerySection->content ?? [];
         $galleryHeader = ['badge' => 'Galeri Kami', 'title' => 'Galeri', 'description' => 'Berisi Kegiatan Siswa Dan Siswi']; // Fallback header
@@ -30,7 +30,7 @@
         $allGalleryItems = $galleryContent['items'] ?? [];
         $galleryItems = array_slice(array_reverse($allGalleryItems), 0, 6);
 
-        $kontakPage = \App\Models\LandingPage::where('slug', 'kontak')->with('sections')->first();
+        $kontakPage = $kontakPage ?? null;
         $contactSection = $kontakPage ? $kontakPage->getSection('locations') : null;
         $contactContent = $contactSection->content ?? [];
         $contactHeader = ['badge' => 'Lokasi Kami', 'title' => 'Kunjungi Cabang Terdekat', 'description' => 'PKBM House Of Knowledge hadir di lokasi strategis untuk memudahkan akses pendidikan bagi putra-putri Anda.']; // Fallback header
@@ -39,7 +39,7 @@
         $ctaSection = $page->getSection('cta_section');
         $ctaContent = $ctaSection->content ?? [];
     @endphp
-    <section class="relative min-h-screen flex items-center overflow-hidden">
+    <section class="relative min-h-[100dvh] flex items-center overflow-hidden">
         <img src="{{ asset($heroContent['background_image'] ?? 'img/hero-bg.jpg') }}" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover object-center">
         <div class="absolute inset-0 bg-[linear-gradient(135deg,rgba(22,95,172,0.9)_0%,rgba(40,127,59,0.8)_100%)]"></div>
 
@@ -82,7 +82,7 @@
                 <!-- Right Content - Decorative Image -->
                 <div class="hidden lg:block">
                     <div class="relative p-5 before:absolute before:-right-[30px] before:-top-[30px] before:-z-[1] before:h-full before:w-full before:rotate-6 before:rounded-2xl before:border-4 before:border-white/30 before:transition-transform before:duration-500 before:content-[''] after:absolute after:-bottom-[30px] after:-left-[30px] after:-z-[2] after:h-[70%] after:w-[70%] after:-rotate-6 after:rounded-2xl after:bg-[linear-gradient(135deg,#287f3b_0%,#165fac_100%)] after:opacity-40 after:transition-transform after:duration-500 after:content-[''] hover:before:rotate-3 hover:after:-rotate-3">
-                        <img loading="lazy" decoding="async" src="{{ asset($heroContent['image'] ?? 'img/hero-img.jpg') }}" alt="PKBM House of Knowledge" class="rounded-2xl shadow-2xl w-full h-[400px] object-cover transform rotate-6 hover:rotate-3 transition-transform duration-500">
+                        <img decoding="async" fetchpriority="high" src="{{ asset($heroContent['image'] ?? 'img/hero-img.jpg') }}" alt="PKBM House of Knowledge" class="rounded-2xl shadow-2xl w-full h-[400px] object-cover transform rotate-6 hover:rotate-3 transition-transform duration-500">
 
                         <!-- Floating Badge 1 -->
                         <div class="absolute -bottom-6 -left-6 bg-white rounded-2xl p-4 shadow-xl transform -rotate-6 hover:rotate-0 transition-transform duration-300">
@@ -125,7 +125,7 @@
     <!-- ==================== STATS SECTION ==================== -->
     <section id="stats" class="relative -mt-16 z-20 pb-12">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="bg-white/95 backdrop-blur-lg rounded-3xl shadow-2xl p-8 grid grid-cols-2 md:grid-cols-4 gap-8">
+            <div class="bg-white rounded-3xl shadow-2xl p-8 grid grid-cols-2 md:grid-cols-4 gap-8">
                 {{-- Logic moved to top php block --}}
 
                 @foreach($statsItems as $index => $stat)

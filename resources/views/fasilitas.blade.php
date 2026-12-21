@@ -37,15 +37,15 @@
 
 
     <!-- ==================== HERO SECTION ==================== -->
-    <section class="relative min-h-screen flex items-center overflow-hidden">
+    <section class="relative min-h-[100dvh] flex items-center overflow-hidden">
         <img src="{{ asset($heroContent['background_image'] ?? 'img/bg-fasilitas.jpg') }}" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover object-center">
 
         <div class="bg-[linear-gradient(135deg,rgba(22,95,172,0.9)_20%,rgba(40,127,59,0.85)_80%)] absolute inset-0"></div>
 
         <!-- Decorative Blobs -->
-        <div class="absolute top-20 left-10 w-96 h-96 rounded-full bg-accent-yellow opacity-30 blur-[60px] animate-blob [animation-delay:0s]">
+        <div class="pointer-events-none hidden md:block absolute top-20 left-10 w-96 h-96 rounded-full bg-[radial-gradient(circle,rgba(250,192,48,0.28)_0%,transparent_70%)]">
         </div>
-        <div class="absolute bottom-20 right-20 w-80 h-80 rounded-full bg-secondary opacity-30 blur-[60px] animate-blob [animation-delay:2s]">
+        <div class="pointer-events-none hidden md:block absolute bottom-20 right-20 w-80 h-80 rounded-full bg-[radial-gradient(circle,rgba(40,127,59,0.28)_0%,transparent_70%)]">
         </div>
 
         <!-- Decorative Elements -->
@@ -77,26 +77,26 @@
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto animate-scale-in [animation-delay:0.6s]">
                         @if(!empty($statsContent) && is_array($statsContent))
                         @foreach($statsContent as $stat)
-                        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20">
+                        <div class="bg-white/15 rounded-2xl p-6 border border-white/20">
                             <p class="text-4xl font-bold text-white mb-2" x-hitung>{{ $stat['value'] ?? '0' }}</p>
                             <p class="text-white/80 text-sm">{{ $stat['label'] ?? 'Statistik' }}</p>
                         </div>
                         @endforeach
                     @else
                         <!-- Fallback to Hero Config if Stats Section is empty -->
-                        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20">
+                        <div class="bg-white/15 rounded-2xl p-6 border border-white/20">
                             <p class="text-4xl font-bold text-white mb-2" x-hitung>{{ $heroContent['stat_1_value'] ?? '20+' }}</p>
                             <p class="text-white/80 text-sm">{{ $heroContent['stat_1_label'] ?? 'Ruang Kelas' }}</p>
                         </div>
-                        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20">
+                        <div class="bg-white/15 rounded-2xl p-6 border border-white/20">
                             <p class="text-4xl font-bold text-white mb-2" x-hitung>{{ $heroContent['stat_2_value'] ?? '30+' }}</p>
                             <p class="text-white/80 text-sm">{{ $heroContent['stat_2_label'] ?? 'Alat Terapi' }}</p>
                         </div>
-                        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20">
+                        <div class="bg-white/15 rounded-2xl p-6 border border-white/20">
                             <p class="text-4xl font-bold text-white mb-2" x-hitung>{{ $heroContent['stat_3_value'] ?? '3+' }}</p>
                             <p class="text-white/80 text-sm">{{ $heroContent['stat_3_label'] ?? 'Area Bermain' }}</p>
                         </div>
-                        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/20">
+                        <div class="bg-white/15 rounded-2xl p-6 border border-white/20">
                             <p class="text-4xl font-bold text-white mb-2" x-hitung>{{ $heroContent['stat_4_value'] ?? '1000+' }}</p>
                             <p class="text-white/80 text-sm">{{ $heroContent['stat_4_label'] ?? 'Koleksi Buku' }}</p>
                         </div>

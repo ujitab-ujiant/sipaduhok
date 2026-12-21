@@ -27,7 +27,7 @@
     @endphp
     <div x-data="latihanWork"
         data-duration-minutes="{{ $ujian->durasi_menit ?? 0 }}"
-        data-start-time="{{ $ujianSiswa->waktu_mulai }}"
+        data-start-time="{{ optional($ujianSiswa->waktu_mulai)->toIso8601String() }}"
         data-autosave-url="{{ route('siswa.lms.mapel.latihan.autosave', [$mataPelajaran->id, $ujian->id]) }}"
         data-csrf-token="{{ csrf_token() }}"
         class="min-h-screen bg-[#f3f4f6]">

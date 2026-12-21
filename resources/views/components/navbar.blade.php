@@ -34,7 +34,7 @@
     {{-- Menu mobile layar penuh --}}
     <div x-show="menuMobile" x-cloak class="fixed inset-0 z-[100] overflow-y-auto bg-[rgba(22,95,172,0.98)] px-4 py-8" role="dialog" aria-modal="true" aria-label="Menu navigasi">
         <div class="flex justify-end">
-            <button type="button" x-on:click="menuMobile = false" class="p-2 text-white" aria-label="Tutup menu">
+            <button type="button" x-on:click="menuMobile = false" class="inline-flex h-11 w-11 items-center justify-center rounded-full text-white" aria-label="Tutup menu">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
         </div>
@@ -102,7 +102,7 @@
 
                 <div class="flex items-center">
                     <a href="{{ route('login') }}" class="hidden rounded-full bg-green-600 px-6 py-2 font-medium text-white no-underline transition duration-300 hover:bg-green-700 md:inline-block {{ request()->is('login') ? 'ring-2 ring-white' : '' }}">Login</a>
-                    <button type="button" x-on:click="menuMobile = true" class="group/menu ml-4 block md:hidden" aria-label="Buka menu">
+                    <button type="button" x-on:click="menuMobile = true" class="group/menu ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full md:hidden" aria-label="Buka menu">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 stroke-white transition-colors duration-300 group-[.is-sticky]/nav:stroke-gray-600 group-hover/menu:!stroke-primary" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
                     </button>
                 </div>

@@ -56,9 +56,8 @@ function migrateLegacyChatbotData() {
                         if (!msg || typeof msg.content !== 'string') return msg;
                         let normalizedMessage = msg;
                         if (msg.isHtml || /<\w+[\s>]/.test(msg.content)) {
-                            const tmp = document.createElement('div');
-                            tmp.innerHTML = msg.content;
-                            normalizedMessage = { role: msg.role, content: (tmp.textContent || '').trim(), structured: msg.structured || null };
+                            const doc = new DOMParser().parseFromString(msg.content, 'text/html');
+                            normalizedMessage = { role: msg.role, content: (doc.body?.textContent || '').trim(), structured: msg.structured || null };
                         }
 
                         if (normalizedMessage.role === 'assistant') {
@@ -793,12 +792,17 @@ function extractJsonStringField(payload, field) {
     }
 }
 
+function isSafeClientUrl(url) {
+    return typeof url === 'string' && /^(\/(?!\/)|https?:\/\/)/i.test(url.trim());
+}
+
 function normalizeClientLink(item) {
     if (!item?.label) return null;
-    const url = typeof item.url === 'string' && item.url.trim()
+    const rawUrl = typeof item.url === 'string' && item.url.trim()
         ? item.url.trim()
-        : (typeof item.route === 'string' && item.route.startsWith('/') ? item.route : null);
-    return url ? { label: String(item.label).trim(), url } : null;
+        : (typeof item.route === 'string' && item.route.trim() ? item.route.trim() : null);
+    if (!rawUrl || !isSafeClientUrl(rawUrl)) return null;
+    return { label: String(item.label).trim(), url: rawUrl };
 }
 
 function normalizeClientLinks(items) {
@@ -885,15 +889,15 @@ function renderStructuredResponse(structured) {
     if (structured.callout) {
         html += `<div class="mt-2.5 flex items-start gap-2 rounded-r-lg border-l-[3px] border-amber-500 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800"><i class="fas fa-info-circle mt-0.5 shrink-0"></i><span>${escapeHtml(structured.callout)}</span></div>`;
     }
-    if (structured.button && structured.button.url && structured.button.label) {
-        const safeUrl = encodeURI(structured.button.url);
+    if (structured.button && isSafeClientUrl(structured.button.url) && structured.button.label) {
+        const safeUrl = escapeHtml(encodeURI(structured.button.url.trim()));
         html += `<a href="${safeUrl}" class="mt-2.5 inline-flex min-h-9 items-center justify-center gap-2 rounded-full bg-gradient-to-br from-blue-600 to-indigo-800 px-4 text-xs font-bold text-white no-underline shadow-sm transition hover:-translate-y-0.5 hover:text-white hover:shadow-md"><span>${escapeHtml(structured.button.label)}</span><i class="fas fa-arrow-right text-[10px]"></i></a>`;
     }
     if (Array.isArray(structured.related) && structured.related.length > 0) {
         html += '<div class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-2.5"><span class="mr-1 inline-flex items-center gap-1 text-[10px] text-slate-500"><i class="fas fa-link"></i> Terkait:</span>';
         for (const chip of structured.related) {
-            if (!chip || !chip.url || !chip.label) continue;
-            const safeUrl = encodeURI(chip.url);
+            if (!chip || !isSafeClientUrl(chip.url) || !chip.label) continue;
+            const safeUrl = escapeHtml(encodeURI(chip.url.trim()));
             html += `<a href="${safeUrl}" class="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 no-underline transition hover:bg-blue-100 hover:text-blue-800">${escapeHtml(chip.label)}</a>`;
         }
         html += '</div>';
@@ -920,8 +924,6 @@ function addMessage(role, content, attachments = null, saveToHistory = true, isH
     let bubbleContent;
     if (structured) {
         bubbleContent = renderStructuredResponse(structured);
-    } else if (isHtml) {
-        bubbleContent = content;
     } else {
         // Pesan pengguna ditampilkan apa adanya; jawaban AI boleh memakai **tebal** dll.
         bubbleContent = isUser ? escapeHtml(content).replace(/\n/g, '<br>') : formatTeksInline(content);
@@ -1226,6 +1228,17 @@ function escapeHtml(text) {
 
 function showToastChatbot(type, message) {
     if (typeof window.showToast === 'function') { window.showToast(type, message); return; }
+    if (window.Swal && typeof window.Swal.fire === 'function') {
+        window.Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: type,
+            title: message,
+            showConfirmButton: false,
+            timer: 3000,
+        });
+        return;
+    }
     console.log(`[${type}] ${message}`);
 }
 

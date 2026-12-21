@@ -24,24 +24,39 @@ document.addEventListener('click', function(event) {
     let isResizing = false;
     let startX = 0;
     let startWidth = 0;
+    let resizeRafId = null;
+    let pendingWidth = null;
+    const isDesktop = () => window.innerWidth >= 768;
 
-    // Load saved width from localStorage
+    const clearMobileInlineStyles = () => {
+        if (!isDesktop()) {
+            sidebar.style.width = '';
+            sidebar.style.right = '';
+        }
+    };
+
+    // Load saved width from localStorage (desktop only)
     const savedWidth = localStorage.getItem('aiSidebarWidth');
     if (savedWidth) {
         const width = parseInt(savedWidth);
         // Validate width is within bounds
         if (width >= 350 && width <= 800) {
-            sidebar.style.width = width + 'px';
-            // Update hidden position as well
-            sidebar.style.right = '-' + width + 'px';
+            if (isDesktop()) {
+                sidebar.style.width = width + 'px';
+                // Update hidden position as well
+                sidebar.style.right = '-' + width + 'px';
+            }
         } else {
             // Invalid width, clear localStorage
             localStorage.removeItem('aiSidebarWidth');
         }
     }
 
+    window.addEventListener('resize', clearMobileInlineStyles, { passive: true });
+
     // Start resize
     resizeHandle.addEventListener('mousedown', function(e) {
+        if (!isDesktop()) return;
         isResizing = true;
         startX = e.clientX;
         startWidth = sidebar.offsetWidth;
@@ -54,9 +69,9 @@ document.addEventListener('click', function(event) {
         e.preventDefault();
     });
 
-    // Perform resize
+    // Perform resize (rAF-throttled)
     document.addEventListener('mousemove', function(e) {
-        if (!isResizing) return;
+        if (!isResizing || !isDesktop()) return;
 
         // Calculate new width (drag left = larger, drag right = smaller)
         const deltaX = startX - e.clientX;
@@ -65,16 +80,17 @@ document.addEventListener('click', function(event) {
         // Enforce min/max constraints
         const minWidth = 350;
         const maxWidth = 800;
-        newWidth = Math.max(minWidth, Math.min(maxWidth, newWidth));
+        pendingWidth = Math.max(minWidth, Math.min(maxWidth, newWidth));
 
-        // Apply new width
-        sidebar.style.width = newWidth + 'px';
-
-        // If sidebar is active (visible), keep it at right: 0
-        // If sidebar is hidden, update the hidden position
-        if (!sidebar.classList.contains('active')) {
-            sidebar.style.right = '-' + newWidth + 'px';
-        }
+        if (resizeRafId !== null) return;
+        resizeRafId = window.requestAnimationFrame(() => {
+            resizeRafId = null;
+            if (!isResizing || pendingWidth === null || !isDesktop()) return;
+            sidebar.style.width = pendingWidth + 'px';
+            if (!sidebar.classList.contains('active')) {
+                sidebar.style.right = '-' + pendingWidth + 'px';
+            }
+        });
     });
 
     // End resize
@@ -87,22 +103,29 @@ document.addEventListener('click', function(event) {
             document.body.style.userSelect = '';
             document.body.style.cursor = '';
 
+            if (resizeRafId !== null) {
+                window.cancelAnimationFrame(resizeRafId);
+                resizeRafId = null;
+            }
+
             // Save width to localStorage
             const currentWidth = sidebar.offsetWidth;
-            localStorage.setItem('aiSidebarWidth', currentWidth);
-
-            // Update hidden position for next open
-            if (!sidebar.classList.contains('active')) {
-                sidebar.style.right = '-' + currentWidth + 'px';
+            if (isDesktop()) {
+                localStorage.setItem('aiSidebarWidth', currentWidth);
+                // Update hidden position for next open
+                if (!sidebar.classList.contains('active')) {
+                    sidebar.style.right = '-' + currentWidth + 'px';
+                }
             }
         }
     });
 
-    // CRITICAL FIX: Wait for ai-question-generator.js to load before overriding
+    // CRITICAL FIX: Wait for ai-question-generator.js to load before overriding (bounded retries)
+    let retryCount = 0;
     function initializeResizeOverrides() {
         // Check if window.openAiSidebar is defined (from ai-question-generator.js)
         if (typeof window.openAiSidebar !== 'function') {
-            // Not loaded yet, retry after 50ms
+            if (++retryCount > 40) return;
             setTimeout(initializeResizeOverrides, 50);
             return;
         }
@@ -111,12 +134,15 @@ document.addEventListener('click', function(event) {
         const originalOpen = window.openAiSidebar;
         const originalClose = window.closeAiSidebar;
 
-        // Override openAiSidebar to respect custom width
+        // Override openAiSidebar to respect custom width on desktop only
         window.openAiSidebar = function() {
-            // Ensure sidebar respects saved width BEFORE opening
-            const savedWidth = localStorage.getItem('aiSidebarWidth');
-            if (savedWidth) {
-                sidebar.style.width = savedWidth + 'px';
+            if (isDesktop()) {
+                const savedWidth = localStorage.getItem('aiSidebarWidth');
+                if (savedWidth) {
+                    sidebar.style.width = savedWidth + 'px';
+                }
+            } else {
+                sidebar.style.width = '';
             }
 
             // CRITICAL FIX: Reset inline right style to allow CSS transition to work
@@ -131,10 +157,15 @@ document.addEventListener('click', function(event) {
             // Call original close function first (removes 'active' class, triggers CSS transition)
             if (originalClose) originalClose();
 
-            // After closing animation completes, update hidden position for next open
+            // After closing animation completes, update hidden position for next open (desktop only)
             setTimeout(() => {
-                const currentWidth = sidebar.offsetWidth;
-                sidebar.style.right = '-' + currentWidth + 'px';
+                if (isDesktop()) {
+                    const currentWidth = sidebar.offsetWidth;
+                    sidebar.style.right = '-' + currentWidth + 'px';
+                } else {
+                    sidebar.style.width = '';
+                    sidebar.style.right = '';
+                }
             }, 300); // Wait for CSS transition to finish (0.3s)
         };
     }

@@ -4,15 +4,15 @@
 
 @section('content')
     <!-- Floating Background Shapes -->
-    <div class="pointer-events-none fixed rounded-full opacity-10 bg-blue-500 left-[10%] top-[10%] h-64 w-64 animate-[float-putar_25s_ease-in-out_0s_infinite]"></div>
-    <div class="pointer-events-none fixed rounded-full opacity-10 bg-green-500 right-[10%] top-[60%] h-96 w-96 animate-[float-putar_20s_ease-in-out_5s_infinite]"></div>
-    <div class="pointer-events-none fixed rounded-full opacity-10 bg-teal-500 bottom-[10%] left-[20%] h-80 w-80 animate-[float-putar_30s_ease-in-out_10s_infinite]"></div>
+    <div class="pointer-events-none fixed hidden md:block rounded-full opacity-10 bg-blue-500 left-[10%] top-[10%] h-64 w-64 animate-[float-putar_25s_ease-in-out_0s_infinite] motion-reduce:animate-none"></div>
+    <div class="pointer-events-none fixed hidden md:block rounded-full opacity-10 bg-green-500 right-[10%] top-[60%] h-96 w-96 animate-[float-putar_20s_ease-in-out_5s_infinite] motion-reduce:animate-none"></div>
+    <div class="pointer-events-none fixed hidden md:block rounded-full opacity-10 bg-teal-500 bottom-[10%] left-[20%] h-80 w-80 animate-[float-putar_30s_ease-in-out_10s_infinite] motion-reduce:animate-none"></div>
 
     <!-- Main Content -->
-    <div class="flex min-h-screen items-center justify-center p-5 bg-[linear-gradient(-45deg,#f3f4f6,#e5e7eb,#d1d5db,#f3f4f6)]">
+    <div class="flex min-h-[100dvh] items-center justify-center p-5 bg-[linear-gradient(-45deg,#f3f4f6,#e5e7eb,#d1d5db,#f3f4f6)]">
         <div class="w-full max-w-2xl mx-auto">
             <!-- Main Container -->
-            <div class="rounded-3xl shadow-2xl overflow-hidden animate-fade-up bg-white backdrop-blur-[20px] p-8 md:p-12 relative border border-t-4 border-[#165fac]">
+            <div class="rounded-3xl shadow-2xl overflow-hidden animate-fade-up bg-white p-8 md:p-12 relative border border-t-4 border-[#165fac]">
                 
                 <!-- Form Header -->
                 <div class="mb-8 text-center">

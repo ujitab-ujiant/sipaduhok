@@ -301,7 +301,11 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             sync();
         };
-        window.addEventListener('resize', updateAvailability, { passive: true });
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            window.clearTimeout(resizeTimer);
+            resizeTimer = window.setTimeout(updateAvailability, 150);
+        }, { passive: true });
         updateAvailability();
     });
 
@@ -507,8 +511,17 @@ document.addEventListener('DOMContentLoaded', () => {
         scrollToTop?.classList.toggle('flex', visible);
     };
 
-    window.addEventListener('scroll', updateScrollToTop, { passive: true });
-    document.addEventListener('scroll', updateScrollToTop, { passive: true, capture: true });
+    let scrollTicking = false;
+    const onScrollUpdateTop = () => {
+        if (scrollTicking) return;
+        scrollTicking = true;
+        window.requestAnimationFrame(() => {
+            updateScrollToTop();
+            scrollTicking = false;
+        });
+    };
+
+    window.addEventListener('scroll', onScrollUpdateTop, { passive: true });
     scrollToTop?.addEventListener('click', () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         document.scrollingElement?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -769,7 +782,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     fetchUnreadNotifications();
-    if (notificationRoot) window.setInterval(fetchUnreadNotifications, 30000);
+    if (notificationRoot) {
+        window.setInterval(() => {
+            if (!document.hidden) fetchUnreadNotifications();
+        }, 30000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) fetchUnreadNotifications();
+        });
+    }
 
     document.querySelectorAll('[data-flash]').forEach((flash) => {
         Swal.fire({

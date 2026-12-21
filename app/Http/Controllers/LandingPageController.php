@@ -27,7 +27,19 @@ class LandingPageController extends Controller
 
     public function home()
     {
-        $page = $this->getPageContent('home');
+        $pages = LandingPage::with('sections')
+            ->whereIn('slug', ['home', 'galeri', 'kontak'])
+            ->get()
+            ->keyBy('slug');
+
+        $page = $pages->get('home');
+
+        if (! $page) {
+            abort(404, "Page content for 'home' not found. Please contact administrator to set up the landing page.");
+        }
+
+        $galeriPage = $pages->get('galeri');
+        $kontakPage = $pages->get('kontak');
 
         // Fetch latest news for carousel
         $beritaList = \App\Models\Berita::aktif()
@@ -35,7 +47,7 @@ class LandingPageController extends Controller
             ->take(6)
             ->get();
 
-        return view('home', compact('page', 'beritaList'));
+        return view('home', compact('page', 'galeriPage', 'kontakPage', 'beritaList'));
     }
 
     public function tentangSekolah()

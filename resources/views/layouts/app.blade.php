@@ -88,7 +88,7 @@
     </aside>
 
     <div class="flex min-h-screen flex-col lg:pl-72 print:!block print:!min-h-0 print:!pl-0">
-        <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur print:!hidden">
+        <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white print:!hidden">
             <div class="flex h-20 w-full min-w-0 items-center gap-3 px-4 sm:px-6 lg:px-8">
                 <button type="button" data-sidebar-open class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 lg:hidden" aria-label="Buka menu">
                     <i class="fa-solid fa-bars"></i>
