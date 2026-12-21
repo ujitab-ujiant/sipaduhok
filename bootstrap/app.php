@@ -9,18 +9,21 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__ . '/../routes/web.php',
         commands: __DIR__ . '/../routes/console.php',
         health: '/up',
+        then: function () {
+            \Illuminate\Support\Facades\Route::middleware([])
+                ->group(base_path('routes/stateless.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Proxy tepercaya HANYA loopback (127.0.0.1/::1).
-        // Arsitektur: Cloudflare (proxied) → Nginx → PHP-FPM di VPS yang sama.
-        // IP asli pengunjung disediakan oleh Nginx real_ip (set_real_ip_from <rentang
-        // Cloudflare> + real_ip_header CF-Connecting-IP) → REMOTE_ADDR sudah = IP asli.
-        // Karena itu Laravel cukup memercayai loopback: request memakai REMOTE_ADDR (IP asli,
-        // tak bisa dipalsukan via X-Forwarded-For dari luar). Deteksi HTTPS dari
-        // `fastcgi_param HTTPS on` di blok SSL Nginx (Cloudflare SSL mode = Full/Strict).
-        // JANGAN pakai 'at: *' (berbahaya: siapa pun bisa memalsukan header IP).
-        // Penting: firewall origin agar 80/443 HANYA menerima IP Cloudflare (cegah bypass).
-        $middleware->trustProxies(at: ['127.0.0.1', '::1'], headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR |
+        // Proxy tepercaya dikendalikan lewat TRUSTED_PROXIES (default: loopback 127.0.0.1,::1).
+        // Aman untuk aaPanel (Cloudflare -> Nginx -> PHP-FPM), serta siap diperluas ke CIDR LB/multi-node.
+        // JANGAN pakai 'at: *' di produksi publik tanpa firewall origin ketat.
+        $trustedProxiesEnv = trim((string) env('TRUSTED_PROXIES', '127.0.0.1,::1'));
+        $trustedProxies = $trustedProxiesEnv === '*'
+            ? '*'
+            : array_values(array_filter(array_map('trim', explode(',', $trustedProxiesEnv))));
+
+        $middleware->trustProxies(at: $trustedProxies, headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR |
             \Illuminate\Http\Request::HEADER_X_FORWARDED_HOST |
             \Illuminate\Http\Request::HEADER_X_FORWARDED_PORT |
             \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO |

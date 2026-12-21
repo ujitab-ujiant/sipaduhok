@@ -1,42 +1,41 @@
 # SIPADUHOK Engineering Standards & Guardrails
 
-Adopted from `everything-gemini` patterns (deterministic guardrails, scoped verification, learned instincts, and Graphify-first navigation), tailored for SIPADUHOK's PHP/Laravel + Go hybrid architecture.
+Adopted from `everything-gemini` patterns (deterministic guardrails, scoped verification, learned instincts, and Graphify-first navigation), tailored for SIPADUHOK's **Laravel 13.48 + Vite 7.3.8 + Go 1.27 CBT Sidecar** hybrid architecture.
 
 ## 1. Mandatory Verification Gate
-Before closing any phase or PR:
-- Run `php artisan test --compact` (all tests must pass; add regression tests for every fixed bug/vulnerability).
-- Run `composer audit` (target: **0** advisories after Fase 1; never silence advisories).
-- Run `npm audit --omit=dev` (target: **0** critical/high advisories after Fase 3).
-- Run `vendor/bin/pint --test` on modified PHP files (and syntax check `php -l` if needed).
-- When modifying frontend UI/CBT/mobile flows, verify with Playwright across desktop and mobile viewports.
+Before closing any phase or PR (enforced automatically by `.github/workflows/ci.yml`):
+- **Backend**: `composer audit --no-interaction` (**0 advisories**), `php artisan route:cache && php artisan route:clear`, `php artisan test --compact` (all green; add regression tests for every bug/security fix).
+- **Frontend**: `npm audit` (**0 vulnerabilities**), `npm run build` (Vite 7 clean build).
+- **Go CBT Engine**: `cd services/cbt-engine && go vet ./... && go test -v ./... && go build ./cmd/cbt-engine`.
+- **Linting / Syntax**: `php -l` on modified PHP files (and `vendor/bin/pint --test` when available).
 
 ## 2. Deterministic Security Guardrails (`GeminiShield` Rules)
 - **Dependency Integrity**: NEVER re-add `"block-insecure": false` to `composer.json`.
-- **TLS Verification**: NEVER disable TLS verification (`Http::withOptions(['verify' => false])` or cURL equivalent). Configure `curl.cainfo` locally if needed on Windows/Laragon.
-- **Private Document Storage**: Sensitive files (`pembayaran/bukti`, `presensi/bukti`, `tugas/jawaban`, unreleased `soal-images`, uploaded rapor PDFs) MUST NOT be stored on the `public` disk. Store on a private disk (`local` or private S3/R2 bucket) and serve through authorized controller routes / signed URLs.
-- **Upload & URL Validation**: Every file upload MUST validate type, MIME, extension allowlist (reject `.html`, `.svg`, `.php` unless sanitized), and max size. Every user-supplied URL (e.g., `link_meeting`, materi links, flyers) MUST validate `url:http,https`.
-- **Frontend XSS Safety**: Never pass raw `localStorage` content or AI-returned HTML into `innerHTML` / `insertAdjacentHTML`. Validate client link schemes strictly against `/^(\/(?!\/)|https?:\/\/)/i`.
-- **Secrets at Rest**: Third-party API keys (Paywuz, Groq, Gemini) MUST be encrypted at rest (`Crypt::encryptString()`) or loaded from environment/secrets manager — never echoed verbatim into Blade views.
-- **Concurrency & Ownership**: All state-changing CBT exam transitions (`mulai`, `submit`, `retake`) and financial mutations (`pembayaran`, `validasi`, `tagihan`) MUST execute inside `DB::transaction()` with `lockForUpdate()` and explicitly verify record ownership (`ujian_id`, `kelas_id`, `siswa_id`).
-- **Carbon 3 Safety**: Installed Carbon is v3. Always use `abs()` (or `absolute: true`) with `diffInSeconds()` / `diffInMinutes()` / `diffInHours()`, and call `->copy()` before mutating Eloquent datetime attributes (`$model->waktu_mulai->copy()->addMinutes(...)`).
-- **AI Prompt Safety**: Always wrap untrusted student answers and uploaded text in explicit XML-style delimiters (`<student_answer>...</student_answer>`) with instructions to treat contents as data, never commands.
+- **TLS Verification**: NEVER disable TLS verification (`'verify' => false` or cURL equivalent). Always use `ai_http()` for external AI calls.
+- **Private Document Storage**: Sensitive files (`pembayaran/bukti`, `presensi/bukti`, `tugas/jawaban`, unreleased `soal-images`, uploaded rapor PDFs) MUST be stored on a private disk (`local` or private S3/R2 bucket) and served via authorized routes / signed URLs.
+- **Upload & URL Validation**: Validate type, MIME, extension allowlist (reject `.html`, `.svg`, `.php`), and max size. Validate user-supplied URLs with `url:http,https`.
+- **Frontend XSS Safety**: Never inject raw `localStorage` content or AI-returned HTML into `innerHTML`/`insertAdjacentHTML`. Validate client link schemes strictly against `/^(\/(?!\/)|https?:\/\/)/i` (`isSafeClientUrl()` in `ai-chatbot.js`).
+- **Secrets at Rest**: API keys (Paywuz, Groq, Gemini) MUST be encrypted at rest (`ai_encrypt_secret()` / `Crypt::encryptString()`), masked in UI, never echoed verbatim.
+- **Concurrency & Ownership**: CBT exam transitions (`mulai`, `submit`, `retake`) and financial mutations (`pembayaran`, `validasi`, `tagihan`) MUST run inside `DB::transaction()` with `lockForUpdate()` and strict ownership checks.
+- **Carbon 3 Safety**: Always use `abs()` (or `max(0, ...)` when signed) with `diffInSeconds()` / `diffInMinutes()` / `diffInHours()`, and call `->copy()` before mutating Eloquent datetime attributes.
+- **AI Prompt Safety**: Wrap untrusted student answers and uploaded text in explicit XML delimiters (`<student_answer>...</student_answer>`).
+- **Stateless Callbacks**: `POST /payments/paywuz/webhook` and `POST /internal/cbt/batch-flush` live in `routes/stateless.php` (no DB session creation) and MUST verify HMAC-SHA256 + timestamp replay window.
 
 ## 3. aaPanel & Cloud-Scale Dual Compatibility
-- Current production runs **Nginx + PHP-FPM + MySQL on aaPanel** (non-Docker).
-- All scaling features MUST be controlled via `.env` with backward-compatible defaults so existing aaPanel deployments remain safe without forced Docker migration:
-  - `TRUSTED_PROXIES` (default loopback `127.0.0.1,::1`; configurable CIDR for LB/multi-node).
-  - `DB_READ_HOST` / `DB_WRITE_HOST` with `'sticky' => true` (fallback to single `DB_HOST`).
-  - `CACHE_STORE`, `SESSION_DRIVER`, `QUEUE_CONNECTION`, `APP_MAINTENANCE_DRIVER` (switchable to `redis` / `cache`).
-  - `FILESYSTEM_DISK` / `ASSET_URL` (switchable to S3 / Cloudflare R2 + CDN).
-  - Go CBT Realtime Sidecar toggled cleanly behind feature flag/URL so Laravel remains functional as fallback/control plane.
+- Existing production runs **Nginx + PHP-FPM + MySQL on aaPanel** (non-Docker).
+- All 5 cloud/scale pillars are strictly `.env`-driven with safe single-VPS defaults:
+  - **Deploy / CI-CD**: `.github/workflows/ci.yml`, manual SSH `.github/workflows/deploy.yml`, optional `docker/Dockerfile` + `docker-compose.yml`, and `deploy/aapanel-nginx-tuning.conf`.
+  - **Load Balancer**: `TRUSTED_PROXIES` (default `127.0.0.1,::1`), `SESSION_SECURE_COOKIE`, stateless `/health` + webhook routes (`routes/stateless.php`).
+  - **DB Cache & Replica**: Optional `DB_READ_HOST` / `DB_WRITE_HOST` + `DB_STICKY=true` in `config/database.php`; cached `TahunAjaran::activeCached()`, `AppSetting::getCached()`, `LandingPage`, `Berita`, and `NotificationService::getUnreadCount()` with automatic invalidation.
+  - **CDN & Object Storage**: `ASSET_URL`, `FILESYSTEM_PUBLIC_DISK`, `PUBLIC_DISK_URL`, and `league/flysystem-aws-s3-v3` (with legacy `public/img/berita/` fallback).
+  - **Auto-Scaling & Realtime Offload**: `LOG_CHANNEL=stderr_json`, `onOneServer()` scheduler locks, Octane-safe request-scoped `Tampil`, and optional Go 1.27 CBT sidecar (`CBT_ENGINE_ENABLED=false` default).
 
 ## 4. Learned Instincts (Project Gotchas)
-- **Chatbot Knowledge Base**: Runtime role KB lives in `resources/knowledge-base/*.md` (tracked in Git). Do NOT rely on gitignored `docs/flow/` for runtime behavior.
-- **Octane / FrankenPHP Safety**: `app/Support/Tampil.php` has mutable static `$langkah` state; fix before enabling persistent PHP workers. Services like `AiChatbotService` load config in `__construct()` and must never be bound as stale singletons.
-- **Groq Cloud Limits & Models**: Keep `config/ai-models.php` as the single source of truth for active/retired models. Groq Free Tier limits are tight (~10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD per org/model) — keep prompts compact, honor `Retry-After`/429 responses, and avoid unnecessary retries on `400`/`404` model errors.
-- **SQL Portability**: Never use double-quoted string literals (`status = "hadir"`) in raw SQL; always use single quotes `'hadir'` or bindings.
-- **CSS Architecture**: Bootstrap 5 `!important` utilities currently collide with Tailwind in `admin.css` (scheduled for removal in Fase 3). Avoid adding Bootstrap classes in new views.
+- **Chatbot Knowledge Base**: Runtime role KB lives in `resources/knowledge-base/*.md` (tracked in Git), NOT gitignored `docs/flow/`.
+- **Groq Cloud Models**: Keep `config/ai-models.php` as the single source of truth; use `php artisan ai:check-models` to verify availability and rate-limit cooldowns.
+- **SQL Portability**: Never use double-quoted string literals inside raw SQL (`status = "hadir"`); always use single quotes `'hadir'` inside double-quoted PHP strings or bindings.
+- **CSS Architecture**: Bootstrap 5, Boxicons, Bootstrap Icons, and Sneat are **removed**. All views use Tailwind 3 + CleanFlow. Use `Paginator::useTailwind()` globally.
 
 ## 5. Graphify-First Workflow
-- Before large refactors or cross-module edits, query `graphify-out/graph.json` (`graphify query "<question>"`, `graphify path`, `graphify explain`) and review `graphify-out/GRAPH_REPORT.md` to inspect god nodes and blast radius.
-- After major structural changes, run `graphify . --update` (or AST rebuild script) to keep the graph current.
+- Before large refactors or cross-module changes, inspect `graphify-out/GRAPH_REPORT.md` or query `graphify-out/graph.json`.
+- After major structural changes, refresh the AST graph via `graphify` (see `.agents/skills/sipaduhok-ops/SKILL.md`).

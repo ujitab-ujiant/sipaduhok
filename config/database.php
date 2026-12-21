@@ -39,10 +39,17 @@ return [
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
         ],
 
-        'mysql' => [
+        'mysql' => array_filter([
             'driver' => 'mysql',
             'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
+            'host' => env('DB_READ_HOST') ? null : env('DB_HOST', '127.0.0.1'),
+            'read' => env('DB_READ_HOST') ? [
+                'host' => array_values(array_filter(array_map('trim', explode(',', (string) env('DB_READ_HOST'))))),
+            ] : null,
+            'write' => env('DB_READ_HOST') ? [
+                'host' => [env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1'))],
+            ] : null,
+            'sticky' => env('DB_READ_HOST') ? (bool) env('DB_STICKY', true) : null,
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
@@ -57,12 +64,19 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
-        ],
+        ], fn ($value) => $value !== null),
 
-        'mariadb' => [
+        'mariadb' => array_filter([
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
+            'host' => env('DB_READ_HOST') ? null : env('DB_HOST', '127.0.0.1'),
+            'read' => env('DB_READ_HOST') ? [
+                'host' => array_values(array_filter(array_map('trim', explode(',', (string) env('DB_READ_HOST'))))),
+            ] : null,
+            'write' => env('DB_READ_HOST') ? [
+                'host' => [env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1'))],
+            ] : null,
+            'sticky' => env('DB_READ_HOST') ? (bool) env('DB_STICKY', true) : null,
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
@@ -77,7 +91,7 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
-        ],
+        ], fn ($value) => $value !== null),
 
         'pgsql' => [
             'driver' => 'pgsql',

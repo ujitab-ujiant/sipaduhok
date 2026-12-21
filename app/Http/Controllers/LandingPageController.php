@@ -9,28 +9,29 @@ class LandingPageController extends Controller
 {
     private function getPageContent($slug)
     {
-        $page = LandingPage::with('sections')->where('slug', $slug)->first();
+        $page = \Illuminate\Support\Facades\Cache::remember(
+            "landing_page:{$slug}",
+            300,
+            fn () => LandingPage::with('sections')->where('slug', $slug)->first()
+        );
 
         if (!$page) {
             abort(404, "Page content for '{$slug}' not found. Please contact administrator to set up the landing page.");
         }
-
-        // Transform content for easier access in view
-        // We want to be able to do $page->content->hero['title'] or similar.
-        // Or better, a helper object/array.
-
-        // Let's attach a helper method to the page model or just parse it here.
-        // For simplicity, we pass the $page object which has the 'getSection' helper we defined.
 
         return $page;
     }
 
     public function home()
     {
-        $pages = LandingPage::with('sections')
-            ->whereIn('slug', ['home', 'galeri', 'kontak'])
-            ->get()
-            ->keyBy('slug');
+        $pages = \Illuminate\Support\Facades\Cache::remember(
+            'landing_page:home_bundle',
+            300,
+            fn () => LandingPage::with('sections')
+                ->whereIn('slug', ['home', 'galeri', 'kontak'])
+                ->get()
+                ->keyBy('slug')
+        );
 
         $page = $pages->get('home');
 
@@ -41,11 +42,15 @@ class LandingPageController extends Controller
         $galeriPage = $pages->get('galeri');
         $kontakPage = $pages->get('kontak');
 
-        // Fetch latest news for carousel
-        $beritaList = \App\Models\Berita::aktif()
-            ->latest('tanggal_berita') // Prioritize latest by date
-            ->take(6)
-            ->get();
+        // Fetch latest news for carousel (cached 3 minutes, invalidated on Berita save/delete)
+        $beritaList = \Illuminate\Support\Facades\Cache::remember(
+            'home:berita_list',
+            180,
+            fn () => \App\Models\Berita::aktif()
+                ->latest('tanggal_berita')
+                ->take(6)
+                ->get()
+        );
 
         return view('home', compact('page', 'galeriPage', 'kontakPage', 'beritaList'));
     }

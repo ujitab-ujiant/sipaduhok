@@ -323,15 +323,9 @@ class AkademikController extends SekretarisController
                 $file = $request->file('gambar_thumbnail');
                 $filename = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
 
-                // Pastikan folder ada
-                $destinationPath = public_path('img/berita');
-                if (! file_exists($destinationPath)) {
-                    mkdir($destinationPath, 0755, true);
-                }
-
-                // Pindahkan file
-                $file->move($destinationPath, $filename);
-                $validated['gambar_thumbnail'] = $filename;
+                \Illuminate\Support\Facades\Storage::disk(config('filesystems.public_disk', 'public'))
+                    ->putFileAs('berita', $file, $filename);
+                $validated['gambar_thumbnail'] = 'berita/'.$filename;
             } catch (\Exception $e) {
                 return back()->withErrors(['gambar_thumbnail' => 'Gagal mengunggah gambar: '.$e->getMessage()])
                     ->withInput();
@@ -392,24 +386,23 @@ class AkademikController extends SekretarisController
             try {
                 // Hapus gambar lama
                 if ($berita->gambar_thumbnail) {
-                    $oldImagePath = public_path('img/berita/'.$berita->gambar_thumbnail);
-                    if (file_exists($oldImagePath)) {
-                        unlink($oldImagePath);
+                    if (str_starts_with($berita->gambar_thumbnail, 'berita/')) {
+                        \Illuminate\Support\Facades\Storage::disk(config('filesystems.public_disk', 'public'))
+                            ->delete($berita->gambar_thumbnail);
+                    } else {
+                        $oldImagePath = public_path('img/berita/'.$berita->gambar_thumbnail);
+                        if (file_exists($oldImagePath)) {
+                            unlink($oldImagePath);
+                        }
                     }
                 }
 
                 $file = $request->file('gambar_thumbnail');
                 $filename = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
 
-                // Pastikan folder ada
-                $destinationPath = public_path('img/berita');
-                if (! file_exists($destinationPath)) {
-                    mkdir($destinationPath, 0755, true);
-                }
-
-                // Pindahkan file
-                $file->move($destinationPath, $filename);
-                $validated['gambar_thumbnail'] = $filename;
+                \Illuminate\Support\Facades\Storage::disk(config('filesystems.public_disk', 'public'))
+                    ->putFileAs('berita', $file, $filename);
+                $validated['gambar_thumbnail'] = 'berita/'.$filename;
             } catch (\Exception $e) {
                 return back()->withErrors(['gambar_thumbnail' => 'Gagal mengunggah gambar: '.$e->getMessage()])
                     ->withInput();
@@ -428,9 +421,14 @@ class AkademikController extends SekretarisController
 
         // Hapus gambar
         if ($berita->gambar_thumbnail) {
-            $imagePath = public_path('img/berita/'.$berita->gambar_thumbnail);
-            if (file_exists($imagePath)) {
-                unlink($imagePath);
+            if (str_starts_with($berita->gambar_thumbnail, 'berita/')) {
+                \Illuminate\Support\Facades\Storage::disk(config('filesystems.public_disk', 'public'))
+                    ->delete($berita->gambar_thumbnail);
+            } else {
+                $imagePath = public_path('img/berita/'.$berita->gambar_thumbnail);
+                if (file_exists($imagePath)) {
+                    unlink($imagePath);
+                }
             }
         }
 

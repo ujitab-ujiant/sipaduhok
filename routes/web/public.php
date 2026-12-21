@@ -71,16 +71,6 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Webhook Paywuz berada di luar autentikasi; keasliannya diverifikasi dengan HMAC.
-Route::post('/payments/paywuz/webhook', PaywuzWebhookController::class)
-    ->middleware('throttle:120,1')
-    ->name('paywuz.webhook');
-
-// Callback batch-flush dari Go CBT sidecar; diverifikasi dengan HMAC-SHA256 + replay window.
-Route::post('/internal/cbt/batch-flush', [\App\Http\Controllers\Internal\CbtBatchFlushController::class, 'flush'])
-    ->middleware('throttle:600,1')
-    ->name('internal.cbt.batch-flush');
-
 // Sitemap
 Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
 

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class Berita extends Model
@@ -11,6 +13,12 @@ class Berita extends Model
     use HasFactory;
 
     protected $table = 'berita';
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => Cache::forget('home:berita_list'));
+        static::deleted(fn () => Cache::forget('home:berita_list'));
+    }
 
     protected $fillable = [
         'judul',
@@ -79,6 +87,10 @@ class Berita extends Model
     public function getGambarUrlAttribute()
     {
         if ($this->gambar_thumbnail) {
+            if (str_starts_with($this->gambar_thumbnail, 'berita/')) {
+                return Storage::disk(config('filesystems.public_disk', 'public'))->url($this->gambar_thumbnail);
+            }
+
             $path = public_path('img/berita/' . $this->gambar_thumbnail);
             if (file_exists($path)) {
                 return asset('img/berita/' . $this->gambar_thumbnail);

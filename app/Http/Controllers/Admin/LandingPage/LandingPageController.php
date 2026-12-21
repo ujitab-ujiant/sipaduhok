@@ -183,6 +183,8 @@ class LandingPageController extends Controller
 
         if ($hasUpdatedSection) {
             $landingPage->touch();
+            \Illuminate\Support\Facades\Cache::forget("landing_page:{$landingPage->slug}");
+            \Illuminate\Support\Facades\Cache::forget('landing_page:home_bundle');
             \Illuminate\Support\Facades\Cache::forget('landing_page:footer');
         }
 
@@ -232,6 +234,8 @@ class LandingPageController extends Controller
                 '--class' => 'FasilitasLibrarySeeder',
                 '--force' => true,
             ]);
+            \Illuminate\Support\Facades\Cache::forget("landing_page:{$landingPage->slug}");
+            \Illuminate\Support\Facades\Cache::forget('landing_page:home_bundle');
             \Illuminate\Support\Facades\Cache::forget('landing_page:footer');
 
             return redirect()->back()->with('success', 'Konten halaman berhasil direset ke pengaturan awal.');
