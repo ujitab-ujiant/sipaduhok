@@ -137,6 +137,21 @@ class LmsUjianController extends Controller
             ));
         }
 
+        $cbtEngineUrl = '';
+        $cbtToken = '';
+        if ($ujianSiswa && $ujianSiswa->status === 'sedang_mengerjakan' && $ujian->tipe_ujian !== 'latihan') {
+            $tokenService = app(\App\Services\Cbt\CbtTokenService::class);
+            if ($tokenService->isEnabled()) {
+                $cbtEngineUrl = (string) config('cbt.public_url');
+                $cbtToken = $tokenService->issueStudentToken(
+                    $ujianSiswa,
+                    $ujian,
+                    $siswa,
+                    $soalList->pluck('id')->map(fn ($id) => (int) $id)->all()
+                );
+            }
+        }
+
         return view('siswa.lms.mata-pelajaran.ujian.show', compact(
             'siswa',
             'ujian',
@@ -144,7 +159,9 @@ class LmsUjianController extends Controller
             'isOngoing',
             'soalList',
             'mataPelajaran',
-            'existingAnswers'
+            'existingAnswers',
+            'cbtEngineUrl',
+            'cbtToken'
         ));
     }
 
@@ -330,12 +347,16 @@ class LmsUjianController extends Controller
         $soalList = SoalUjian::where('ujian_id', $ujianId)->get()->keyBy('id');
         $perluKoreksiManual = false;
 
-        // 1. Simpan jawaban baru jika ada yang dikirim
+        // 1. Simpan jawaban baru jika ada yang dikirim (sanitasi tipe & batas ukuran 50k karakter)
         foreach ($jawabanInput as $soalId => $jawaban) {
             if ($soalList->has($soalId)) {
+                $sanitized = is_array($jawaban) ? json_encode($jawaban) : (string) ($jawaban ?? '-');
+                if ($sanitized === '') {
+                    $sanitized = '-';
+                }
                 JawabanSiswa::updateOrCreate(
                     ['ujian_siswa_id' => $ujianSiswa->id, 'soal_ujian_id' => $soalId],
-                    ['jawaban' => $jawaban ?? '-']
+                    ['jawaban' => mb_substr($sanitized, 0, 50000)]
                 );
             }
         }
@@ -554,17 +575,30 @@ class LmsUjianController extends Controller
             return response()->json(['success' => false, 'message' => 'Sesi ujian tidak aktif atau sudah selesai'], 403);
         }
 
+        // Attach relation so isTimeUp() does not trigger an extra query
+        $ujianSiswa->setRelation('ujian', $ujian);
+
         // Cek apakah waktu sudah habis
         if ($ujianSiswa->isTimeUp()) {
-            return response()->json(['success' => false, 'message' => 'Waktu sudah habis'], 403);
+            return response()->json(['success' => false, 'time_up' => true, 'message' => 'Waktu sudah habis'], 403);
         }
 
-        $soalId = $request->soal_id;
-        $jawaban = $request->jawaban;
+        $validated = $request->validate([
+            'soal_id' => 'required|integer',
+            'jawaban' => 'nullable|string|max:50000',
+            'nomor_soal' => 'nullable|integer|min:1',
+        ]);
 
-        // Validasi soal milik ujian ini
-        $soal = SoalUjian::where('id', $soalId)->where('ujian_id', $ujianId)->first();
-        if (!$soal) {
+        $soalId = (int) $validated['soal_id'];
+        $jawaban = $validated['jawaban'] ?? null;
+
+        // Validasi soal milik ujian ini memakai cache 5 menit (hemat 1 DB SELECT per autosave)
+        $validSoalIds = \Illuminate\Support\Facades\Cache::remember(
+            "ujian_soal_ids:{$ujianId}",
+            300,
+            fn () => SoalUjian::where('ujian_id', $ujianId)->pluck('id')->map(fn ($id) => (int) $id)->all()
+        );
+        if (! in_array($soalId, $validSoalIds, true)) {
             return response()->json(['success' => false, 'message' => 'Soal tidak valid'], 404);
         }
 
@@ -579,7 +613,7 @@ class LmsUjianController extends Controller
             ]
         );
 
-        $nomorSoal = $request->integer('nomor_soal') ?: null;
+        $nomorSoal = $validated['nomor_soal'] ?? null;
         $this->upsertSoalStatus($ujianSiswa, (int) $soalId, [
             'nomor_soal' => $nomorSoal,
             'is_visited' => true,
@@ -609,19 +643,14 @@ class LmsUjianController extends Controller
         $ujian = Ujian::where('id', $ujianId)
             ->where('kelas_id', $siswa->kelas_id)
             ->where('mata_pelajaran_id', $mapelId)
-            ->firstOrFail();
-
-        if ($ujian->tipe_ujian === 'latihan') {
-            return response()->json(['success' => true, 'monitoring' => false]);
-        }
-
-        $ujian = Ujian::where('id', $ujianId)
-            ->where('kelas_id', $siswa->kelas_id)
-            ->where('mata_pelajaran_id', $mapelId)
             ->first();
 
         if (! $ujian || ! $ujian->is_active) {
             return response()->json(['success' => false, 'message' => 'Ujian tidak aktif atau tidak ditemukan'], 403);
+        }
+
+        if ($ujian->tipe_ujian === 'latihan') {
+            return response()->json(['success' => true, 'monitoring' => false]);
         }
 
         $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)
@@ -631,6 +660,11 @@ class LmsUjianController extends Controller
 
         if (!$ujianSiswa) {
             return response()->json(['success' => false, 'message' => 'Sesi ujian tidak aktif atau sudah selesai'], 403);
+        }
+
+        $ujianSiswa->setRelation('ujian', $ujian);
+        if ($ujianSiswa->isTimeUp()) {
+            return response()->json(['success' => false, 'time_up' => true, 'message' => 'Waktu ujian sudah habis'], 403);
         }
 
         $validated = $request->validate([

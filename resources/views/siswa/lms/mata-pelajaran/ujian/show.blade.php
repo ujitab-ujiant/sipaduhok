@@ -71,6 +71,8 @@
         data-start-time="{{ $ujianSiswa->waktu_mulai->toIso8601String() }}"
         data-autosave-url="{{ route($routePrefix . 'autosave', [$mataPelajaran->id, $ujian->id]) }}"
         data-monitoring-url="{{ $isLatihan ? '' : route('siswa.lms.mapel.ujian.monitoring', [$mataPelajaran->id, $ujian->id]) }}"
+        data-cbt-engine-url="{{ $cbtEngineUrl ?? '' }}"
+        data-cbt-token="{{ $cbtToken ?? '' }}"
         data-csrf-token="{{ csrf_token() }}"
         data-storage-key="doubtState_{{ $ujianSiswa->id }}"
         data-question-meta="{{ $encodedQuestionMeta }}"

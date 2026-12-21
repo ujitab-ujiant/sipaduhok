@@ -42,29 +42,69 @@ const postJson = (url, csrf, body, extra = {}) => fetch(url, {
     ...extra,
 });
 
+const postCbtEngine = (engineUrl, path, token, body, extra = {}) => fetch(`${engineUrl}${path}`, {
+    method: 'POST',
+    headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+    ...extra,
+});
+
+const sendWithCbtFallback = (laravelUrl, csrf, engineUrl, enginePath, token, body, extra = {}, onTimeUp = null) => {
+    if (engineUrl && token) {
+        return postCbtEngine(engineUrl, enginePath, token, body, extra)
+            .then(async (res) => {
+                if (res.status === 403) {
+                    const errData = await res.json().catch(() => ({}));
+                    if (errData.time_up && typeof onTimeUp === 'function') onTimeUp();
+                    return errData;
+                }
+                if (!res.ok) throw new Error(`CBT engine HTTP ${res.status}`);
+                return res.json();
+            })
+            .catch(() => {
+                // Automatic graceful fallback to Laravel if Go sidecar is unreachable.
+                if (!laravelUrl) return { success: false };
+                return postJson(laravelUrl, csrf, body, extra).then((r) => r.json()).catch(() => ({ success: false }));
+            });
+    }
+    if (!laravelUrl) return Promise.resolve({ success: false });
+    return postJson(laravelUrl, csrf, body, extra)
+        .then(async (res) => {
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 403 && data.time_up && typeof onTimeUp === 'function') onTimeUp();
+            return data;
+        })
+        .catch((error) => {
+            console.error('CBT request error:', error);
+            return { success: false };
+        });
+};
+
 const autosaveTimers = new Map();
 const pendingAutosaves = new Map();
 
-const autosave = (url, csrf, body) => {
-    if (!url) return Promise.resolve();
-    return postJson(url, csrf, body)
-        .then((response) => response.json())
+const autosave = (url, csrf, body, cbt = null) => {
+    if (!url && !(cbt?.url && cbt?.token)) return Promise.resolve();
+    return sendWithCbtFallback(url, csrf, cbt?.url || '', '/v1/autosave', cbt?.token || '', body, {}, cbt?.onTimeUp)
         .then((data) => {
-            if (!data.success) console.error('Autosave failed:', data.message);
-        })
-        .catch((error) => console.error('Autosave error:', error));
+            if (data && data.success === false && data.message) console.error('Autosave failed:', data.message);
+        });
 };
 
-const autosaveDebounced = (url, csrf, body, delay = 600) => {
-    if (!url || !body?.soal_id) return;
+const autosaveDebounced = (url, csrf, body, delay = 600, cbt = null) => {
+    if ((!url && !(cbt?.url && cbt?.token)) || !body?.soal_id) return;
     const key = String(body.soal_id);
     if (autosaveTimers.has(key)) window.clearTimeout(autosaveTimers.get(key));
-    pendingAutosaves.set(key, { url, csrf, body });
+    pendingAutosaves.set(key, { url, csrf, body, cbt });
     autosaveTimers.set(key, window.setTimeout(() => {
         autosaveTimers.delete(key);
         const item = pendingAutosaves.get(key);
         pendingAutosaves.delete(key);
-        if (item) autosave(item.url, item.csrf, item.body);
+        if (item) autosave(item.url, item.csrf, item.body, item.cbt);
     }, delay));
 };
 
@@ -73,7 +113,18 @@ const flushPendingAutosaves = () => {
     autosaveTimers.forEach((timerId) => window.clearTimeout(timerId));
     autosaveTimers.clear();
     pendingAutosaves.forEach((item) => {
-        tasks.push(postJson(item.url, item.csrf, item.body, { keepalive: true }).catch(() => {}));
+        tasks.push(
+            sendWithCbtFallback(
+                item.url,
+                item.csrf,
+                item.cbt?.url || '',
+                '/v1/autosave',
+                item.cbt?.token || '',
+                item.body,
+                { keepalive: true },
+                item.cbt?.onTimeUp,
+            ).catch(() => {})
+        );
     });
     pendingAutosaves.clear();
     return Promise.all(tasks);
@@ -185,6 +236,8 @@ export function registerLmsExam(Alpine) {
             this.csrf = d.csrfToken || '';
             this.monitoringUrl = d.monitoringUrl || '';
             this.autosaveUrl = d.autosaveUrl || '';
+            this.cbtEngineUrl = (d.cbtEngineUrl || '').replace(/\/+$/, '');
+            this.cbtToken = d.cbtToken || '';
             this.storageKey = d.storageKey || 'doubtState';
             Object.assign(this, timerMixin(d.durationMinutes, d.startTime));
 
@@ -260,8 +313,16 @@ export function registerLmsExam(Alpine) {
                     nomor_soal: this.meta[index]?.nomor_soal ?? null,
                     jawaban: value,
                 };
-                if (shouldDebounce) autosaveDebounced(this.autosaveUrl, this.csrf, payload);
-                else autosave(this.autosaveUrl, this.csrf, payload);
+                const cbt = {
+                    url: this.cbtEngineUrl,
+                    token: this.cbtToken,
+                    onTimeUp: () => {
+                        this.endTime = Date.now() - 1;
+                        this.tick();
+                    },
+                };
+                if (shouldDebounce) autosaveDebounced(this.autosaveUrl, this.csrf, payload, 600, cbt);
+                else autosave(this.autosaveUrl, this.csrf, payload, cbt);
             }
         },
         answerKompleks(index, soalId) {
@@ -338,9 +399,18 @@ export function registerLmsExam(Alpine) {
 
         submit() {
             this.submitting = true;
-            flushPendingAutosaves().finally(() => {
-                this.$refs.examForm?.submit();
-            });
+            flushPendingAutosaves()
+                .then(() => {
+                    if (!this.cbtEngineUrl || !this.cbtToken) return null;
+                    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+                    const timer = controller ? window.setTimeout(() => controller.abort(), 2000) : null;
+                    return postCbtEngine(this.cbtEngineUrl, '/v1/flush', this.cbtToken, {}, controller ? { signal: controller.signal } : {})
+                        .catch(() => null)
+                        .finally(() => { if (timer) window.clearTimeout(timer); });
+                })
+                .finally(() => {
+                    this.$refs.examForm?.submit();
+                });
         },
 
         tick() {
@@ -384,8 +454,19 @@ export function registerLmsExam(Alpine) {
                     if (!sendFull) this.dirtyIndices.clear();
                 }
             }
-            postJson(this.monitoringUrl, this.csrf, payload, { keepalive: ['focus_lost', 'focus_returned'].includes(eventType) })
-                .catch((error) => console.error('Monitoring error:', error));
+            sendWithCbtFallback(
+                this.monitoringUrl,
+                this.csrf,
+                this.cbtEngineUrl,
+                '/v1/monitoring',
+                this.cbtToken,
+                payload,
+                { keepalive: ['focus_lost', 'focus_returned'].includes(eventType) },
+                () => {
+                    this.endTime = Date.now() - 1;
+                    this.tick();
+                },
+            ).catch((error) => console.error('Monitoring error:', error));
         },
 
         lostFocus(trigger) {
@@ -456,7 +537,10 @@ export function registerLmsExam(Alpine) {
                 cancelButtonColor: '#6c757d',
                 confirmButtonText: 'Ya, Kirim!',
                 cancelButtonText: 'Periksa Lagi',
-            }).then((ok) => { if (ok) this.$refs.examForm?.submit(); });
+            }).then((ok) => {
+                if (!ok) return;
+                flushPendingAutosaves().finally(() => this.$refs.examForm?.submit());
+            });
         },
 
         tick() {
@@ -467,7 +551,7 @@ export function registerLmsExam(Alpine) {
                 if (this.timeUp) return;
                 this.timeUp = true;
                 dialog({ title: 'Waktu Habis!', text: 'Latihan akan disubmit otomatis.', icon: 'warning', timer: 2000, showConfirmButton: false })
-                    .then(() => this.$refs.examForm?.submit());
+                    .then(() => flushPendingAutosaves().finally(() => this.$refs.examForm?.submit()));
                 return;
             }
             this.timerText = formatSisa(sisa);

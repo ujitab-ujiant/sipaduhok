@@ -11,12 +11,36 @@
 @section('content')
 <div class="min-w-0 w-full space-y-5"
      data-url="{{ route('guru.lms.ujian.pengawasan.data', [$kelas->id, $mapel->id, $ujian->id]) }}"
+     data-cbt-engine-url="{{ $cbtEngineUrl ?? '' }}"
+     data-cbt-proctor-token="{{ $cbtProctorToken ?? '' }}"
      data-total="{{ max(1, $soalList->count()) }}"
      x-data="{
-        siswa: [], stats: {}, terakhir: 'Memuat...', memuat: false, dipilih: null, dimuat: false, timer: null,
+        siswa: [], stats: {}, terakhir: 'Memuat...', memuat: false, dipilih: null, dimuat: false, timer: null, sse: null, sseThrottle: null, onVis: null, liveMode: false,
         get total() { return Number(this.$root.dataset.total); },
-        init() { this.ambil(); this.timer = setInterval(() => this.ambil(), 5000); },
-        destroy() { clearInterval(this.timer); },
+        init() {
+            this.ambil();
+            const engineUrl = (this.$root.dataset.cbtEngineUrl || '').replace(/\/+$/, '');
+            const proctorToken = this.$root.dataset.cbtProctorToken || '';
+            const pollMs = (engineUrl && proctorToken && typeof EventSource !== 'undefined') ? 15000 : 5000;
+            this.timer = setInterval(() => { if (!document.hidden) this.ambil(); }, pollMs);
+            this.onVis = () => { if (!document.hidden) this.ambil(); };
+            document.addEventListener('visibilitychange', this.onVis);
+            if (engineUrl && proctorToken && typeof EventSource !== 'undefined') {
+                this.sse = new EventSource(`${engineUrl}/v1/proctor/stream?token=${encodeURIComponent(proctorToken)}`);
+                this.sse.addEventListener('connected', () => { this.liveMode = true; });
+                this.sse.addEventListener('update', () => {
+                    if (document.hidden || this.sseThrottle) return;
+                    this.sseThrottle = setTimeout(() => { this.sseThrottle = null; this.ambil(); }, 1500);
+                });
+                this.sse.onerror = () => { this.liveMode = false; };
+            }
+        },
+        destroy() {
+            clearInterval(this.timer);
+            clearTimeout(this.sseThrottle);
+            if (this.onVis) document.removeEventListener('visibilitychange', this.onVis);
+            if (this.sse) this.sse.close();
+        },
         async ambil() {
             if (this.memuat) return;
             this.memuat = true;

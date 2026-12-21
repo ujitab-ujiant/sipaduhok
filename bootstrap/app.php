@@ -43,9 +43,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'student.active' => \App\Http\Middleware\CheckStudentActive::class,
         ]);
 
-        // Webhook server-to-server diverifikasi menggunakan HMAC, bukan CSRF browser.
+        // Webhook & internal Go CBT callbacks are verified via HMAC signature, not browser CSRF.
         $middleware->validateCsrfTokens(except: [
             'payments/paywuz/webhook',
+            'internal/cbt/batch-flush',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

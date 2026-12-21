@@ -62,3 +62,8 @@ groq_models.json
 # Graphify knowledge graph & local scratch scripts
 /graphify-out/
 /scratch/
+
+# Go CBT sidecar compiled binaries
+/services/cbt-engine/bin/
+/services/cbt-engine/cbt-engine
+/services/cbt-engine/cbt-engine.exe

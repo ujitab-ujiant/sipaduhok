@@ -36,6 +36,9 @@ class SecurityHeaders
         // Restrict browser features/permissions
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
+        // Isolate browsing context against cross-origin window leaks without breaking popups
+        $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+
         // CSP minimal & aman (F-05): TIDAK membatasi script/style/img/font agar UI
         // (Sneat, Vite, Bootstrap, FontAwesome, inline script Blade) tetap berjalan.
         // Hanya menutup vektor yang jarang dipakai app normal:

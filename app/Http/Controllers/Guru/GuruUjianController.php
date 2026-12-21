@@ -452,12 +452,22 @@ class GuruUjianController extends Controller
             abort(404, 'Pengawasan realtime hanya tersedia untuk ujian.');
         }
 
+        $cbtEngineUrl = '';
+        $cbtProctorToken = '';
+        $tokenService = app(\App\Services\Cbt\CbtTokenService::class);
+        if ($tokenService->isEnabled()) {
+            $cbtEngineUrl = (string) config('cbt.public_url');
+            $cbtProctorToken = $tokenService->issueProctorToken($ujian, (int) $tenagaPendidik->id);
+        }
+
         return view('guru.lms.ujian.pengawasan', [
             'kelas' => $kelas,
             'mapel' => $mataPelajaran,
             'ujian' => $ujian,
             'soalList' => $ujian->soalUjian,
             'guru' => $tenagaPendidik,
+            'cbtEngineUrl' => $cbtEngineUrl,
+            'cbtProctorToken' => $cbtProctorToken,
         ]);
     }
 
@@ -627,6 +637,7 @@ class GuruUjianController extends Controller
             'bobot_nilai' => $validated['bobot'],
             'urutan' => $validated['urutan'],
         ]);
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
         return redirect()
             ->route('guru.lms.ujian.soal.index', [$kelasId, $mapelId, $ujianId])
@@ -711,6 +722,7 @@ class GuruUjianController extends Controller
         }
 
         $soal->update($validated);
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
         return redirect()
             ->route('guru.lms.ujian.soal.index', [$kelasId, $mapelId, $ujianId])
@@ -727,6 +739,7 @@ class GuruUjianController extends Controller
 
         $soal = $this->authorizedSoal($tenagaPendidik->id, $kelasId, $mapelId, $ujianId, $soalId);
         $soal->delete();
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
         return redirect()
             ->route('guru.lms.ujian.soal.index', [$kelasId, $mapelId, $ujianId])
@@ -959,12 +972,15 @@ class GuruUjianController extends Controller
                     $newSoal->save();
                 }
                 $syncedCount++;
+                \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$rel->id}");
             }
             
             if ($syncedCount > 0) {
                  $request->session()->flash('info', "Soal juga berhasil disinkronisasi ke $syncedCount kelas lain.");
             }
         }
+
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
         $label = ($ujian->tipe_ujian === 'latihan') ? 'Latihan' : 'Ujian';
         $routeName = ($ujian->tipe_ujian === 'latihan') ? 'guru.lms.latihan.soal.manage' : 'guru.lms.ujian.soal.manage';
@@ -1272,6 +1288,7 @@ class GuruUjianController extends Controller
                 new \App\Imports\SoalUjianImport($ujianId),
                 $request->file('file_soal')
             );
+            \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
             $isLatihan = request()->routeIs('guru.lms.latihan.*');
             $label = $isLatihan ? 'Latihan' : 'Ujian';
@@ -1468,6 +1485,7 @@ class GuruUjianController extends Controller
             }
 
             \DB::commit();
+            \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
             return response()->json([
                 'success' => true,
@@ -1565,7 +1583,7 @@ class GuruUjianController extends Controller
         $lastPing = $ujianSiswa->last_heartbeat_at ?: $ujianSiswa->last_activity_at;
         $isOnline = $ujianSiswa->status === 'sedang_mengerjakan'
             && $lastPing
-            && $lastPing->gte($now->copy()->subSeconds(20));
+            && $lastPing->gte($now->copy()->subSeconds(35));
         $isFocusLost = (bool) $ujianSiswa->active_focus_lost_at;
         $timelineLogs = $this->formatPengawasanLogs($logs);
         $focusLostTotalSeconds = max(
@@ -1574,7 +1592,7 @@ class GuruUjianController extends Controller
         );
 
         if ($isFocusLost) {
-            $focusLostTotalSeconds += $ujianSiswa->active_focus_lost_at->diffInSeconds($now);
+            $focusLostTotalSeconds += (int) round(max(0, $ujianSiswa->active_focus_lost_at->diffInSeconds($now)));
         }
 
         return [
@@ -1675,12 +1693,13 @@ class GuruUjianController extends Controller
 
     private function remainingSeconds(UjianSiswa $ujianSiswa, Ujian $ujian): ?int
     {
-        if (!$ujianSiswa->waktu_mulai || $ujian->durasi_menit == 0 || !in_array($ujianSiswa->status, ['sedang_mengerjakan'], true)) {
+        if (! $ujianSiswa->waktu_mulai || (int) $ujian->durasi_menit === 0 || $ujianSiswa->status !== 'sedang_mengerjakan') {
             return null;
         }
 
-        $deadline = $ujianSiswa->waktu_mulai->copy()->addMinutes($ujian->durasi_menit);
-        return max(0, now()->diffInSeconds($deadline, false));
+        $ujianSiswa->setRelation('ujian', $ujian);
+
+        return $ujianSiswa->remainingSeconds();
     }
 
     private function statusLabel(string $status): string
