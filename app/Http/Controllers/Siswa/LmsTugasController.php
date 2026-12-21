@@ -87,21 +87,34 @@ class LmsTugasController extends Controller
             return back()->with('error', 'Waktu pengumpulan tugas sudah habis');
         }
 
-        // Cek batas pengulangan jika tugas ini membatasi pengulangan
+        // Cek status pengumpulan & batas pengulangan
         $tugasSiswa = TugasSiswa::where('tugas_id', $tugasId)
             ->where('siswa_id', $siswa->id)
             ->first();
 
-        if ($tugasSiswa && $tugas->bisa_diulang && $tugas->batas_pengulangan > 0) {
-            if ($tugasSiswa->pengulangan_ke > $tugas->batas_pengulangan) {
+        if ($tugasSiswa) {
+            if ($tugasSiswa->status === 'dinilai') {
+                return back()->with('error', 'Tugas ini sudah dinilai oleh guru dan tidak dapat dikirim ulang.');
+            }
+
+            if (! $tugas->bisa_diulang) {
+                return back()->with('error', 'Tugas ini tidak dapat dikirim ulang.');
+            }
+
+            if ($tugas->batas_pengulangan > 0 && $tugasSiswa->pengulangan_ke >= $tugas->batas_pengulangan) {
                 return back()->with('error', 'Anda sudah mencapai batas maksimal edit jawaban (' . $tugas->batas_pengulangan . ' kali).');
             }
         }
 
-        // Upload file jika ada
+        // Upload file ke disk privat ('local') agar tidak dapat diakses tanpa autentikasi
         $filePath = $tugasSiswa ? $tugasSiswa->file_jawaban : null;
         if ($request->hasFile('file_jawaban')) {
-            $filePath = $request->file('file_jawaban')->store('tugas/jawaban', 'public');
+            $oldPath = $filePath;
+            $filePath = $request->file('file_jawaban')->store('tugas/jawaban', 'local');
+            if ($oldPath && str_starts_with($oldPath, 'tugas/jawaban/')) {
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($oldPath);
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($oldPath);
+            }
         }
 
         // Simpan atau update jawaban

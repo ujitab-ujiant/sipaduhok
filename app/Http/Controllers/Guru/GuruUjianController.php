@@ -409,15 +409,16 @@ class GuruUjianController extends Controller
             return $ujianSiswa;
         })->filter()->values();
 
-        // Statistik
+        // Statistik (sertakan 'dinilai' agar siswa yang sudah dikoreksi essay tidak hilang dari statistik)
+        $hasilSelesai = $results->whereIn('status', ['selesai', 'dinilai']);
         $stats = [
             'total' => $results->count(),
-            'selesai' => $results->where('status', 'selesai')->count(),
+            'selesai' => $hasilSelesai->count(),
             'sedang_mengerjakan' => $results->where('status', 'sedang_mengerjakan')->count(),
             'belum_mulai' => $results->where('status', 'belum_mulai')->count(),
-            'rata_rata' => $results->where('status', 'selesai')->avg('nilai') ?? 0,
-            'nilai_tertinggi' => $results->where('status', 'selesai')->max('nilai') ?? 0,
-            'nilai_terendah' => $results->where('status', 'selesai')->min('nilai') ?? 0,
+            'rata_rata' => $hasilSelesai->avg('nilai') ?? 0,
+            'nilai_tertinggi' => $hasilSelesai->max('nilai') ?? 0,
+            'nilai_terendah' => $hasilSelesai->min('nilai') ?? 0,
         ];
 
         return view('guru.lms.ujian.hasil', [
@@ -863,9 +864,19 @@ class GuruUjianController extends Controller
                     break;
             }
 
-            // Handle Image Upload
+            // IDOR guard: hanya boleh mengupdate soal yang benar-benar milik ujian ini.
+            // Jangan pernah mempercayai existing_image dari klien untuk hapus/assign file disk publik.
+            $existingSoal = ! empty($data['id'])
+                ? SoalUjian::where('id', $data['id'])->where('ujian_id', $ujianId)->first()
+                : null;
+
+            if (! empty($data['id']) && ! $existingSoal) {
+                continue;
+            }
+
+            $currentImagePath = $existingSoal?->image_path;
             $imagePath = null;
-            $existingImagePath = $data['existing_image'] ?? null;
+            $keepExisting = ! empty($data['existing_image']);
 
             // Check if new image uploaded
             if ($request->hasFile("soal.{$index}.image")) {
@@ -873,26 +884,23 @@ class GuruUjianController extends Controller
 
                 // Validate image
                 $request->validate([
-                    "soal.{$index}.image" => 'image|mimes:jpeg,png,jpg,gif|max:2048'
+                    "soal.{$index}.image" => 'image|mimes:jpeg,png,jpg,gif,webp|max:2048'
                 ]);
 
-                // Delete old image if exists
-                if ($existingImagePath && \Storage::disk('public')->exists($existingImagePath)) {
-                    \Storage::disk('public')->delete($existingImagePath);
+                // Delete old image strictly if it belongs to this soal and lies under soal-images/
+                if ($currentImagePath && str_starts_with($currentImagePath, 'soal-images/') && \Storage::disk('public')->exists($currentImagePath)) {
+                    \Storage::disk('public')->delete($currentImagePath);
                 }
 
                 // Store new image
                 $imagePath = $imageFile->store('soal-images', 'public');
-            } elseif ($existingImagePath) {
-                // Keep existing image if no new upload and existing_image has value
-                $imagePath = $existingImagePath;
-            } elseif (empty($existingImagePath) && !empty($data['id'])) {
-                // If existing_image is empty but soal has ID, delete old image
-                $existingSoal = SoalUjian::find($data['id']);
-                if ($existingSoal && $existingSoal->image_path) {
-                    if (\Storage::disk('public')->exists($existingSoal->image_path)) {
-                        \Storage::disk('public')->delete($existingSoal->image_path);
-                    }
+            } elseif ($keepExisting && $currentImagePath) {
+                // Keep authoritative DB image path if no new upload and user did not clear it
+                $imagePath = $currentImagePath;
+            } elseif (! $keepExisting && $currentImagePath) {
+                // Explicit removal of existing image belonging to this soal
+                if (str_starts_with($currentImagePath, 'soal-images/') && \Storage::disk('public')->exists($currentImagePath)) {
+                    \Storage::disk('public')->delete($currentImagePath);
                 }
             }
 
@@ -917,8 +925,8 @@ class GuruUjianController extends Controller
                 'jawaban_benar' => $jawabanBenarStr, // String columns
             ];
 
-            if (!empty($data['id'])) {
-                SoalUjian::where('id', $data['id'])->update($saveData);
+            if ($existingSoal) {
+                $existingSoal->update($saveData);
             } else {
                 SoalUjian::create($saveData);
             }
@@ -1096,24 +1104,32 @@ class GuruUjianController extends Controller
             ->firstOrFail();
         $totalNilai = 0;
 
-        // Loop semua soal untuk update nilai & feedback
+        // Validasi kepemilikan soal & batas maksimum bobot_nilai agar tidak bisa dimanipulasi > 100
+        $soalMap = SoalUjian::where('ujian_id', $ujian->id)->get()->keyBy('id');
+
         if ($request->has('nilai')) {
             foreach ($request->nilai as $soalId => $nilai) {
+                $soal = $soalMap->get($soalId);
+                if (! $soal) {
+                    continue;
+                }
+
+                $clampedNilai = max(0.0, min((float) $soal->bobot_nilai, (float) $nilai));
                 $feedback = $request->feedback[$soalId] ?? null;
 
                 // Cari jawaban yang sudah ada atau siapkan yang baru
                 $jawabanSiswa = \App\Models\JawabanSiswa::firstOrNew([
                     'ujian_siswa_id' => $ujianSiswa->id,
-                    'soal_ujian_id' => $soalId,
+                    'soal_ujian_id' => $soal->id,
                 ]);
 
                 // Jika ini record baru (siswa tidak menjawab), beri nilai default '-'
-                if (!$jawabanSiswa->exists) {
+                if (! $jawabanSiswa->exists) {
                     $jawabanSiswa->jawaban = '-';
                 }
 
                 // Update nilai hasil koreksi guru
-                $jawabanSiswa->nilai_soal = $nilai;
+                $jawabanSiswa->nilai_soal = $clampedNilai;
                 $jawabanSiswa->feedback = $feedback;
                 $jawabanSiswa->save();
             }

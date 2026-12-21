@@ -338,11 +338,21 @@ class WakilKepalaSekolahController extends Controller
         $validated = $request->validate([
             'judul' => 'required|string|max:255',
             'isi_catatan' => 'required|string',
-            'tipe_penerima' => 'required|in:semua,role,individu',
-            'role_penerima' => 'required_if:tipe_penerima,role',
-            'penerima_id' => 'required_if:tipe_penerima,individu|exists:users,id',
+            'tipe_penerima' => 'required|in:role,individu',
+            'role_penerima' => 'required_if:tipe_penerima,role|nullable|in:wali_kelas,guru_pengajar,siswa',
+            'penerima_id' => 'required_if:tipe_penerima,individu|nullable|exists:users,id',
             'prioritas' => 'required|in:biasa,penting,mendesak',
         ]);
+
+        // Pastikan Wakasek hanya dapat mengirim catatan ke pengguna di cabangnya sendiri
+        $cabangId = auth()->user()->cabang_id;
+        if (($validated['tipe_penerima'] ?? null) === 'individu' && ! empty($validated['penerima_id']) && $cabangId) {
+            $penerima = \App\Models\User::find($validated['penerima_id']);
+            $penerimaRole = $penerima?->roleRelation?->name ?? $penerima?->role;
+            if (! $penerima || (int) $penerima->cabang_id !== (int) $cabangId || ! in_array($penerimaRole, ['wali_kelas', 'guru_pengajar', 'siswa'], true)) {
+                return back()->withInput()->with('error', 'Penerima tidak berada dalam lingkup cabang atau peran yang diizinkan.');
+            }
+        }
 
         $validated['pengirim_id'] = auth()->id();
         $validated['tanggal_kirim'] = now();

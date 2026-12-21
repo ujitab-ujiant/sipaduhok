@@ -14,6 +14,7 @@ use App\Models\JawabanSiswa;
 use App\Models\MataPelajaran;
 use App\Models\UjianPengawasanLog;
 use App\Models\UjianSiswaSoalStatus;
+use Illuminate\Support\Facades\DB;
 
 class LmsUjianController extends Controller
 {
@@ -183,24 +184,28 @@ class LmsUjianController extends Controller
             return back()->with('error', 'Ujian belum dimulai atau sudah berakhir');
         }
 
-        // Cek apakah sudah pernah mulai
-        $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)
-            ->where('siswa_id', $siswa->id)
-            ->first();
+        // Cek apakah sudah pernah mulai (atomic lock untuk mencegah race condition & retake tanpa izin)
+        $result = DB::transaction(function () use ($ujianId, $siswa, $request) {
+            $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)
+                ->where('siswa_id', $siswa->id)
+                ->lockForUpdate()
+                ->first();
 
-        if (!$ujianSiswa) {
-            $ujianSiswa = UjianSiswa::create([
-                'ujian_id' => $ujianId,
-                'siswa_id' => $siswa->id,
-                'waktu_mulai' => now(),
-                'status' => 'sedang_mengerjakan',
-                'last_activity_at' => now(),
-                'last_heartbeat_at' => now(),
-            ]);
-            $this->recordPengawasanLog($ujianSiswa, $request, 'exam_started', 'Siswa mulai ujian.');
-        } else {
-            // Jika sudah ada tapi belum mulai, update status
-            if ($ujianSiswa->status !== 'sedang_mengerjakan') {
+            if (! $ujianSiswa) {
+                $ujianSiswa = UjianSiswa::create([
+                    'ujian_id' => $ujianId,
+                    'siswa_id' => $siswa->id,
+                    'waktu_mulai' => now(),
+                    'status' => 'sedang_mengerjakan',
+                    'last_activity_at' => now(),
+                    'last_heartbeat_at' => now(),
+                ]);
+                $this->recordPengawasanLog($ujianSiswa, $request, 'exam_started', 'Siswa mulai ujian.');
+
+                return ['status' => 'started', 'ujianSiswa' => $ujianSiswa];
+            }
+
+            if ($ujianSiswa->status === 'belum_mulai') {
                 $ujianSiswa->update([
                     'waktu_mulai' => now(),
                     'waktu_selesai' => null,
@@ -219,15 +224,24 @@ class LmsUjianController extends Controller
                 $ujianSiswa->soalStatuses()->delete();
                 $ujianSiswa->pengawasanLogs()->delete();
                 $this->recordPengawasanLog($ujianSiswa->fresh(), $request, 'exam_started', 'Siswa mulai ujian.');
-            }
-        }
 
-        // Force refresh dari database
-        $ujianSiswa = $ujianSiswa->fresh();
+                return ['status' => 'started', 'ujianSiswa' => $ujianSiswa->fresh()];
+            }
+
+            if ($ujianSiswa->status === 'sedang_mengerjakan') {
+                return ['status' => 'ongoing', 'ujianSiswa' => $ujianSiswa];
+            }
+
+            return ['status' => 'finished', 'ujianSiswa' => $ujianSiswa];
+        });
+
+        if ($result['status'] === 'finished') {
+            return back()->with('error', 'Ujian ini sudah Anda selesaikan.');
+        }
 
         $durasiMsg = ($ujian->durasi_menit == 0) ? 'Tanpa Batas' : $ujian->durasi_menit . ' menit';
         $routePrefix = $ujian->tipe_ujian === 'latihan' ? 'latihan' : 'ujian';
-        
+
         return redirect()->route('siswa.lms.mapel.' . $routePrefix . '.show', [$mapelId, $ujianId])
             ->with('success', ucfirst($routePrefix) . ' dimulai. Waktu: ' . $durasiMsg);
     }
@@ -244,24 +258,59 @@ class LmsUjianController extends Controller
             return back()->with('error', 'Data siswa tidak ditemukan');
         }
 
-        $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)
-            ->where('siswa_id', $siswa->id)
+        $ujian = Ujian::where('id', $ujianId)
+            ->where('kelas_id', $siswa->kelas_id)
+            ->where('mata_pelajaran_id', $mapelId)
             ->firstOrFail();
 
-        $jawabanInput = $request->input('jawaban', []);
-        
-        // Cek waktu habis
-        if ($ujianSiswa->isTimeUp()) {
-            $this->selesaikanUjian($ujianSiswa, $jawabanInput);
+        if (!$ujian->is_active) {
             return redirect()->route('siswa.lms.mapel.show', $mapelId)
-                ->with('error', 'Waktu ujian telah habis. Jawaban yang sempat masuk telah disimpan.');
+                ->with('error', 'Ujian ini telah ditarik kembali oleh guru.');
         }
 
-        $result = $this->selesaikanUjian($ujianSiswa, $jawabanInput);
+        $jawabanInput = $request->input('jawaban', []);
+        if (! is_array($jawabanInput)) {
+            $jawabanInput = [];
+        }
 
-        $tipeLabel = ($ujianSiswa->ujian->tipe_ujian === 'latihan') ? 'Latihan' : 'Ujian';
+        $outcome = DB::transaction(function () use ($ujian, $ujianId, $siswa, $jawabanInput) {
+            $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)
+                ->where('siswa_id', $siswa->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($ujianSiswa->status !== 'sedang_mengerjakan') {
+                return ['status' => 'already_closed', 'ujian' => $ujian];
+            }
+
+            $ujianSiswa->setRelation('ujian', $ujian);
+
+            // Jika waktu habis, abaikan input baru dari klien (nilai hanya jawaban autosave di DB)
+            if ($ujianSiswa->isTimeUp()) {
+                $this->selesaikanUjian($ujianSiswa, []);
+
+                return ['status' => 'time_up', 'ujian' => $ujian];
+            }
+
+            $result = $this->selesaikanUjian($ujianSiswa, $jawabanInput);
+
+            return ['status' => 'submitted', 'ujian' => $ujian, 'result' => $result];
+        });
+
+        if ($outcome['status'] === 'already_closed') {
+            return redirect()->route('siswa.lms.mapel.show', $mapelId)
+                ->with('error', 'Sesi ujian sudah ditutup dan tidak dapat dikirim ulang.');
+        }
+
+        if ($outcome['status'] === 'time_up') {
+            return redirect()->route('siswa.lms.mapel.show', $mapelId)
+                ->with('error', 'Waktu ujian telah habis. Jawaban yang sempat tersimpan otomatis telah dinilai.');
+        }
+
+        $result = $outcome['result'];
+        $tipeLabel = ($ujian->tipe_ujian === 'latihan') ? 'Latihan' : 'Ujian';
         $msg = "$tipeLabel berhasil dikumpulkan!";
-        
+
         if ($result['perluKoreksiManual']) {
             $msg .= ' Nilai sementara: ' . number_format($result['nilai'], 1) . '/100 (beberapa soal menunggu koreksi guru)';
         } else {
@@ -278,42 +327,53 @@ class LmsUjianController extends Controller
     private function selesaikanUjian(UjianSiswa $ujianSiswa, array $jawabanInput)
     {
         $ujianId = $ujianSiswa->ujian_id;
-        $soalList = SoalUjian::where('ujian_id', $ujianId)->get();
-        $totalNilai = 0;
+        $soalList = SoalUjian::where('ujian_id', $ujianId)->get()->keyBy('id');
         $perluKoreksiManual = false;
 
-        // 1. Simpan Jawaban jika ada yang dikirim
+        // 1. Simpan jawaban baru jika ada yang dikirim
         foreach ($jawabanInput as $soalId => $jawaban) {
-            $soal = $soalList->where('id', $soalId)->first();
-            if ($soal) {
-                $jawabanSiswa = JawabanSiswa::updateOrCreate(
+            if ($soalList->has($soalId)) {
+                JawabanSiswa::updateOrCreate(
                     ['ujian_siswa_id' => $ujianSiswa->id, 'soal_ujian_id' => $soalId],
                     ['jawaban' => $jawaban ?? '-']
                 );
-
-                // Auto-grade
-                $gradeResult = $soal->checkAnswer($jawaban);
-                if ($gradeResult !== null) {
-                    $score = $soal->calculatePartialScore($jawaban);
-                    $jawabanSiswa->update(['nilai_soal' => $score]);
-                } else {
-                    $perluKoreksiManual = true;
-                }
             }
         }
 
-        // 2. Hitung Total Nilai (termasuk jawaban yang sudah tersimpan sebelumnya di DB)
-        $totalNilai = JawabanSiswa::where('ujian_siswa_id', $ujianSiswa->id)->sum('nilai_soal');
+        // 2. Auto-grade SEMUA jawaban tersimpan di DB (termasuk hasil autosave saat timeout)
+        $allAnswers = JawabanSiswa::where('ujian_siswa_id', $ujianSiswa->id)->get();
+        $totalNilai = 0.0;
+
+        foreach ($allAnswers as $jawabanRow) {
+            $soal = $soalList->get($jawabanRow->soal_ujian_id);
+            if (! $soal) {
+                continue;
+            }
+
+            $gradeResult = $soal->checkAnswer($jawabanRow->jawaban);
+            if ($gradeResult !== null) {
+                $score = (float) $soal->calculatePartialScore($jawabanRow->jawaban);
+                if ($jawabanRow->nilai_soal === null || (float) $jawabanRow->nilai_soal !== $score) {
+                    $jawabanRow->update(['nilai_soal' => $score]);
+                }
+                $totalNilai += $score;
+            } else {
+                $perluKoreksiManual = true;
+                $totalNilai += (float) ($jawabanRow->nilai_soal ?? 0);
+            }
+        }
+
+        // Jika ada soal uraian yang sama sekali belum dijawab, tetap tandai perlu koreksi bila dibutuhkan
+        if (! $perluKoreksiManual && $soalList->contains(fn ($s) => $s->tipe_soal === SoalUjian::TIPE_URAIAN)) {
+            $perluKoreksiManual = true;
+        }
 
         // 3. Normalisasi nilai ke skala 0-100
-        $totalBobot = $soalList->sum('bobot_nilai');
-        $nilaiNormalized = $totalBobot > 0 ? round(($totalNilai / $totalBobot) * 100, 1) : 0;
+        $totalBobot = (float) $soalList->sum('bobot_nilai');
+        $nilaiNormalized = $totalBobot > 0 ? min(100.0, round(($totalNilai / $totalBobot) * 100, 1)) : 0;
 
         // 4. Hitung nilai terbaik
-        $nilaiTerbaik = $ujianSiswa->nilai_terbaik ?? 0;
-        if ($nilaiNormalized > $nilaiTerbaik) {
-            $nilaiTerbaik = $nilaiNormalized;
-        }
+        $nilaiTerbaik = max((float) ($ujianSiswa->nilai_terbaik ?? 0), $nilaiNormalized);
 
         // 5. Update status ujian siswa
         $this->syncSubmittedAnswersToMonitoring($ujianSiswa, $jawabanInput);
@@ -370,27 +430,33 @@ class LmsUjianController extends Controller
             return back()->with('error', $ujian->tipe_label . ' belum dimulai atau sudah berakhir.');
         }
 
-        $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)
-            ->where('siswa_id', $siswa->id)
-            ->first();
+        $retakeError = DB::transaction(function () use ($ujianId, $siswa, $ujian) {
+            $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)
+                ->where('siswa_id', $siswa->id)
+                ->lockForUpdate()
+                ->first();
 
-        if ($ujianSiswa) {
+            if (! $ujianSiswa) {
+                return null;
+            }
+
+            if (! in_array($ujianSiswa->status, ['selesai', 'dinilai'], true)) {
+                return 'Sesi ' . $ujian->tipe_label . ' belum selesai sehingga belum dapat diulang.';
+            }
+
             // Cek batas pengulangan
-            $batas = $ujian->batas_pengulangan;
-            if ($batas > 0 && $ujianSiswa->pengulangan_ke > $batas) {
-                return back()->with('error', 'Anda sudah mencapai batas maksimal pengulangan (' . $batas . ' kali).');
+            $batas = (int) $ujian->batas_pengulangan;
+            if ($batas > 0 && $ujianSiswa->pengulangan_ke >= $batas) {
+                return 'Anda sudah mencapai batas maksimal pengulangan (' . $batas . ' kali).';
             }
 
             // Simpan nilai terbaik
-            $nilaiSekarang = $ujianSiswa->nilai ?? 0;
-            $nilaiTerbaik = $ujianSiswa->nilai_terbaik ?? 0;
-            if ($nilaiSekarang > $nilaiTerbaik) {
-                $nilaiTerbaik = $nilaiSekarang;
-            }
+            $nilaiSekarang = (float) ($ujianSiswa->nilai ?? 0);
+            $nilaiTerbaik = max((float) ($ujianSiswa->nilai_terbaik ?? 0), $nilaiSekarang);
 
             // Reset status ujian siswa dan HAPUS jawaban sebelumnya agar mulai dari nol
-            \App\Models\JawabanSiswa::where('ujian_siswa_id', $ujianSiswa->id)->delete();
-            
+            JawabanSiswa::where('ujian_siswa_id', $ujianSiswa->id)->delete();
+
             $ujianSiswa->update([
                 'status' => 'belum_mulai',
                 'waktu_mulai' => null,
@@ -411,6 +477,12 @@ class LmsUjianController extends Controller
             ]);
             $ujianSiswa->soalStatuses()->delete();
             $ujianSiswa->pengawasanLogs()->delete();
+
+            return null;
+        });
+
+        if ($retakeError) {
+            return back()->with('error', $retakeError);
         }
 
         $routePrefix = $ujian->tipe_ujian === 'latihan' ? 'latihan' : 'ujian';
@@ -462,6 +534,15 @@ class LmsUjianController extends Controller
         
         if (!$siswa) {
             return response()->json(['success' => false, 'message' => 'Siswa tidak ditemukan'], 404);
+        }
+
+        $ujian = Ujian::where('id', $ujianId)
+            ->where('kelas_id', $siswa->kelas_id)
+            ->where('mata_pelajaran_id', $mapelId)
+            ->first();
+
+        if (! $ujian || ! $ujian->is_active) {
+            return response()->json(['success' => false, 'message' => 'Ujian tidak aktif atau tidak ditemukan'], 403);
         }
 
         $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)
@@ -532,6 +613,15 @@ class LmsUjianController extends Controller
 
         if ($ujian->tipe_ujian === 'latihan') {
             return response()->json(['success' => true, 'monitoring' => false]);
+        }
+
+        $ujian = Ujian::where('id', $ujianId)
+            ->where('kelas_id', $siswa->kelas_id)
+            ->where('mata_pelajaran_id', $mapelId)
+            ->first();
+
+        if (! $ujian || ! $ujian->is_active) {
+            return response()->json(['success' => false, 'message' => 'Ujian tidak aktif atau tidak ditemukan'], 403);
         }
 
         $ujianSiswa = UjianSiswa::where('ujian_id', $ujianId)

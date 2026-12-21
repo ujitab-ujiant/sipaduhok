@@ -748,13 +748,18 @@ class PresensiController extends Controller
             abort(404);
         }
 
-        $path = storage_path('app/public/' . $presensi->bukti_file);
+        $localPath = \Illuminate\Support\Facades\Storage::disk('local')->path($presensi->bukti_file);
+        $publicPath = \Illuminate\Support\Facades\Storage::disk('public')->path($presensi->bukti_file);
 
-        if (!file_exists($path)) {
-            abort(404, 'File not found');
+        if (is_file($localPath)) {
+            return response()->file($localPath);
         }
 
-        return response()->file($path);
+        if (is_file($publicPath)) {
+            return response()->file($publicPath);
+        }
+
+        abort(404, 'File not found');
     }
 
     /**

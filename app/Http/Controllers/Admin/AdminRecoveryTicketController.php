@@ -32,21 +32,27 @@ class AdminRecoveryTicketController extends Controller
 
     public function resend(Request $request, RecoveryTicket $ticket)
     {
+        if (in_array($ticket->status, ['resolved', 'rejected'], true)) {
+            return back()->with('error', 'Tiket yang sudah selesai atau ditolak tidak dapat dikirim ulang.');
+        }
+
         $user = $ticket->user;
 
         if (empty($user->personal_email)) {
             return back()->with('error', 'Gagal mengirim. User tidak memiliki Email Pemulihan. Harap tambahkan Email Pemulihan terlebih dahulu melalui halaman edit user.');
         }
 
-        // Refresh token and expiration for password reset tickets
+        // Refresh token (simpan SHA-256 hash di DB) dan masa berlaku
+        $plainToken = null;
         if (in_array($ticket->tipe_recovery, ['lupa_password', 'lupa_keduanya'])) {
+            $plainToken = \Illuminate\Support\Str::random(64);
             $ticket->update([
-                'token_reset' => \Illuminate\Support\Str::random(64),
+                'token_reset' => hash('sha256', $plainToken),
                 'expires_at'  => \Carbon\Carbon::now()->addHours(24),
             ]);
         }
 
-        $isSent = $this->emailService->sendTicketRecovery($ticket, $user);
+        $isSent = $this->emailService->sendTicketRecovery($ticket, $user, $plainToken);
 
         if ($isSent) {
             $ticket->update(['status' => 'sent']);

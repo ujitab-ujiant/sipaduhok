@@ -2,6 +2,7 @@
 
 namespace App\Exports\Guru;
 
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
@@ -29,7 +30,7 @@ class NilaiSiswaTemplateExport implements FromCollection, WithHeadings, WithStyl
         $this->isKelasAkhir = $kelas->isTingkatAkhir();
     }
 
-    public function collection()
+    public function collection(): Enumerable
     {
         return $this->siswaList;
     }
@@ -58,7 +59,7 @@ class NilaiSiswaTemplateExport implements FromCollection, WithHeadings, WithStyl
         return $headings;
     }
 
-    public function map($siswa): array
+    public function map(mixed $siswa): array
     {
         static $no = 0;
         $no++;
@@ -120,7 +121,7 @@ class NilaiSiswaTemplateExport implements FromCollection, WithHeadings, WithStyl
         return $widths;
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $lastColumn = $this->isKelasAkhir ? 'Y' : 'T';
         $rowCount = $this->siswaList->count() + 1; // +1 for header

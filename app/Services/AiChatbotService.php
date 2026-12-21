@@ -34,8 +34,8 @@ class AiChatbotService
         ])->pluck('value', 'key');
 
         $this->provider = $settings['ai_provider'] ?? 'groq';
-        $this->groqApiKey = $settings['groq_api_key'] ?? '';
-        $this->geminiApiKey = $settings['gemini_api_key'] ?? '';
+        $this->groqApiKey = ai_decrypt_secret($settings['groq_api_key'] ?? '');
+        $this->geminiApiKey = ai_decrypt_secret($settings['gemini_api_key'] ?? '');
         // Ganti otomatis model yang sudah dimatikan penyedianya (config/ai-models.php).
         $this->defaultModel = ai_model_aktif($settings['ai_model'] ?? null, $this->provider);
         $this->visionModel = ai_model_aktif($settings['ai_vision_model'] ?? null, $this->provider, true);
@@ -967,12 +967,11 @@ PROMPT;
     private function callGroqApi(array $messages, string $model): array
     {
         try {
-            $response = Http::withOptions(['verify' => false])
+            $response = ai_http(120)
                 ->withHeaders([
                     'Authorization' => 'Bearer ' . $this->groqApiKey,
                     'Content-Type' => 'application/json',
                 ])
-                ->timeout(120) // Increase timeout for longer responses
                 ->post('https://api.groq.com/openai/v1/chat/completions', ai_groq_payload([
                     'model' => $model,
                     'messages' => $messages,
@@ -983,6 +982,8 @@ PROMPT;
             if (!$response->successful()) {
                 $statusCode = $response->status();
                 $errorBody = $response->body();
+
+                ai_mark_model_unavailable('groq', $model, $statusCode, $response->header('Retry-After'), $errorBody);
 
                 // Handle rate limiting
                 if ($statusCode === 429) {
@@ -1138,12 +1139,12 @@ PROMPT;
                 ],
             ];
 
-            $response = Http::withOptions(['verify' => false])
+            $response = ai_http(45)
                 ->withHeaders(['Content-Type' => 'application/json'])
-                ->timeout(45)
                 ->post($url, $payload);
 
             if ($response->failed()) {
+                ai_mark_model_unavailable('gemini', $geminiModel, $response->status(), $response->header('Retry-After'), $response->body());
                 throw new Exception("Gemini API Error: " . $response->body());
             }
 

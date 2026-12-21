@@ -71,7 +71,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Webhook Paywuz berada di luar autentikasi; keasliannya diverifikasi dengan HMAC.
-Route::post('/payments/paywuz/webhook', PaywuzWebhookController::class)->name('paywuz.webhook');
+Route::post('/payments/paywuz/webhook', PaywuzWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('paywuz.webhook');
 
 // Sitemap
 Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
@@ -121,7 +123,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'store']);
 
     // Admin Recovery Routes
-    Route::post('/admin-recovery/unlock', [\App\Http\Controllers\Auth\AdminRecoveryController::class, 'unlock'])->name('admin.recovery.unlock');
+    Route::post('/admin-recovery/unlock', [\App\Http\Controllers\Auth\AdminRecoveryController::class, 'unlock'])
+        ->middleware('throttle:10,1')
+        ->name('admin.recovery.unlock');
     Route::get('/admin-recovery', [\App\Http\Controllers\Auth\AdminRecoveryController::class, 'showLinkRequestForm'])->name('admin.recovery');
     Route::post('/admin-recovery', [\App\Http\Controllers\Auth\AdminRecoveryController::class, 'reset'])->name('admin.recovery.reset')
         ->middleware('throttle:5,1');
@@ -131,9 +135,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/recovery', [\App\Http\Controllers\Auth\UserRecoveryController::class, 'store'])->name('user.recovery.store')
         ->middleware('throttle:5,1');
 
-    // Recovery Password Reset via Link
+    // Recovery Password Reset via Link (token di DB disimpan sebagai SHA-256 hash)
     Route::get('/recovery/reset/{token}', function ($token) {
-        $ticket = \App\Models\RecoveryTicket::where('token_reset', $token)
+        $hashedToken = hash('sha256', (string) $token);
+        $ticket = \App\Models\RecoveryTicket::where('token_reset', $hashedToken)
             ->whereNotIn('status', ['resolved', 'rejected', 'expired'])
             ->where('expires_at', '>', now())
             ->first();
@@ -147,12 +152,13 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/recovery/reset', function (\Illuminate\Http\Request $request) {
         $request->validate([
-            'token' => 'required',
+            'token' => 'required|string',
             'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers()],
         ]);
 
         return \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
-            $ticket = \App\Models\RecoveryTicket::where('token_reset', $request->token)
+            $hashedToken = hash('sha256', (string) $request->token);
+            $ticket = \App\Models\RecoveryTicket::where('token_reset', $hashedToken)
                 ->whereNotIn('status', ['resolved', 'rejected', 'expired'])
                 ->where('expires_at', '>', now())
                 ->lockForUpdate()
@@ -170,7 +176,12 @@ Route::middleware('guest')->group(function () {
             }
 
             $user->password = \Illuminate\Support\Facades\Hash::make($request->password);
+            $user->remember_token = \Illuminate\Support\Str::random(60);
             $user->save();
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+                \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+            }
 
             $ticket->update(['status' => 'resolved', 'token_reset' => null]);
 
@@ -182,9 +193,9 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
-    // Admin Security Setup Routes (forced after login if not set) — khusus role admin.
-    Route::get('/admin/security-setup', [\App\Http\Controllers\Auth\AdminSecuritySetupController::class, 'showSetupForm'])->middleware('role:admin')->name('admin.security.setup');
-    Route::post('/admin/security-setup', [\App\Http\Controllers\Auth\AdminSecuritySetupController::class, 'store'])->middleware('role:admin')->name('admin.security.setup.store');
+    // Admin & Ketua PKBM Security Setup Routes (forced after login if not set)
+    Route::get('/admin/security-setup', [\App\Http\Controllers\Auth\AdminSecuritySetupController::class, 'showSetupForm'])->middleware('role:admin,ketua_pkbm')->name('admin.security.setup');
+    Route::post('/admin/security-setup', [\App\Http\Controllers\Auth\AdminSecuritySetupController::class, 'store'])->middleware('role:admin,ketua_pkbm')->name('admin.security.setup.store');
 });
 
 /*

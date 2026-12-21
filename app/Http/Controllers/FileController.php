@@ -31,10 +31,10 @@ class FileController extends Controller
      */
     public function previewHash($id)
     {
-        $entry = Cache::get('docview_' . $id);
+        $entry = Cache::get('docview_'.$id);
 
         // Format lama (string) tidak lagi didukung; wajib array ber-user_id.
-        if (!is_array($entry) || !isset($entry['path'])) {
+        if (! is_array($entry) || ! isset($entry['path'])) {
             abort(404, 'Preview link expired or invalid.');
         }
 
@@ -73,13 +73,31 @@ class FileController extends Controller
 
         // Check file extension against allowlist
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        if (!in_array($extension, self::ALLOWED_EXTENSIONS)) {
+        if (! in_array($extension, self::ALLOWED_EXTENSIONS)) {
             abort(403, 'File type not allowed');
         }
 
-        $fullPath = storage_path('app/public/' . $path);
+        // Untuk folder dokumen sensitif baru (disimpan di disk privat 'local'),
+        // prioritaskan disk privat lalu fallback ke disk 'public' untuk berkas lama.
+        $privatePrefixes = ['pembayaran/bukti/', 'presensi/bukti/', 'tugas/jawaban/'];
+        $isPrivateFolder = false;
+        foreach ($privatePrefixes as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                $isPrivateFolder = true;
+                break;
+            }
+        }
 
-        if (!file_exists($fullPath)) {
+        $localPath = storage_path('app/'.$path);
+        $publicPath = storage_path('app/public/'.$path);
+
+        if ($isPrivateFolder && is_file($localPath)) {
+            $fullPath = $localPath;
+        } elseif (is_file($publicPath)) {
+            $fullPath = $publicPath;
+        } elseif (is_file($localPath)) {
+            $fullPath = $localPath;
+        } else {
             abort(404, 'File not found');
         }
 

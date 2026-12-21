@@ -7,6 +7,7 @@ use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 
 class SoalUjianImport implements ToModel, WithHeadingRow, WithValidation, SkipsEmptyRows
@@ -19,7 +20,7 @@ class SoalUjianImport implements ToModel, WithHeadingRow, WithValidation, SkipsE
         $this->ujianId = $ujianId;
     }
 
-    public function model(array $row)
+    public function model(array $row): Model|array|null
     {
         $this->rowNumber++;
 

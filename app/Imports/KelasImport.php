@@ -36,7 +36,7 @@ class KelasImport implements ToCollection, WithHeadingRow
         })->pluck('id', 'nama_lengkap')->toArray();
     }
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $rowNumber = 1;
 

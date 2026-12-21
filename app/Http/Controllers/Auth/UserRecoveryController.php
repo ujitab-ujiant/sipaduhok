@@ -37,58 +37,66 @@ class UserRecoveryController extends Controller
 
         $user = $this->findUserByIdentifier($identifier);
 
-        if (!$user) {
-            return back()->with('error', 'Identitas tidak ditemukan dalam sistem. Coba periksa kembali NISN, NIP, No. HP, Email, Email Pemulihan, atau Username Anda.');
-        }
+        $genericSuccess = 'Jika identitas ditemukan dan memenuhi syarat, instruksi pemulihan telah dikirim ke email pemulihan terdaftar atau diteruskan ke Administrator sekolah.';
 
-        if ($user->isAdmin() || $user->isKetuaPKBM()) {
-            return back()->with('error', 'Akses ditolak. Administrator / Ketua PKBM tidak diizinkan menggunakan form pemulihan umum.');
+        if (! $user || $user->isAdmin() || $user->isKetuaPKBM()) {
+            return redirect()->route('login')->with('info', $genericSuccess);
         }
 
         $targetEmail = $user->personal_email;
 
-        $token = null;
+        $plainToken = null;
+        $hashedToken = null;
         if (in_array($tipe, ['lupa_password', 'lupa_keduanya'])) {
-            $token = Str::random(64);
-            // Delete old pending tickets for this user to avoid clutter
-            RecoveryTicket::where('user_id', $user->id)->whereIn('status', ['pending_admin', 'processing'])->delete();
+            $plainToken = Str::random(64);
+            $hashedToken = hash('sha256', $plainToken);
+            // Delete old pending/sent tickets so only one active reset link exists at a time
+            RecoveryTicket::where('user_id', $user->id)
+                ->whereIn('status', ['pending_admin', 'processing', 'sent'])
+                ->delete();
         }
 
         $ticket = RecoveryTicket::create([
             'user_id'       => $user->id,
             'tipe_recovery' => $tipe,
             'status'        => $targetEmail ? 'processing' : 'pending_admin',
-            'token_reset'   => $token,
+            'token_reset'   => $hashedToken,
             'target_phone'  => $targetEmail, // Re-using column for target email
             'requested_ip'  => $request->ip(),
             'user_agent'    => $request->userAgent(),
             'expires_at'    => Carbon::now()->addHours(24),
         ]);
 
-        // Log for debugging
-        \Log::info("Recovery Ticket Created", [
+        // Log for debugging (tanpa membocorkan token)
+        \Log::info('Recovery Ticket Created', [
             'ticket_id' => $ticket->id,
             'user_id' => $user->id,
             'user_role' => $user->attributes['role'] ?? $user->role_id,
-            'personal_email' => $targetEmail,
+            'has_personal_email' => ! empty($targetEmail),
             'status' => $ticket->status,
         ]);
 
         if (empty($targetEmail)) {
             app(\App\Services\NotificationService::class)->notifyAdminTicketPemulihan($ticket);
-            return redirect()->route('login')->with('info', "Email pemulihan Anda tidak terdaftar. Permintaan Anda (#{$ticket->id}) telah ditangguhkan dan akan dibantu secara manual oleh Administrator sekolah.");
+
+            return redirect()->route('login')->with('info', $genericSuccess);
         }
 
-        $isSent = $this->emailService->sendTicketRecovery($ticket, $user);
+        $isSent = $this->emailService->sendTicketRecovery($ticket, $user, $plainToken);
 
         if ($isSent) {
             $ticket->update(['status' => 'sent']);
-            $redactedEmail = Str::mask($targetEmail, '*', 3, strpos($targetEmail, '@') - 3);
-            return redirect()->route('login')->with('success', "Proses otomatis berhasil! Kami telah mengirimkan instruksi pemulihan ke email $redactedEmail. Silakan periksa kotak masuk Anda.");
+            $atPos = strpos($targetEmail, '@');
+            $maskStart = ($atPos !== false && $atPos <= 3) ? 1 : 3;
+            $maskLen = $atPos !== false ? max(1, $atPos - $maskStart) : 3;
+            $redactedEmail = Str::mask($targetEmail, '*', $maskStart, $maskLen);
+
+            return redirect()->route('login')->with('success', "Proses otomatis berhasil! Jika email sesuai ({$redactedEmail}), instruksi pemulihan telah dikirim. Silakan periksa kotak masuk Anda.");
         } else {
             $ticket->update(['status' => 'pending_admin']);
             app(\App\Services\NotificationService::class)->notifyAdminTicketPemulihan($ticket);
-            return redirect()->route('login')->with('warning', "Terdapat masalah pada sistem pengiriman email otomatis. Tiket Anda (#{$ticket->id}) telah diteruskan ke Administrator untuk diproses secara manual.");
+
+            return redirect()->route('login')->with('warning', 'Terdapat masalah pada sistem pengiriman email otomatis. Permintaan Anda telah diteruskan ke Administrator untuk diproses secara manual.');
         }
     }
 

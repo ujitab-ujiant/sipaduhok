@@ -27,7 +27,7 @@ class TenagaPendidikTemplate implements FromArray, WithHeadings, WithStyles, Wit
         return ['nip', 'nama_lengkap', 'email', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'alamat', 'telepon', 'pendidikan_terakhir', 'role', 'nama_cabang'];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $sheet->getStyle('A1:K1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],

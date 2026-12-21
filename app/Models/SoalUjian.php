@@ -122,7 +122,11 @@ class SoalUjian extends Model
      */
     protected function checkPilihanGanda($jawaban)
     {
-        return strtoupper(trim($jawaban)) === strtoupper(trim($this->kunci_jawaban));
+        if (! is_string($jawaban) && ! is_numeric($jawaban)) {
+            return false;
+        }
+
+        return strtoupper(trim((string) $jawaban)) === strtoupper(trim((string) $this->kunci_jawaban));
     }
 
     /**
@@ -132,17 +136,25 @@ class SoalUjian extends Model
     protected function checkPilihanGandaKompleks($jawaban)
     {
         if (!is_array($jawaban)) {
-            $jawaban = json_decode($jawaban, true) ?? [];
+            $jawaban = json_decode((string) $jawaban, true);
+            $jawaban = is_array($jawaban) ? $jawaban : [];
         }
 
         $jawabanBenar = $this->kunci_jawaban;
         if (!is_array($jawabanBenar)) {
-            $jawabanBenar = json_decode($jawabanBenar, true) ?? [];
+            $jawabanBenar = json_decode((string) $jawabanBenar, true);
+            $jawabanBenar = is_array($jawabanBenar) ? $jawabanBenar : [];
         }
 
-        // Normalize to uppercase
-        $jawaban = array_map('strtoupper', array_map('trim', $jawaban));
-        $jawabanBenar = array_map('strtoupper', array_map('trim', $jawabanBenar));
+        // Normalize & deduplicate to uppercase
+        $jawaban = array_values(array_unique(array_filter(
+            array_map(fn ($v) => is_scalar($v) ? strtoupper(trim((string) $v)) : '', $jawaban),
+            fn ($v) => $v !== ''
+        )));
+        $jawabanBenar = array_values(array_unique(array_filter(
+            array_map(fn ($v) => is_scalar($v) ? strtoupper(trim((string) $v)) : '', $jawabanBenar),
+            fn ($v) => $v !== ''
+        )));
 
         sort($jawaban);
         sort($jawabanBenar);
@@ -158,13 +170,14 @@ class SoalUjian extends Model
     protected function checkBenarSalah($jawaban)
     {
         if (!is_array($jawaban)) {
-            $jawaban = json_decode($jawaban, true) ?? [];
+            $jawaban = json_decode((string) $jawaban, true);
+            $jawaban = is_array($jawaban) ? $jawaban : [];
         }
 
         $pilihanData = $this->pilihan_jawaban;
         $pernyataan = $pilihanData['pernyataan'] ?? [];
 
-        if (count($jawaban) !== count($pernyataan)) {
+        if (empty($pernyataan) || count($jawaban) !== count($pernyataan)) {
             return false;
         }
 
@@ -172,12 +185,22 @@ class SoalUjian extends Model
         $total = count($pernyataan);
 
         foreach ($pernyataan as $index => $item) {
-            $jawabanBenar = $item['benar'] ?? false;
-            $jawabanSiswa = $jawaban[$index] ?? false;
+            if (! array_key_exists($index, $jawaban) || $jawaban[$index] === null || $jawaban[$index] === '') {
+                continue;
+            }
+
+            $jawabanBenar = (bool) ($item['benar'] ?? false);
+            $jawabanSiswa = $jawaban[$index];
 
             // Convert string "true"/"false" to boolean
             if (is_string($jawabanSiswa)) {
-                $jawabanSiswa = filter_var($jawabanSiswa, FILTER_VALIDATE_BOOLEAN);
+                $parsed = filter_var($jawabanSiswa, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($parsed === null) {
+                    continue;
+                }
+                $jawabanSiswa = $parsed;
+            } else {
+                $jawabanSiswa = (bool) $jawabanSiswa;
             }
 
             if ($jawabanSiswa === $jawabanBenar) {
@@ -185,7 +208,6 @@ class SoalUjian extends Model
             }
         }
 
-        // Return score as percentage (can also return true/false if perfect)
         return $benar === $total;
     }
 
@@ -195,13 +217,20 @@ class SoalUjian extends Model
      */
     protected function checkIsianSingkat($jawaban)
     {
-        $jawaban = strtolower(trim($jawaban));
+        if (! is_string($jawaban) && ! is_numeric($jawaban)) {
+            return false;
+        }
+
+        $jawaban = strtolower(trim((string) $jawaban));
+        if ($jawaban === '') {
+            return false;
+        }
 
         // Check from pilihan_jawaban first
         $pilihanData = $this->pilihan_jawaban;
         if (isset($pilihanData['jawaban_benar']) && is_array($pilihanData['jawaban_benar'])) {
             foreach ($pilihanData['jawaban_benar'] as $benar) {
-                if (strtolower(trim($benar)) === $jawaban) {
+                if (strtolower(trim((string) $benar)) === $jawaban) {
                     return true;
                 }
             }
@@ -209,26 +238,28 @@ class SoalUjian extends Model
 
         // Fallback to kunci_jawaban column
         if ($this->kunci_jawaban) {
-            return strtolower(trim($this->kunci_jawaban)) === $jawaban;
+            return strtolower(trim((string) $this->kunci_jawaban)) === $jawaban;
         }
 
         return false;
     }
 
     /**
-     * Calculate partial score for benar_salah type
+     * Calculate partial score for benar_salah / pilihan_ganda_kompleks
      */
     public function calculatePartialScore($jawaban)
     {
         // 1. Partial Scoring untuk Pilihan Ganda Kompleks
         if ($this->tipe_soal === self::TIPE_PILGAN_KOMPLEKS) {
             if (!is_array($jawaban)) {
-                $jawaban = json_decode($jawaban, true) ?? [];
+                $jawaban = json_decode((string) $jawaban, true);
+                $jawaban = is_array($jawaban) ? $jawaban : [];
             }
             $pilihanData = $this->pilihan_jawaban;
             $kunciBenar = $this->kunci_jawaban;
             if (!is_array($kunciBenar)) {
-                $kunciBenar = json_decode($kunciBenar, true) ?? [];
+                $kunciBenar = json_decode((string) $kunciBenar, true);
+                $kunciBenar = is_array($kunciBenar) ? $kunciBenar : [];
             }
             
             // Collect valid options based on keys A, B, C, D, E that have non-empty text
@@ -239,11 +270,17 @@ class SoalUjian extends Model
                 }
             }
 
-            if (empty($kunciBenar) || empty($availableOptions)) return 0;
+            // Normalize & deduplicate choices to prevent duplicate-answer score inflation
+            $jawaban = array_values(array_unique(array_filter(
+                array_map(fn ($v) => is_scalar($v) ? strtoupper(trim((string) $v)) : '', $jawaban),
+                fn ($v) => $v !== ''
+            )));
+            $kunciBenar = array_values(array_unique(array_filter(
+                array_map(fn ($v) => is_scalar($v) ? strtoupper(trim((string) $v)) : '', $kunciBenar),
+                fn ($v) => $v !== ''
+            )));
 
-            // Normalize choices to uppercase and trim
-            $jawaban = array_map('strtoupper', array_map('trim', $jawaban));
-            $kunciBenar = array_map('strtoupper', array_map('trim', $kunciBenar));
+            if (empty($kunciBenar) || empty($availableOptions)) return 0;
 
             $jumlahKunciBenar = count($kunciBenar);
             $jumlahKunciSalah = count($availableOptions) - $jumlahKunciBenar;
@@ -252,9 +289,9 @@ class SoalUjian extends Model
             $salahDipilih = 0;
 
             foreach ($jawaban as $j) {
-                if (in_array($j, $kunciBenar)) {
+                if (in_array($j, $kunciBenar, true)) {
                     $benarDipilih++;
-                } elseif (in_array($j, $availableOptions)) {
+                } elseif (in_array($j, $availableOptions, true)) {
                     $salahDipilih++;
                 }
             }
@@ -265,13 +302,14 @@ class SoalUjian extends Model
 
             $skor = ($benarDipilih * $poinPerBenar) - ($salahDipilih * $poinPerSalah);
             
-            return max(0, $skor);
+            return min((float) $this->bobot_nilai, max(0.0, (float) $skor));
         }
 
         // 2. Partial Scoring untuk Benar / Salah
         if ($this->tipe_soal === self::TIPE_BENAR_SALAH) {
             if (!is_array($jawaban)) {
-                $jawaban = json_decode($jawaban, true) ?? [];
+                $jawaban = json_decode((string) $jawaban, true);
+                $jawaban = is_array($jawaban) ? $jawaban : [];
             }
 
             $pilihanData = $this->pilihan_jawaban;
@@ -282,11 +320,21 @@ class SoalUjian extends Model
 
             $benar = 0;
             foreach ($pernyataan as $index => $item) {
-                $jawabanBenar = $item['benar'] ?? false;
-                $jawabanSiswa = $jawaban[$index] ?? false;
+                if (! array_key_exists($index, $jawaban) || $jawaban[$index] === null || $jawaban[$index] === '') {
+                    continue;
+                }
+
+                $jawabanBenar = (bool) ($item['benar'] ?? false);
+                $jawabanSiswa = $jawaban[$index];
 
                 if (is_string($jawabanSiswa)) {
-                    $jawabanSiswa = filter_var($jawabanSiswa, FILTER_VALIDATE_BOOLEAN);
+                    $parsed = filter_var($jawabanSiswa, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                    if ($parsed === null) {
+                        continue;
+                    }
+                    $jawabanSiswa = $parsed;
+                } else {
+                    $jawabanSiswa = (bool) $jawabanSiswa;
                 }
 
                 if ($jawabanSiswa === $jawabanBenar) {
@@ -294,7 +342,7 @@ class SoalUjian extends Model
                 }
             }
 
-            return ($benar / count($pernyataan)) * $this->bobot_nilai;
+            return min((float) $this->bobot_nilai, ($benar / count($pernyataan)) * $this->bobot_nilai);
         }
 
         // 3. Fallback: Full score or 0 for other types

@@ -145,6 +145,18 @@ class PaywuzPaymentStatusService
 
         if ($baruDisetujui->isNotEmpty()) {
             try {
+                $aksesService = app(ValidasiAksesService::class);
+                foreach ($baruDisetujui->pluck('siswa_id')->filter()->unique() as $siswaId) {
+                    $siswa = \App\Models\Siswa::find($siswaId);
+                    if ($siswa) {
+                        $aksesService->autoValidasiSetelahBayar($siswa);
+                    }
+                }
+            } catch (Throwable $exception) {
+                Log::error('Gagal sinkronisasi auto-validasi akses setelah pembayaran digital.', ['message' => $exception->getMessage()]);
+            }
+
+            try {
                 app(NotificationService::class)->notifyPembayaranDigitalBerhasil($baruDisetujui);
             } catch (Throwable $exception) {
                 Log::error('Gagal mengirim notifikasi pembayaran digital.', ['message' => $exception->getMessage()]);

@@ -91,7 +91,7 @@ class LandingPageController extends Controller
                             if (isset($allFiles['sections'][$sectionIdStr]['items'][$index])) {
                                 foreach ($allFiles['sections'][$sectionIdStr]['items'][$index] as $fileKey => $file) {
                                     if ($file instanceof \Illuminate\Http\UploadedFile) {
-                                        $path = $file->store('landing-pages', 'public');
+                                        $path = $this->validateAndStoreImage($file);
                                         $processedItem[$fileKey] = 'storage/'.$path;
                                     }
                                 }
@@ -113,7 +113,7 @@ class LandingPageController extends Controller
                             if (isset($allFiles['sections'][$sectionIdStr]['items'][$index])) {
                                 foreach ($allFiles['sections'][$sectionIdStr]['items'][$index] as $fileKey => $file) {
                                     if ($file instanceof \Illuminate\Http\UploadedFile) {
-                                        $path = $file->store('landing-pages', 'public');
+                                        $path = $this->validateAndStoreImage($file);
                                         $processedItem[$fileKey] = 'storage/'.$path;
                                     }
                                 }
@@ -134,7 +134,7 @@ class LandingPageController extends Controller
                         if (isset($allFiles['sections'][$sectionIdStr]['header'])) {
                             foreach ($allFiles['sections'][$sectionIdStr]['header'] as $key => $file) {
                                 if ($file instanceof \Illuminate\Http\UploadedFile) {
-                                    $path = $file->store('landing-pages', 'public');
+                                    $path = $this->validateAndStoreImage($file);
                                     // Ensure header array exists
                                     if (! isset($content['header'])) {
                                         $content['header'] = [];
@@ -169,7 +169,7 @@ class LandingPageController extends Controller
                 foreach ($currentSectionFiles as $fileKey => $file) {
                     // $file is already the UploadedFile object because we got it from allFiles structure
                     if ($file instanceof \Illuminate\Http\UploadedFile) {
-                        $path = $file->store('landing-pages', 'public');
+                        $path = $this->validateAndStoreImage($file);
                         $content[$fileKey] = 'storage/'.$path;
                     }
                 }
@@ -186,6 +186,34 @@ class LandingPageController extends Controller
         }
 
         return redirect()->route('admin.landing-pages.edit', $landingPage->slug)->with('success', 'Halaman berhasil diperbarui.');
+    }
+
+    private function validateAndStoreImage(\Illuminate\Http\UploadedFile $file): string
+    {
+        if (! $file->isValid()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'image' => 'Berkas gambar tidak valid atau gagal diunggah.',
+            ]);
+        }
+
+        $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        $ext = strtolower($file->getClientOriginalExtension());
+        $mime = strtolower((string) $file->getMimeType());
+
+        if (! in_array($ext, $allowedExtensions, true) || ! in_array($mime, $allowedMimes, true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'image' => 'Format file tidak diizinkan. Hanya JPG, PNG, WebP, atau GIF (tanpa SVG/HTML/PHP).',
+            ]);
+        }
+
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'image' => 'Ukuran gambar maksimal 5 MB.',
+            ]);
+        }
+
+        return $file->store('landing-pages', 'public');
     }
 
     public function reset(LandingPage $landingPage)

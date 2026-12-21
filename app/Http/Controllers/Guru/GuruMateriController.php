@@ -95,7 +95,7 @@ class GuruMateriController extends Controller
                 'judul_materi' => 'required|string|max:255',
                 'kategori' => 'required|in:materi,modul_ajar',
                 'deskripsi' => 'nullable|string',
-                'url_materi' => 'required|url',
+                'url_materi' => 'required|url:http,https|max:2048',
                 'tipe_file' => 'required|in:pdf,video,ppt,doc,link',
             ]);
         } else {
@@ -227,7 +227,7 @@ class GuruMateriController extends Controller
                 'judul_materi' => 'required|string|max:255',
                 'kategori' => 'required|in:materi,modul_ajar',
                 'deskripsi' => 'nullable|string',
-                'url_materi' => 'required|url',
+                'url_materi' => 'required|url:http,https|max:2048',
                 'tipe_file' => 'required|in:pdf,video,ppt,doc,link',
                 'tanggal_upload' => 'required|date',
             ]);

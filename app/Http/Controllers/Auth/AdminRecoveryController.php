@@ -69,22 +69,16 @@ class AdminRecoveryController extends Controller
 
         // Check if security questions are set up
         if (!$user->security_question || !$user->security_answer || !$user->security_pin) {
-            return back()->withErrors(['identifier' => 'Akun ini belum mengatur Pertanyaan Keamanan. Hubungi Developer.']);
+            return back()->withInput()->withErrors(['identifier' => $genericError]);
         }
 
-        // Verify Question Match
-        if ($user->security_question !== $request->security_question) {
-            return back()->withInput()->withErrors(['security_question' => 'Pertanyaan atau jawaban keamanan tidak cocok.']);
-        }
+        // Verify Question Match, Answer, and PIN using a single generic error to prevent enumeration
+        $questionMatches = hash_equals((string) $user->security_question, (string) $request->security_question);
+        $answerMatches = Hash::check(strtolower(trim($request->security_answer)), $user->security_answer);
+        $pinMatches = Hash::check($request->security_pin, $user->security_pin);
 
-        // Verify Answer (Assuming it's hashed in the DB - usually a good practice, but for simplicity we might just do case-insensitive comparison if it's plaintext, or Hash::check if hashed. Let's assume it's hashed as per our plan)
-        if (!Hash::check(strtolower(trim($request->security_answer)), $user->security_answer)) {
-            return back()->withInput()->withErrors(['security_answer' => 'Pertanyaan atau jawaban keamanan tidak cocok.']);
-        }
-
-        // Verify PIN
-        if (!Hash::check($request->security_pin, $user->security_pin)) {
-            return back()->withInput()->withErrors(['security_pin' => 'PIN Keamanan salah.']);
+        if (! $questionMatches || ! $answerMatches || ! $pinMatches) {
+            return back()->withInput()->withErrors(['identifier' => $genericError]);
         }
 
         // Password baru tidak boleh sama dengan password lama
@@ -92,9 +86,14 @@ class AdminRecoveryController extends Controller
             return back()->withInput()->withErrors(['password' => 'Password baru tidak boleh sama dengan password lama.']);
         }
 
-        // All checks passed, update password
+        // All checks passed, update password & invalidate active sessions/remember tokens
         $user->password = Hash::make($request->password);
+        $user->remember_token = \Illuminate\Support\Str::random(60);
         $user->save();
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         Log::info("Admin password reset successful via Security Question for user: {$user->email}");
 

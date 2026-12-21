@@ -183,17 +183,25 @@ class PembayaranController extends Controller
 
         DB::beginTransaction();
         try {
-            // Check if this payment is part of a bulk transaction (has order_id)
-            $relatedPayments = collect([$targetPembayaran]);
+            $lockedTarget = Pembayaran::whereKey($id)->lockForUpdate()->firstOrFail();
 
-            if ($targetPembayaran->order_id) {
-                $relatedPayments = Pembayaran::where('order_id', $targetPembayaran->order_id)
+            if ($lockedTarget->status_validasi !== 'pending') {
+                DB::rollBack();
+
+                return redirect()->back()->with('info', 'Pembayaran ini sudah pernah divalidasi sebelumnya.');
+            }
+
+            // Check if this payment is part of a bulk transaction (has order_id)
+            $relatedPayments = collect([$lockedTarget]);
+
+            if ($lockedTarget->order_id) {
+                $relatedPayments = Pembayaran::where('order_id', $lockedTarget->order_id)
                     ->where('status_validasi', 'pending')
+                    ->lockForUpdate()
                     ->get();
 
-                // If for some reason the target ID isn't in the list (e.g. status changed concurrently), ensure it's included or handled
-                if (! $relatedPayments->contains('id', $targetPembayaran->id)) {
-                    $relatedPayments->push($targetPembayaran);
+                if ($relatedPayments->isEmpty()) {
+                    $relatedPayments = collect([$lockedTarget]);
                 }
             }
 
@@ -289,7 +297,7 @@ class PembayaranController extends Controller
                 // Notify rejection
                 foreach ($relatedPayments as $pembayaran) {
                     $pembayaran->load('siswa.orangTua');
-                    $notificationService->notifyPembayaranDitolak($pembayaran, $request->catatan_validasi);
+                    $notificationService->notifyPembayaranDitolak($pembayaran, $request->catatan);
                 }
             }
 
@@ -403,7 +411,15 @@ class PembayaranController extends Controller
 
             // Proses setiap tagihan yang dipilih
             foreach ($request->tagihan_ids as $tagihanId) {
-                $tagihan = Tagihan::findOrFail($tagihanId);
+                $tagihan = Tagihan::whereKey($tagihanId)->lockForUpdate()->firstOrFail();
+
+                if ((int) $tagihan->siswa_id !== (int) $siswaId) {
+                    DB::rollBack();
+
+                    return redirect()->back()
+                        ->withInput()
+                        ->with('error', 'Salah satu tagihan tidak sesuai dengan data siswa.');
+                }
 
                 // Hitung sisa tagihan aktual
                 $totalSudahBayar = Pembayaran::where('tagihan_id', $tagihanId)
@@ -508,6 +524,7 @@ class PembayaranController extends Controller
 
             if ($validasiLangsung) {
                 $this->cancelPendingPaywuzDuplicates($approvedPayments);
+                app(\App\Services\ValidasiAksesService::class)->autoValidasiSetelahBayar($siswa);
             }
 
             $message = $validasiLangsung
@@ -541,10 +558,29 @@ class PembayaranController extends Controller
 
         DB::beginTransaction();
         try {
+            $tagihan = Tagihan::whereKey($request->tagihan_id)->lockForUpdate()->firstOrFail();
+
+            if ((int) $tagihan->siswa_id !== (int) $siswaId) {
+                DB::rollBack();
+
+                return redirect()->back()->with('error', 'Tagihan tidak sesuai dengan data siswa.');
+            }
+
+            $totalSudahBayar = Pembayaran::where('tagihan_id', $tagihan->id)
+                ->where('status_validasi', 'disetujui')
+                ->sum('jumlah_bayar');
+            $sisaTagihan = max(0, (float) $tagihan->jumlah - (float) $totalSudahBayar);
+
+            if ((float) $request->jumlah_bayar > $sisaTagihan) {
+                DB::rollBack();
+
+                return redirect()->back()->withInput()->with('error', 'Nominal pembayaran melebihi sisa tagihan (Rp '.number_format($sisaTagihan, 0, ',', '.').').');
+            }
+
             $kodePembayaran = 'PAY-'.strtoupper(Str::random(8)).'-'.date('Ymd');
 
             $pembayaran = Pembayaran::create([
-                'tagihan_id' => $request->tagihan_id,
+                'tagihan_id' => $tagihan->id,
                 'siswa_id' => $siswaId,
                 'kode_pembayaran' => $kodePembayaran,
                 'jumlah_bayar' => $request->jumlah_bayar,
@@ -557,7 +593,6 @@ class PembayaranController extends Controller
             ]);
 
             // Update status tagihan jika sudah lunas
-            $tagihan = Tagihan::find($request->tagihan_id);
             $totalBayar = Pembayaran::where('tagihan_id', $tagihan->id)
                 ->where('status_validasi', 'disetujui')
                 ->sum('jumlah_bayar');
@@ -603,6 +638,7 @@ class PembayaranController extends Controller
             DB::commit();
 
             $this->cancelPendingPaywuzDuplicates([$pembayaran]);
+            app(\App\Services\ValidasiAksesService::class)->autoValidasiSetelahBayar($siswa);
 
             return redirect()->route('bendahara.pembayaran.riwayat-siswa', $siswaId)
                 ->with('success', 'Pembayaran tunai berhasil dicatat dan divalidasi.');

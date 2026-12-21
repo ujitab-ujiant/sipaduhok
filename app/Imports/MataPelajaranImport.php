@@ -13,7 +13,7 @@ class MataPelajaranImport implements ToCollection, WithHeadingRow
     private $importedCount = 0;
     private $warnings = [];
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $rowNumber = 1;
 

@@ -61,7 +61,7 @@ class KelasTemplate implements FromArray, WithHeadings, WithStyles, WithColumnWi
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $sheet->getStyle('A1:G1')->applyFromArray([
             'font' => [

@@ -33,7 +33,7 @@ class TagihanImport implements ToCollection, WithHeadingRow
         $this->siswaList = Siswa::pluck('id', 'nis')->toArray();
     }
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $rowNumber = 1;
 

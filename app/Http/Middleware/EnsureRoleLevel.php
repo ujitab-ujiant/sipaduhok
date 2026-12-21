@@ -23,9 +23,10 @@ class EnsureRoleLevel
 
         $user = Auth::user();
 
-        // Check if user has role_id (new system)
-        if ($user->role_id && $user->role) {
-            if ($user->role->level > $level) {
+        // Check if user has role_id (new system) using roleRelation (not string attribute $user->role)
+        $role = $user->role_id ? $user->roleRelation : null;
+        if ($role) {
+            if ($role->level > $level) {
                 abort(403, 'Akses ditolak. Anda tidak memiliki izin untuk mengakses halaman ini.');
             }
         } else {

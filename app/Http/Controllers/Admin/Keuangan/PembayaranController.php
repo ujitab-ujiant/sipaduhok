@@ -68,20 +68,18 @@ class PembayaranController extends BendaharaPembayaranController
      */
     public function store(Request $request, $siswaId)
     {
-        // Call parent store but catch redirect to override destination
-        try {
-            $response = parent::store($request, $siswaId);
+        $response = parent::store($request, $siswaId);
 
-            // Get the flash message from parent
-            $message = $request->has('validasi_langsung')
-                ? 'Pembayaran tunai berhasil dicatat dan divalidasi.'
-                : 'Pembayaran berhasil dicatat. Menunggu validasi.';
+        if ($response instanceof \Illuminate\Http\RedirectResponse) {
+            // Jangan menimpa redirect error/gagal dari parent dengan pesan sukses palsu.
+            if ($response->getSession()?->has('error') || $response->getSession()?->has('errors')) {
+                return $response;
+            }
 
-            return redirect()->route('admin.keuangan.pembayaran.riwayat-siswa', $siswaId)
-                ->with('success', $message);
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+            $response->setTargetUrl(route('admin.keuangan.pembayaran.riwayat-siswa', $siswaId));
         }
+
+        return $response;
     }
 
     /**
@@ -107,14 +105,17 @@ class PembayaranController extends BendaharaPembayaranController
      */
     public function validasiLangsung(Request $request, $siswaId)
     {
-        // Call parent but redirect to admin route
-        try {
-            parent::validasiLangsung($request, $siswaId);
-            return redirect()->route('admin.keuangan.pembayaran.riwayat-siswa', $siswaId)
-                ->with('success', 'Pembayaran tunai berhasil dicatat dan divalidasi.');
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        $response = parent::validasiLangsung($request, $siswaId);
+
+        if ($response instanceof \Illuminate\Http\RedirectResponse) {
+            if ($response->getSession()?->has('error') || $response->getSession()?->has('errors')) {
+                return $response;
+            }
+
+            $response->setTargetUrl(route('admin.keuangan.pembayaran.riwayat-siswa', $siswaId));
         }
+
+        return $response;
     }
 
     /**

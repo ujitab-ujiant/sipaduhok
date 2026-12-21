@@ -8,10 +8,11 @@ use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Enumerable;
 
 class SoalUjianTemplateExport implements FromCollection, WithHeadings, WithStyles, WithColumnWidths
 {
-    public function collection()
+    public function collection(): Enumerable
     {
         return new Collection([
             [1, 'pilihan_ganda', '', 'Ibu kota Indonesia adalah...', 'Jakarta', 'Surabaya', 'Bandung', 'Medan', 'Semarang', 'A', 2],
@@ -42,7 +43,7 @@ class SoalUjianTemplateExport implements FromCollection, WithHeadings, WithStyle
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $sheet->getStyle('A1:K1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],

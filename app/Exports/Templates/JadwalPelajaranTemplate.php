@@ -31,7 +31,7 @@ class JadwalPelajaranTemplate implements FromArray, WithHeadings, WithStyles, Wi
         return ['nama_cabang', 'nama_kelas', 'nama_mapel', 'nama_guru', 'hari', 'jam_mulai', 'jam_selesai', 'keterangan'];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Header style
         $sheet->getStyle('A1:H1')->applyFromArray([

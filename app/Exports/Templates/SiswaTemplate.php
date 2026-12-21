@@ -26,7 +26,7 @@ class SiswaTemplate implements FromArray, WithHeadings, WithStyles, WithColumnWi
         return ['nis', 'nisn', 'nama_lengkap', 'username', 'email', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'tanggal_masuk', 'alamat', 'nama_ayah', 'nama_ibu', 'telepon_orangtua', 'nama_kelas', 'nama_cabang', 'status', 'agama'];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $sheet->getStyle('A1:Q1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],

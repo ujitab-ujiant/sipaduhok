@@ -37,7 +37,7 @@ class SiswaImport implements ToCollection, WithHeadingRow
         $this->cabangList = Cabang::pluck('id', 'nama_cabang')->toArray();
     }
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $rowNumber = 1;
 

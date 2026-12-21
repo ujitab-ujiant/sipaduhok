@@ -76,7 +76,7 @@ class PaywuzWebhookController extends Controller
         }
 
         $toleranceSeconds = max(60, min((int) config('services.paywuz.webhook_tolerance_seconds', 900), 3600));
-        if ($eventTime->diffInSeconds(CarbonImmutable::now()) > $toleranceSeconds) {
+        if (abs($eventTime->diffInSeconds(CarbonImmutable::now())) > $toleranceSeconds) {
             return response()->json(['message' => 'Webhook timestamp is outside the accepted window.'], 400);
         }
 

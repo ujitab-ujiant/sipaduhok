@@ -18,6 +18,26 @@ class AiChatbotController extends Controller
         $this->chatbotService = $chatbotService;
     }
 
+    protected function resolveUserRole(): string
+    {
+        $user = auth()->user();
+
+        return (string) ($user?->roleRelation?->name ?? $user?->role ?? '');
+    }
+
+    protected function ensureChatbotAuthorized(): ?\Illuminate\Http\JsonResponse
+    {
+        $role = $this->resolveUserRole();
+        if (! canAccessChatbot($role)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Akses asisten AI tidak diaktifkan untuk peran akun Anda.',
+            ], 403);
+        }
+
+        return null;
+    }
+
     /**
      * Send message to AI chatbot
      *
@@ -26,6 +46,11 @@ class AiChatbotController extends Controller
      */
     public function sendMessage(Request $request)
     {
+        if ($denied = $this->ensureChatbotAuthorized()) {
+            return $denied;
+        }
+
+        $tempPaths = [];
         try {
             // Parse history JSON string to array (sent via FormData)
             $historyData = [];
@@ -64,11 +89,10 @@ class AiChatbotController extends Controller
             $userMessage = $validated['message'];
             $selectedModel = $validated['model'];
             $history = $historyData;
-            $userRole = auth()->user()->role;
+            $userRole = $this->resolveUserRole();
 
             // Handle multiple file attachments
             $attachedFiles = [];
-            $tempPaths = [];
             $attachmentCount = (int) ($validated['attachment_count'] ?? 0);
 
             if ($attachmentCount > 0) {
@@ -108,7 +132,7 @@ class AiChatbotController extends Controller
                         $tempPaths[] = $path;
 
                         $attachedFiles[] = [
-                            'path' => storage_path('app/' . $path),
+                            'path' => Storage::disk('local')->path($path),
                             'mime' => $file->getMimeType(),
                             'size' => $file->getSize(),
                             'name' => $file->getClientOriginalName(),
@@ -125,11 +149,6 @@ class AiChatbotController extends Controller
                 $selectedModel,
                 $attachedFiles
             );
-
-            // Delete temp files after processing
-            foreach ($tempPaths as $tempPath) {
-                Storage::disk('local')->delete($tempPath);
-            }
 
             if ($result['success']) {
                 return response()->json([
@@ -163,6 +182,10 @@ class AiChatbotController extends Controller
                 'success' => false,
                 'error' => 'Asisten belum bisa menjawab saat ini. Silakan coba lagi.',
             ], 500);
+        } finally {
+            foreach ($tempPaths as $tempPath) {
+                Storage::disk('local')->delete($tempPath);
+            }
         }
     }
 
@@ -173,6 +196,9 @@ class AiChatbotController extends Controller
      */
     public function getModels()
     {
+        if ($denied = $this->ensureChatbotAuthorized()) {
+            return $denied;
+        }
         try {
             $models = $this->chatbotService->getAvailableModels();
 
@@ -198,8 +224,12 @@ class AiChatbotController extends Controller
      */
     public function getQuickActions()
     {
+        if ($denied = $this->ensureChatbotAuthorized()) {
+            return $denied;
+        }
+
         try {
-            $userRole = auth()->user()->role;
+            $userRole = $this->resolveUserRole();
 
             $quickActions = match ($userRole) {
                 'guru_pengajar' => [
