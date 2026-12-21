@@ -75,7 +75,24 @@ jobs:
           path: public/build
 
       - name: Run PHPUnit test suite
-        run: php artisan test --compact
+        run: |
+          set +e
+          php artisan test --compact --log-junit=phpunit-report.xml
+          EXIT_CODE=$?
+          if [ -f phpunit-report.xml ] && [ "$EXIT_CODE" -ne 0 ]; then
+            php -r '
+              $xml = @simplexml_load_file("phpunit-report.xml");
+              if (!$xml) exit(0);
+              $count = 0;
+              foreach ($xml->xpath("//testcase[failure or error]") as $tc) {
+                  $node = $tc->error ?? $tc->failure;
+                  $msg = preg_replace("/\s+/", " ", trim((string) $node));
+                  echo "::error::" . $tc["class"] . "::" . $tc["name"] . " => " . substr($msg, 0, 400) . "\n";
+                  if (++$count >= 10) break;
+              }
+            '
+          fi
+          exit $EXIT_CODE
 
   frontend:
     name: Frontend Build & npm Audit

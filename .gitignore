@@ -67,3 +67,6 @@ groq_models.json
 /services/cbt-engine/bin/
 /services/cbt-engine/cbt-engine
 /services/cbt-engine/cbt-engine.exe
+
+# PHPUnit CI report
+/phpunit-report.xml
