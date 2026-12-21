@@ -16,6 +16,7 @@ permissions:
 jobs:
   laravel:
     name: Laravel 13 Tests & Security Audit
+    needs: frontend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +44,12 @@ jobs:
           php artisan route:cache
           php artisan route:clear
 
+      - name: Download built Vite assets
+        uses: actions/download-artifact@v4
+        with:
+          name: vite-build
+          path: public/build
+
       - name: Run PHPUnit test suite
         run: php artisan test --compact
 
@@ -67,6 +74,13 @@ jobs:
       - name: Build Vite assets
         run: npm run build
 
+      - name: Upload built Vite assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: vite-build
+          path: public/build
+          retention-days: 1
+
   go-cbt-engine:
     name: Go CBT Engine Vet, Test & Build
     runs-on: ubuntu-latest
@@ -80,6 +94,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.27'
+          cache: false
 
       - name: Vet Go code
         run: go vet ./...

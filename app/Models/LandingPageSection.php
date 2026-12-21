@@ -16,6 +16,21 @@ class LandingPageSection extends Model
         'is_visible' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        $clear = function (self $section): void {
+            \Illuminate\Support\Facades\Cache::forget('landing_page:home_bundle');
+            \Illuminate\Support\Facades\Cache::forget('landing_page:footer');
+            $slug = $section->page?->slug;
+            if ($slug) {
+                \Illuminate\Support\Facades\Cache::forget("landing_page:{$slug}");
+            }
+        };
+
+        static::saved($clear);
+        static::deleted($clear);
+    }
+
     public function page()
     {
         return $this->belongsTo(LandingPage::class, 'landing_page_id');
