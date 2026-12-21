@@ -34,7 +34,7 @@ class LmsUjianController extends Controller
         $ujian = Ujian::where('id', $ujianId)
             ->where('kelas_id', $siswa->kelas_id)
             ->where('mata_pelajaran_id', $mapelId)
-            ->with(['mataPelajaran', 'guru', 'soalUjian'])
+            ->with(['mataPelajaran', 'guru'])
             ->firstOrFail();
 
         // Cek validasi akses ujian untuk semester (PTS/PAS/UTS/UAS).
@@ -646,39 +646,68 @@ class LmsUjianController extends Controller
             'metadata' => 'nullable|array',
         ]);
 
-        $validSoalIds = SoalUjian::where('ujian_id', $ujianId)->pluck('id')->map(fn($id) => (int) $id)->all();
+        $validSoalIds = \Illuminate\Support\Facades\Cache::remember(
+            "ujian_soal_ids:{$ujianId}",
+            300,
+            fn () => SoalUjian::where('ujian_id', $ujianId)->pluck('id')->map(fn ($id) => (int) $id)->all()
+        );
         $currentSoalId = isset($validated['current_soal_id']) && in_array((int) $validated['current_soal_id'], $validSoalIds, true)
             ? (int) $validated['current_soal_id']
             : null;
         $currentNomorSoal = $validated['current_nomor_soal'] ?? null;
 
+        // Kumpulkan seluruh perubahan status soal untuk satu kali batch UPSERT (hemat ~95% query DB).
+        $now = now();
+        $batchBySoal = [];
         foreach ($validated['statuses'] ?? [] as $status) {
             $soalId = (int) $status['soal_id'];
-            if (!in_array($soalId, $validSoalIds, true)) {
+            if (! in_array($soalId, $validSoalIds, true)) {
                 continue;
             }
-
-            $this->upsertSoalStatus($ujianSiswa, $soalId, [
+            $isVisited = (bool) ($status['is_visited'] ?? false);
+            $isAnswered = (bool) ($status['is_answered'] ?? false);
+            $isDoubt = (bool) ($status['is_doubt'] ?? false);
+            $batchBySoal[$soalId] = [
+                'ujian_siswa_id' => $ujianSiswa->id,
+                'soal_ujian_id' => $soalId,
                 'nomor_soal' => $status['nomor_soal'] ?? null,
-                'is_visited' => (bool) ($status['is_visited'] ?? false),
-                'is_answered' => (bool) ($status['is_answered'] ?? false),
-                'is_doubt' => (bool) ($status['is_doubt'] ?? false),
-            ]);
+                'is_visited' => $isVisited,
+                'is_answered' => $isAnswered,
+                'is_doubt' => $isDoubt,
+                'last_visited_at' => $isVisited ? $now : null,
+                'last_answered_at' => $isAnswered ? $now : null,
+                'last_doubt_at' => $isDoubt ? $now : null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
         }
 
-        if ($currentSoalId) {
+        if ($currentSoalId && ! isset($batchBySoal[$currentSoalId])) {
             $this->upsertSoalStatus($ujianSiswa, $currentSoalId, [
                 'nomor_soal' => $currentNomorSoal,
                 'is_visited' => true,
             ]);
+        } elseif (! empty($batchBySoal)) {
+            if ($currentSoalId && isset($batchBySoal[$currentSoalId])) {
+                $batchBySoal[$currentSoalId]['is_visited'] = true;
+                $batchBySoal[$currentSoalId]['last_visited_at'] = $now;
+                if ($currentNomorSoal) {
+                    $batchBySoal[$currentSoalId]['nomor_soal'] = $currentNomorSoal;
+                }
+            }
+            UjianSiswaSoalStatus::upsert(
+                array_values($batchBySoal),
+                ['ujian_siswa_id', 'soal_ujian_id'],
+                ['nomor_soal', 'is_visited', 'is_answered', 'is_doubt', 'last_visited_at', 'last_answered_at', 'last_doubt_at', 'updated_at']
+            );
         }
 
         $updateData = [
-            'last_activity_at' => now(),
+            'last_activity_at' => $now,
         ];
 
         if ($validated['event_type'] === 'heartbeat') {
-            $updateData['last_heartbeat_at'] = now();
+            $updateData['last_heartbeat_at'] = $now;
         }
 
         if ($currentSoalId) {
@@ -686,20 +715,18 @@ class LmsUjianController extends Controller
             $updateData['current_nomor_soal'] = $currentNomorSoal;
         }
 
-        $ujianSiswa->update($updateData);
-        $ujianSiswa = $ujianSiswa->fresh();
-
         if ($validated['event_type'] === 'focus_lost') {
-            if (!$ujianSiswa->active_focus_lost_at) {
-                $ujianSiswa->update([
-                    'focus_lost_count' => $ujianSiswa->focus_lost_count + 1,
-                    'active_focus_lost_at' => now(),
-                ]);
-                $this->recordPengawasanLog($ujianSiswa->fresh(), $request, 'focus_lost', 'Halaman ujian kehilangan fokus.', $validated['metadata'] ?? []);
+            if (! $ujianSiswa->active_focus_lost_at) {
+                $updateData['focus_lost_count'] = $ujianSiswa->focus_lost_count + 1;
+                $updateData['active_focus_lost_at'] = $now;
+                $ujianSiswa->update($updateData);
+                $this->recordPengawasanLog($ujianSiswa, $request, 'focus_lost', 'Halaman ujian kehilangan fokus.', $validated['metadata'] ?? []);
+            } else {
+                $ujianSiswa->update($updateData);
             }
         } elseif ($validated['event_type'] === 'focus_returned') {
             if ($ujianSiswa->active_focus_lost_at) {
-                $duration = (int) round(max(0, $ujianSiswa->active_focus_lost_at->diffInSeconds(now())));
+                $duration = (int) round(max(0, $ujianSiswa->active_focus_lost_at->diffInSeconds($now)));
                 $focusLostLog = UjianPengawasanLog::where('ujian_siswa_id', $ujianSiswa->id)
                     ->where('event_type', 'focus_lost')
                     ->latest('occurred_at')
@@ -711,20 +738,23 @@ class LmsUjianController extends Controller
                     $focusLostLog->update(['metadata' => $metadata]);
                 }
 
-                $ujianSiswa->update([
-                    'focus_lost_total_seconds' => $ujianSiswa->focus_lost_total_seconds + $duration,
-                    'active_focus_lost_at' => null,
-                ]);
-                $this->recordPengawasanLog($ujianSiswa->fresh(), $request, 'focus_returned', 'Siswa kembali fokus ke halaman ujian.', $validated['metadata'] ?? []);
+                $updateData['focus_lost_total_seconds'] = $ujianSiswa->focus_lost_total_seconds + $duration;
+                $updateData['active_focus_lost_at'] = null;
+                $ujianSiswa->update($updateData);
+                $this->recordPengawasanLog($ujianSiswa, $request, 'focus_returned', 'Siswa kembali fokus ke halaman ujian.', $validated['metadata'] ?? []);
+            } else {
+                $ujianSiswa->update($updateData);
             }
-        } elseif (in_array($validated['event_type'], ['question_opened', 'doubt_updated'], true)) {
-            $this->recordPengawasanLog($ujianSiswa, $request, $validated['event_type'], $this->eventDescription($validated['event_type']), array_merge($validated['metadata'] ?? [], [
-                'nomor_soal' => $currentNomorSoal,
-            ]));
+        } else {
+            $ujianSiswa->update($updateData);
+            if (in_array($validated['event_type'], ['question_opened', 'doubt_updated'], true)) {
+                $this->recordPengawasanLog($ujianSiswa, $request, $validated['event_type'], $this->eventDescription($validated['event_type']), array_merge($validated['metadata'] ?? [], [
+                    'nomor_soal' => $currentNomorSoal,
+                ]));
+            }
         }
 
         $this->refreshPengawasanCounts($ujianSiswa);
-        $ujianSiswa = $ujianSiswa->fresh();
 
         return response()->json([
             'success' => true,
@@ -770,12 +800,18 @@ class LmsUjianController extends Controller
 
     private function refreshPengawasanCounts(UjianSiswa $ujianSiswa): void
     {
-        $query = UjianSiswaSoalStatus::where('ujian_siswa_id', $ujianSiswa->id);
+        $counts = UjianSiswaSoalStatus::where('ujian_siswa_id', $ujianSiswa->id)
+            ->selectRaw('
+                SUM(CASE WHEN is_answered = 1 THEN 1 ELSE 0 END) as answered_count,
+                SUM(CASE WHEN is_doubt = 1 THEN 1 ELSE 0 END) as doubt_count,
+                SUM(CASE WHEN is_visited = 1 THEN 1 ELSE 0 END) as visited_count
+            ')
+            ->first();
 
         $ujianSiswa->update([
-            'answered_count' => (clone $query)->where('is_answered', true)->count(),
-            'doubt_count' => (clone $query)->where('is_doubt', true)->count(),
-            'visited_count' => (clone $query)->where('is_visited', true)->count(),
+            'answered_count' => (int) ($counts->answered_count ?? 0),
+            'doubt_count' => (int) ($counts->doubt_count ?? 0),
+            'visited_count' => (int) ($counts->visited_count ?? 0),
         ]);
     }
 

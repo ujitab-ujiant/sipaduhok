@@ -3,15 +3,14 @@
 namespace App\Events;
 
 use App\Models\Notification;
-use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class NotificationCreated implements ShouldBroadcast
+// Sengaja tidak mengimplementasikan ShouldBroadcast selama driver broadcasting masih 'log',
+// agar tabel jobs tidak dipenuhi dead broadcast job setiap kali notifikasi dibuat.
+class NotificationCreated
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -31,7 +30,7 @@ class NotificationCreated implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('notifications.' . $this->notification->user_id),
+            new PrivateChannel('notifications.'.$this->notification->user_id),
         ];
     }
 

@@ -934,6 +934,8 @@ class GuruUjianController extends Controller
 
         // ... existing logic ...
 
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujian->id}");
+
         // SYNC LOGIC HERE
         // Periksa apakah user mencentang 'sync_kelas'
         if ($request->has('sync_kelas') && $request->sync_kelas == '1') {

@@ -168,12 +168,12 @@ class PresensiController extends Controller
                 $query->whereMonth('tanggal', $bulan)->whereYear('tanggal', $tahun);
             }
 
-            $counts = (clone $query)->selectRaw('
-                SUM(CASE WHEN status = "hadir" THEN 1 ELSE 0 END) as hadir,
-                SUM(CASE WHEN status = "sakit" THEN 1 ELSE 0 END) as sakit,
-                SUM(CASE WHEN status = "izin" THEN 1 ELSE 0 END) as izin,
-                SUM(CASE WHEN status = "alpha" THEN 1 ELSE 0 END) as alpha
-            ')->first();
+            $counts = (clone $query)->selectRaw("
+                SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END) as hadir,
+                SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) as sakit,
+                SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) as izin,
+                SUM(CASE WHEN status = 'alpha' THEN 1 ELSE 0 END) as alpha
+            ")->first();
 
             $rekapBulan[$siswa->id] = [
                 'hadir' => $counts->hadir ?? 0,
@@ -573,12 +573,12 @@ class PresensiController extends Controller
                 $query->whereMonth('tanggal', $bulan)->whereYear('tanggal', $tahun);
             }
 
-            $counts = (clone $query)->selectRaw('
-                SUM(CASE WHEN status = "hadir" THEN 1 ELSE 0 END) as hadir,
-                SUM(CASE WHEN status = "sakit" THEN 1 ELSE 0 END) as sakit,
-                SUM(CASE WHEN status = "izin" THEN 1 ELSE 0 END) as izin,
-                SUM(CASE WHEN status = "alpha" THEN 1 ELSE 0 END) as alpha
-            ')->first();
+            $counts = (clone $query)->selectRaw("
+                SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END) as hadir,
+                SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) as sakit,
+                SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) as izin,
+                SUM(CASE WHEN status = 'alpha' THEN 1 ELSE 0 END) as alpha
+            ")->first();
 
             $rekapPresensi[$siswa->id] = [
                 'siswa' => $siswa,
@@ -653,11 +653,11 @@ class PresensiController extends Controller
             $query->whereMonth('tanggal', $bulan)->whereYear('tanggal', $tahun);
         }
 
-        $dates = $query->selectRaw('DATE(tanggal) as tanggal, COUNT(*) as total_siswa,
-                SUM(CASE WHEN status = "hadir" THEN 1 ELSE 0 END) as hadir,
-                SUM(CASE WHEN status = "sakit" THEN 1 ELSE 0 END) as sakit,
-                SUM(CASE WHEN status = "izin" THEN 1 ELSE 0 END) as izin,
-                SUM(CASE WHEN status = "alpha" THEN 1 ELSE 0 END) as alpha')
+        $dates = $query->selectRaw("DATE(tanggal) as tanggal, COUNT(*) as total_siswa,
+                SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END) as hadir,
+                SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) as sakit,
+                SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) as izin,
+                SUM(CASE WHEN status = 'alpha' THEN 1 ELSE 0 END) as alpha")
             ->groupByRaw('DATE(tanggal)')
             ->orderBy('tanggal', 'desc')
             ->get();

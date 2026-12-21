@@ -42,14 +42,41 @@ const postJson = (url, csrf, body, extra = {}) => fetch(url, {
     ...extra,
 });
 
+const autosaveTimers = new Map();
+const pendingAutosaves = new Map();
+
 const autosave = (url, csrf, body) => {
-    if (!url) return;
-    postJson(url, csrf, body)
+    if (!url) return Promise.resolve();
+    return postJson(url, csrf, body)
         .then((response) => response.json())
         .then((data) => {
             if (!data.success) console.error('Autosave failed:', data.message);
         })
         .catch((error) => console.error('Autosave error:', error));
+};
+
+const autosaveDebounced = (url, csrf, body, delay = 600) => {
+    if (!url || !body?.soal_id) return;
+    const key = String(body.soal_id);
+    if (autosaveTimers.has(key)) window.clearTimeout(autosaveTimers.get(key));
+    pendingAutosaves.set(key, { url, csrf, body });
+    autosaveTimers.set(key, window.setTimeout(() => {
+        autosaveTimers.delete(key);
+        const item = pendingAutosaves.get(key);
+        pendingAutosaves.delete(key);
+        if (item) autosave(item.url, item.csrf, item.body);
+    }, delay));
+};
+
+const flushPendingAutosaves = () => {
+    const tasks = [];
+    autosaveTimers.forEach((timerId) => window.clearTimeout(timerId));
+    autosaveTimers.clear();
+    pendingAutosaves.forEach((item) => {
+        tasks.push(postJson(item.url, item.csrf, item.body, { keepalive: true }).catch(() => {}));
+    });
+    pendingAutosaves.clear();
+    return Promise.all(tasks);
 };
 
 // Nilai jawaban gabungan untuk PG kompleks & benar/salah (disalin ke input hidden bernama jawaban[id]).
@@ -165,14 +192,16 @@ export function registerLmsExam(Alpine) {
             try { tersimpan = JSON.parse(localStorage.getItem(this.storageKey) || 'null'); } catch (e) { tersimpan = null; }
             this.doubts = Array.isArray(tersimpan) ? tersimpan : new Array(this.total).fill(false);
             this.visited = new Array(this.total).fill(false);
+            this.dirtyIndices = new Set();
             if (this.total > 0) this.visited[0] = true;
 
             this.tick();
             if (!this.unlimited) this.timerInterval = window.setInterval(() => this.tick(), 1000);
 
             this.monitor('question_opened', { source: 'initial_load' });
-            this.monitor('heartbeat');
-            this.heartbeat = window.setInterval(() => this.monitor('heartbeat'), 5000);
+            this.heartbeat = window.setInterval(() => {
+                if (!document.hidden) this.monitor('heartbeat');
+            }, 15000);
 
             this.listeners = [
                 [document, 'fullscreenchange', () => { if (!document.fullscreenElement && !this.submitting) this.lostFocus('exited_fullscreen'); }],
@@ -210,20 +239,24 @@ export function registerLmsExam(Alpine) {
             if (index < 0 || index >= this.total) return;
             this.current = index;
             this.visited[index] = true;
+            this.dirtyIndices.add(index);
             this.monitor('question_opened', { source });
         },
         prev() { if (this.current > 0) this.go(this.current - 1, 'prev_button'); },
         next() { if (this.current < this.total - 1) this.go(this.current + 1, 'next_button'); },
 
-        setAnswer(index, soalId, value) {
+        setAnswer(index, soalId, value, shouldDebounce = false) {
             const teks = value === null || value === undefined ? '' : String(value).trim();
             this.answers[index] = teks !== '' && teks !== '-';
+            this.dirtyIndices.add(index);
             if (soalId) {
-                autosave(this.autosaveUrl, this.csrf, {
+                const payload = {
                     soal_id: soalId,
                     nomor_soal: this.meta[index]?.nomor_soal ?? null,
                     jawaban: value,
-                });
+                };
+                if (shouldDebounce) autosaveDebounced(this.autosaveUrl, this.csrf, payload);
+                else autosave(this.autosaveUrl, this.csrf, payload);
             }
         },
         answerKompleks(index, soalId) {
@@ -241,6 +274,7 @@ export function registerLmsExam(Alpine) {
 
         toggleDoubt(checked) {
             this.doubts[this.current] = checked;
+            this.dirtyIndices.add(this.current);
             try { localStorage.setItem(this.storageKey, JSON.stringify(this.doubts)); } catch (e) { /* storage diblokir */ }
             this.monitor('doubt_updated', { is_doubt: this.doubts[this.current] });
         },
@@ -299,7 +333,9 @@ export function registerLmsExam(Alpine) {
 
         submit() {
             this.submitting = true;
-            this.$refs.examForm?.submit();
+            flushPendingAutosaves().finally(() => {
+                this.$refs.examForm?.submit();
+            });
         },
 
         tick() {
@@ -326,13 +362,22 @@ export function registerLmsExam(Alpine) {
                 metadata,
             };
             if (['heartbeat', 'question_opened', 'doubt_updated'].includes(eventType)) {
-                payload.statuses = this.meta.map((m, i) => ({
-                    soal_id: m.soal_id,
-                    nomor_soal: m.nomor_soal,
-                    is_visited: this.visited[i] || i === this.current,
-                    is_answered: !!this.answers[i],
-                    is_doubt: !!this.doubts[i],
-                }));
+                const sendFull = metadata?.source === 'initial_load';
+                const indices = sendFull
+                    ? this.meta.map((_, i) => i)
+                    : [...this.dirtyIndices];
+                if (indices.length > 0) {
+                    payload.statuses = indices
+                        .filter((i) => this.meta[i])
+                        .map((i) => ({
+                            soal_id: this.meta[i].soal_id,
+                            nomor_soal: this.meta[i].nomor_soal,
+                            is_visited: this.visited[i] || i === this.current,
+                            is_answered: !!this.answers[i],
+                            is_doubt: !!this.doubts[i],
+                        }));
+                    if (!sendFull) this.dirtyIndices.clear();
+                }
             }
             postJson(this.monitoringUrl, this.csrf, payload, { keepalive: ['focus_lost', 'focus_returned'].includes(eventType) })
                 .catch((error) => console.error('Monitoring error:', error));
@@ -373,7 +418,11 @@ export function registerLmsExam(Alpine) {
         },
         destroy() { window.clearInterval(this.timerInterval); },
 
-        save(soalId, value) { autosave(this.autosaveUrl, this.csrf, { soal_id: soalId, jawaban: value }); },
+        save(soalId, value, shouldDebounce = false) {
+            const payload = { soal_id: soalId, jawaban: value };
+            if (shouldDebounce) autosaveDebounced(this.autosaveUrl, this.csrf, payload);
+            else autosave(this.autosaveUrl, this.csrf, payload);
+        },
         answerKompleks(soalId) {
             const value = nilaiKompleks(this.root, soalId);
             const hidden = this.root.querySelector(`#kompleks-hidden-${soalId}`);

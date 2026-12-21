@@ -146,7 +146,7 @@
 
                                     @else
                                         <textarea name="jawaban[{{ $soal->id }}]" rows="4" placeholder="Tulis jawaban Anda disini..." data-autosave-answer data-soal-id="{{ $soal->id }}"
-                                            x-on:input="save({{ $soal->id }}, $el.value)"
+                                            x-on:input="save({{ $soal->id }}, $el.value, true)"
                                             class="block w-full rounded-[6px] border border-[#dee2e6] bg-white px-3 py-1.5 text-base leading-6 text-[#212529] placeholder:text-[rgba(33,37,41,0.75)] focus:border-[#86b7fe] focus:outline-none focus:ring-4 focus:ring-[rgba(13,110,253,0.25)]">{{ $existingAnswers[$soal->id] ?? '' }}</textarea>
                                     @endif
                                 </div>

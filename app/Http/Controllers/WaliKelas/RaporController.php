@@ -268,11 +268,11 @@ class RaporController extends Controller
                 $presensi = Presensi::where('siswa_id', $siswa->id)
                     ->where('kelas_id', $kelas->id)
                     ->whereBetween('tanggal', [$period['start'], $period['end']])
-                    ->selectRaw('
-                        SUM(CASE WHEN status = "sakit" THEN 1 ELSE 0 END) as total_sakit,
-                        SUM(CASE WHEN status = "izin" THEN 1 ELSE 0 END) as total_izin,
-                        SUM(CASE WHEN status = "alpha" THEN 1 ELSE 0 END) as total_alpha
-                    ')
+                    ->selectRaw("
+                        SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) as total_sakit,
+                        SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) as total_izin,
+                        SUM(CASE WHEN status = 'alpha' THEN 1 ELSE 0 END) as total_alpha
+                    ")
                     ->first();
 
                 $jumlahSakit = $presensi->total_sakit ?? 0;
