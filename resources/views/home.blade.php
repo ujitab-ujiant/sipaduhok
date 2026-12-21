@@ -338,7 +338,7 @@
             <div class="relative flex h-[320px] items-center justify-center overflow-hidden [perspective:1000px] sm:h-[352px] md:h-[520px]"
                  x-on:mouseenter="jeda()" x-on:mouseleave="mulai()" x-on:touchstart.passive="sentuhMulai($event)" x-on:touchend.passive="sentuhSelesai($event)">
                 <!-- Navigation Left -->
-                <button type="button" x-on:click="geser(-1)" aria-label="Berita sebelumnya" class="absolute left-3 sm:left-6 md:left-8 z-20 w-9 h-9 sm:w-12 sm:h-12 bg-white/95 backdrop-blur rounded-full flex items-center justify-center shadow-xl hover:bg-primary hover:text-white transition-all duration-300">
+                <button type="button" x-on:click="geser(-1)" aria-label="Berita sebelumnya" class="absolute left-3 sm:left-6 md:left-8 z-20 w-11 h-11 sm:w-12 sm:h-12 bg-white rounded-full flex items-center justify-center shadow-xl hover:bg-primary hover:text-white transition-[transform,background-color,color] duration-200 active:scale-95">
                     <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                     </svg>
@@ -347,7 +347,7 @@
                 <!-- Carousel Items -->
                 <div id="carouselTrack" class="relative w-full h-full">
                     @foreach($beritaList as $index => $berita)
-                    <div class="absolute top-1/2 -mt-[160px] h-[320px] w-[min(72vw,260px)] overflow-hidden rounded-[1.25rem] shadow-[0_25px_50px_rgba(0,0,0,0.2)] transition-all duration-[800ms] ease-[cubic-bezier(0.4,0,0.2,1)] sm:w-[240px] md:-mt-[190px] md:h-[380px] md:w-[280px] md:rounded-3xl" :class="posisi({{ $index }})">
+                    <div class="absolute left-1/2 top-1/2 -mt-[160px] h-[320px] w-[min(72vw,260px)] overflow-hidden rounded-[1.25rem] shadow-[0_25px_50px_rgba(0,0,0,0.2)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform sm:w-[240px] md:-mt-[190px] md:h-[380px] md:w-[280px] md:rounded-3xl" :class="posisi({{ $index }})">
                         <a href="{{ $berita->url_berita }}" target="_blank" class="block w-full h-full">
                             <img loading="lazy" decoding="async" src="{{ $berita->gambar_url }}" alt="{{ $berita->judul }}" class="w-full h-full object-cover">
                             <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/85 via-black/50 to-transparent">
@@ -360,7 +360,7 @@
                 </div>
 
                 <!-- Navigation Right -->
-                <button type="button" x-on:click="geser(1)" aria-label="Berita berikutnya" class="absolute right-3 sm:right-6 md:right-8 z-20 w-9 h-9 sm:w-12 sm:h-12 bg-white/95 backdrop-blur rounded-full flex items-center justify-center shadow-xl hover:bg-primary hover:text-white transition-all duration-300">
+                <button type="button" x-on:click="geser(1)" aria-label="Berita berikutnya" class="absolute right-3 sm:right-6 md:right-8 z-20 w-11 h-11 sm:w-12 sm:h-12 bg-white rounded-full flex items-center justify-center shadow-xl hover:bg-primary hover:text-white transition-[transform,background-color,color] duration-200 active:scale-95">
                     <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
                     </svg>

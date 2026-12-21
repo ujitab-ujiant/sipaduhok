@@ -39,14 +39,15 @@ Alpine.data('dropdownNav', () => ({
     sembunyi() { this.jeda = setTimeout(() => { this.buka = false; }, 250); },
 }));
 
-// Carousel 3D berita beranda. Kelas posisi ditulis utuh agar terdeteksi Tailwind.
+// Carousel 3D berita beranda (100% GPU translate3d agar mulus 60fps di mobile & desktop).
+// Semua slide bertumpu di left-1/2 sehingga perpindahan tidak memicu layout reflow.
 const POSISI = {
-    center: 'left-1/2 z-[5] opacity-100 [transform:translateX(-50%)_scale(1)] md:[transform:translateX(-50%)_scale(1.1)]',
-    'left-1': 'left-[18%] z-[3] opacity-70 [transform:translateX(-50%)_scale(0.85)_rotateY(8deg)] sm:left-[10%] sm:z-[4] sm:opacity-50 sm:[transform:translateX(-50%)_scale(0.72)_rotateY(20deg)] md:left-1/4 md:opacity-90 md:[transform:translateX(-50%)_scale(0.9)_rotateY(15deg)]',
-    'right-1': 'left-[82%] z-[3] opacity-70 [transform:translateX(-50%)_scale(0.85)_rotateY(-8deg)] sm:left-[90%] sm:z-[4] sm:opacity-50 sm:[transform:translateX(-50%)_scale(0.72)_rotateY(-20deg)] md:left-3/4 md:opacity-90 md:[transform:translateX(-50%)_scale(0.9)_rotateY(-15deg)]',
-    'left-2': 'left-[5%] z-[3] pointer-events-none opacity-0 [transform:translateX(-50%)_scale(0.75)_rotateY(25deg)] md:pointer-events-auto md:opacity-60',
-    'right-2': 'left-[95%] z-[3] pointer-events-none opacity-0 [transform:translateX(-50%)_scale(0.75)_rotateY(-25deg)] md:pointer-events-auto md:opacity-60',
-    tersembunyi: 'pointer-events-none opacity-0',
+    center: 'z-[5] opacity-100 [transform:translate3d(-50%,0,0)_scale(1)] md:[transform:translate3d(-50%,0,0)_scale(1.1)]',
+    'left-1': 'z-[3] opacity-70 [transform:translate3d(calc(-50%_-_115px),0,0)_scale(0.85)_rotateY(8deg)] sm:z-[4] sm:opacity-55 sm:[transform:translate3d(calc(-50%_-_185px),0,0)_scale(0.76)_rotateY(18deg)] md:opacity-90 md:[transform:translate3d(calc(-50%_-_240px),0,0)_scale(0.9)_rotateY(15deg)]',
+    'right-1': 'z-[3] opacity-70 [transform:translate3d(calc(-50%_+_115px),0,0)_scale(0.85)_rotateY(-8deg)] sm:z-[4] sm:opacity-55 sm:[transform:translate3d(calc(-50%_+_185px),0,0)_scale(0.76)_rotateY(-18deg)] md:opacity-90 md:[transform:translate3d(calc(-50%_+_240px),0,0)_scale(0.9)_rotateY(-15deg)]',
+    'left-2': 'z-[2] pointer-events-none opacity-0 [transform:translate3d(calc(-50%_-_260px),0,0)_scale(0.72)_rotateY(22deg)] md:pointer-events-auto md:opacity-60 md:[transform:translate3d(calc(-50%_-_430px),0,0)_scale(0.75)_rotateY(25deg)]',
+    'right-2': 'z-[2] pointer-events-none opacity-0 [transform:translate3d(calc(-50%_+_260px),0,0)_scale(0.72)_rotateY(-22deg)] md:pointer-events-auto md:opacity-60 md:[transform:translate3d(calc(-50%_+_430px),0,0)_scale(0.75)_rotateY(-25deg)]',
+    tersembunyi: 'pointer-events-none opacity-0 [transform:translate3d(-50%,0,0)_scale(0.7)]',
 };
 
 Alpine.data('carouselBerita', (berita = []) => ({
