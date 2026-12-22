@@ -70,3 +70,11 @@ groq_models.json
 
 # PHPUnit CI report
 /phpunit-report.xml
+
+# AI assistant rules & skills (local only)
+/.agents/
+
+# Automated test suites & configs (local only, not pushed to production repo)
+/tests/
+/phpunit.xml
+/services/cbt-engine/**/*_test.go
