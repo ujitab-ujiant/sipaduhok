@@ -14,8 +14,12 @@
     }
 
     /* Watermark overlay */
+    @php
+        $watermarkText = preg_replace('/[\r\n\t]+/', ' ', (auth()->user()->name ?? '') . ' - ' . now()->format('d/m/Y H:i'));
+        $watermarkCss = str_replace(['\\', "'", '"', '</'], ['\\\\', "\\'", '\\"', '<\\/'], $watermarkText);
+    @endphp
     .protected-content::after {
-        content: '{{ auth()->user()->name }} - {{ now()->format("d/m/Y H:i") }}';
+        content: '{!! $watermarkCss !!}';
         position: fixed;
         top: 50%;
         left: 50%;

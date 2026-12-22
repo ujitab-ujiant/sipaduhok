@@ -67,14 +67,27 @@ function handleHistoryBack(event) {
             fitToScreen();
         };
 
-        window.addEventListener('load', fitToScreen);
-        window.addEventListener('resize', function() {
-            if (!manualZoom) fitToScreen();
-        });
-        if (window.visualViewport) {
-            window.visualViewport.addEventListener('resize', function() {
+        var lastViewportWidth = getViewportWidth();
+        var resizeTimer = null;
+
+        function handleViewportResize() {
+            if (manualZoom) return;
+            var newWidth = getViewportWidth();
+            if (Math.abs(newWidth - lastViewportWidth) < 2) return;
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(function() {
+                lastViewportWidth = getViewportWidth();
                 if (!manualZoom) fitToScreen();
-            });
+            }, 150);
+        }
+
+        window.addEventListener('load', function() {
+            lastViewportWidth = getViewportWidth();
+            fitToScreen();
+        });
+        window.addEventListener('resize', handleViewportResize);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', handleViewportResize);
         }
 
         window.addEventListener('beforeprint', function() {

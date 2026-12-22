@@ -53,13 +53,18 @@ class LoginRequest extends FormRequest
         $verified = false;
 
         if (! empty($token)) {
-            $response = Http::asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
-                'secret' => $secret,
-                'response' => $token,
-                'remoteip' => $this->ip(),
-            ]);
+            try {
+                $response = Http::asForm()->timeout(5)->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                    'secret' => $secret,
+                    'response' => $token,
+                    'remoteip' => $this->ip(),
+                ]);
 
-            $verified = (bool) ($response->json('success') ?? false);
+                $verified = (bool) ($response->json('success') ?? false);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Turnstile verification unreachable: ' . $e->getMessage());
+                $verified = false;
+            }
         }
 
         if (! $verified) {
@@ -91,7 +96,7 @@ class LoginRequest extends FormRequest
         ];
 
         if (! Auth::attempt($credentials, $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->throttleKey(), 300);
 
             throw ValidationException::withMessages([
                 'login' => 'Username atau password salah.',

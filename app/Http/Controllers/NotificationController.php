@@ -108,6 +108,8 @@ class NotificationController extends Controller
                 return response()->json(['success' => false, 'message' => 'Aksi tidak dikenal']);
         }
 
+        \Illuminate\Support\Facades\Cache::forget('notif:unread:'.Auth::id());
+
         if ($request->wantsJson()) {
             return response()->json(['success' => true, 'message' => $message]);
         }

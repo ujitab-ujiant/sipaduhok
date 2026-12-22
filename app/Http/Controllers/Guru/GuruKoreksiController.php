@@ -188,7 +188,10 @@ class GuruKoreksiController extends Controller
             $jawabanTeks = trim((string) $submission->jawaban_text);
             $jawabanImages = [];
             if ($submission->file_jawaban) {
-                [$gambarJawaban, $teksJawaban, $pesanGagal] = $this->siapkanBerkasUntukAi(storage_path('app/public/' . $submission->file_jawaban), $tempFiles, true);
+                $localJawabanPath = \Illuminate\Support\Facades\Storage::disk('local')->path($submission->file_jawaban);
+                $publicJawabanPath = \Illuminate\Support\Facades\Storage::disk('public')->path($submission->file_jawaban);
+                $resolvedJawabanPath = is_file($localJawabanPath) ? $localJawabanPath : $publicJawabanPath;
+                [$gambarJawaban, $teksJawaban, $pesanGagal] = $this->siapkanBerkasUntukAi($resolvedJawabanPath, $tempFiles, true);
                 $jawabanImages = $gambarJawaban;
                 if ($teksJawaban !== '') {
                     $jawabanTeks = trim($jawabanTeks . "\n\nIsi berkas jawaban:\n" . $teksJawaban);
@@ -251,7 +254,7 @@ class GuruKoreksiController extends Controller
                 mkdir(storage_path('app/temp'), 0755, true);
             }
             $imagePath = storage_path('app/temp/' . uniqid('pdf_') . '.jpg');
-            (new PdfToImage($path))->setPage(1)->setResolution(150)->saveImage($imagePath);
+            (new PdfToImage($path))->selectPage(1)->resolution(150)->save($imagePath);
             $tempFiles[] = $imagePath;
 
             return [[$imagePath], '', null];

@@ -11,6 +11,7 @@ use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\SkipsOnError;
 use Maatwebsite\Excel\Concerns\SkipsOnFailure;
 use Maatwebsite\Excel\Validators\Failure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -39,7 +40,7 @@ class NilaiSiswaImport implements
         $this->guruId = $guruId;
     }
 
-    public function model(array $row)
+    public function model(array $row): Model|array|null
     {
         // Find siswa by NIS/NISN
         $nisNisn = $row['nisnisn'] ?? null;
@@ -248,7 +249,7 @@ class NilaiSiswaImport implements
     /**
      * Called when an error occurs during import
      */
-    public function onError(\Throwable $error)
+    public function onError(\Throwable $error): void
     {
         $this->errors[] = $error->getMessage();
         Log::error('Import Nilai Error: ' . $error->getMessage());
@@ -257,7 +258,7 @@ class NilaiSiswaImport implements
     /**
      * Called when validation fails
      */
-    public function onFailure(Failure ...$failures)
+    public function onFailure(Failure ...$failures): void
     {
         foreach ($failures as $failure) {
             $this->failures[] = [

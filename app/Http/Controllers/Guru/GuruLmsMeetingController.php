@@ -67,7 +67,7 @@ class GuruLmsMeetingController extends Controller
         $validated = $request->validate([
             'judul' => 'required|string|max:255',
             'platform' => 'required|in:zoom,google_meet,lainnya',
-            'link_meeting' => 'required|string',
+            'link_meeting' => ['required', 'url:http,https', 'max:2048'],
             'waktu_mulai' => 'required|date',
             'waktu_selesai' => 'nullable|date|after:waktu_mulai',
             'deskripsi' => 'nullable|string',
@@ -159,7 +159,7 @@ class GuruLmsMeetingController extends Controller
         $validated = $request->validate([
             'judul' => 'required|string|max:255',
             'platform' => 'required|in:zoom,google_meet,lainnya',
-            'link_meeting' => 'required|string',
+            'link_meeting' => ['required', 'url:http,https', 'max:2048'],
             'waktu_mulai' => 'required|date',
             'waktu_selesai' => 'nullable|date|after:waktu_mulai',
             'deskripsi' => 'nullable|string',

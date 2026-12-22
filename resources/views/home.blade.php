@@ -21,7 +21,7 @@
         $newsHeaderSection = $page->getSection('news_header');
         $newsHeader = $newsHeaderSection->content ?? [];
 
-        $galeriPage = \App\Models\LandingPage::where('slug', 'galeri')->with('sections')->first();
+        $galeriPage = $galeriPage ?? null;
         $gallerySection = $galeriPage ? $galeriPage->getSection('gallery_items') : null;
         $galleryContent = $gallerySection->content ?? [];
         $galleryHeader = ['badge' => 'Galeri Kami', 'title' => 'Galeri', 'description' => 'Berisi Kegiatan Siswa Dan Siswi']; // Fallback header
@@ -30,7 +30,7 @@
         $allGalleryItems = $galleryContent['items'] ?? [];
         $galleryItems = array_slice(array_reverse($allGalleryItems), 0, 6);
 
-        $kontakPage = \App\Models\LandingPage::where('slug', 'kontak')->with('sections')->first();
+        $kontakPage = $kontakPage ?? null;
         $contactSection = $kontakPage ? $kontakPage->getSection('locations') : null;
         $contactContent = $contactSection->content ?? [];
         $contactHeader = ['badge' => 'Lokasi Kami', 'title' => 'Kunjungi Cabang Terdekat', 'description' => 'PKBM House Of Knowledge hadir di lokasi strategis untuk memudahkan akses pendidikan bagi putra-putri Anda.']; // Fallback header
@@ -39,7 +39,7 @@
         $ctaSection = $page->getSection('cta_section');
         $ctaContent = $ctaSection->content ?? [];
     @endphp
-    <section class="relative min-h-screen flex items-center overflow-hidden">
+    <section class="relative min-h-[100dvh] flex items-center overflow-hidden">
         <img src="{{ asset($heroContent['background_image'] ?? 'img/hero-bg.jpg') }}" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover object-center">
         <div class="absolute inset-0 bg-[linear-gradient(135deg,rgba(22,95,172,0.9)_0%,rgba(40,127,59,0.8)_100%)]"></div>
 
@@ -82,7 +82,7 @@
                 <!-- Right Content - Decorative Image -->
                 <div class="hidden lg:block">
                     <div class="relative p-5 before:absolute before:-right-[30px] before:-top-[30px] before:-z-[1] before:h-full before:w-full before:rotate-6 before:rounded-2xl before:border-4 before:border-white/30 before:transition-transform before:duration-500 before:content-[''] after:absolute after:-bottom-[30px] after:-left-[30px] after:-z-[2] after:h-[70%] after:w-[70%] after:-rotate-6 after:rounded-2xl after:bg-[linear-gradient(135deg,#287f3b_0%,#165fac_100%)] after:opacity-40 after:transition-transform after:duration-500 after:content-[''] hover:before:rotate-3 hover:after:-rotate-3">
-                        <img loading="lazy" decoding="async" src="{{ asset($heroContent['image'] ?? 'img/hero-img.jpg') }}" alt="PKBM House of Knowledge" class="rounded-2xl shadow-2xl w-full h-[400px] object-cover transform rotate-6 hover:rotate-3 transition-transform duration-500">
+                        <img decoding="async" fetchpriority="high" src="{{ asset($heroContent['image'] ?? 'img/hero-img.jpg') }}" alt="PKBM House of Knowledge" class="rounded-2xl shadow-2xl w-full h-[400px] object-cover transform rotate-6 hover:rotate-3 transition-transform duration-500">
 
                         <!-- Floating Badge 1 -->
                         <div class="absolute -bottom-6 -left-6 bg-white rounded-2xl p-4 shadow-xl transform -rotate-6 hover:rotate-0 transition-transform duration-300">
@@ -125,7 +125,7 @@
     <!-- ==================== STATS SECTION ==================== -->
     <section id="stats" class="relative -mt-16 z-20 pb-12">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="bg-white/95 backdrop-blur-lg rounded-3xl shadow-2xl p-8 grid grid-cols-2 md:grid-cols-4 gap-8">
+            <div class="bg-white rounded-3xl shadow-2xl p-8 grid grid-cols-2 md:grid-cols-4 gap-8">
                 {{-- Logic moved to top php block --}}
 
                 @foreach($statsItems as $index => $stat)
@@ -338,7 +338,7 @@
             <div class="relative flex h-[320px] items-center justify-center overflow-hidden [perspective:1000px] sm:h-[352px] md:h-[520px]"
                  x-on:mouseenter="jeda()" x-on:mouseleave="mulai()" x-on:touchstart.passive="sentuhMulai($event)" x-on:touchend.passive="sentuhSelesai($event)">
                 <!-- Navigation Left -->
-                <button type="button" x-on:click="geser(-1)" aria-label="Berita sebelumnya" class="absolute left-3 sm:left-6 md:left-8 z-20 w-9 h-9 sm:w-12 sm:h-12 bg-white/95 backdrop-blur rounded-full flex items-center justify-center shadow-xl hover:bg-primary hover:text-white transition-all duration-300">
+                <button type="button" x-on:click="geser(-1)" aria-label="Berita sebelumnya" class="absolute left-3 sm:left-6 md:left-8 z-20 w-11 h-11 sm:w-12 sm:h-12 bg-white rounded-full flex items-center justify-center shadow-xl hover:bg-primary hover:text-white transition-[transform,background-color,color] duration-200 active:scale-95">
                     <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                     </svg>
@@ -347,7 +347,7 @@
                 <!-- Carousel Items -->
                 <div id="carouselTrack" class="relative w-full h-full">
                     @foreach($beritaList as $index => $berita)
-                    <div class="absolute top-1/2 -mt-[160px] h-[320px] w-[min(72vw,260px)] overflow-hidden rounded-[1.25rem] shadow-[0_25px_50px_rgba(0,0,0,0.2)] transition-all duration-[800ms] ease-[cubic-bezier(0.4,0,0.2,1)] sm:w-[240px] md:-mt-[190px] md:h-[380px] md:w-[280px] md:rounded-3xl" :class="posisi({{ $index }})">
+                    <div class="absolute left-1/2 top-1/2 -mt-[160px] h-[320px] w-[min(72vw,260px)] overflow-hidden rounded-[1.25rem] shadow-[0_25px_50px_rgba(0,0,0,0.2)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform sm:w-[240px] md:-mt-[190px] md:h-[380px] md:w-[280px] md:rounded-3xl" :class="posisi({{ $index }})">
                         <a href="{{ $berita->url_berita }}" target="_blank" class="block w-full h-full">
                             <img loading="lazy" decoding="async" src="{{ $berita->gambar_url }}" alt="{{ $berita->judul }}" class="w-full h-full object-cover">
                             <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/85 via-black/50 to-transparent">
@@ -360,7 +360,7 @@
                 </div>
 
                 <!-- Navigation Right -->
-                <button type="button" x-on:click="geser(1)" aria-label="Berita berikutnya" class="absolute right-3 sm:right-6 md:right-8 z-20 w-9 h-9 sm:w-12 sm:h-12 bg-white/95 backdrop-blur rounded-full flex items-center justify-center shadow-xl hover:bg-primary hover:text-white transition-all duration-300">
+                <button type="button" x-on:click="geser(1)" aria-label="Berita berikutnya" class="absolute right-3 sm:right-6 md:right-8 z-20 w-11 h-11 sm:w-12 sm:h-12 bg-white rounded-full flex items-center justify-center shadow-xl hover:bg-primary hover:text-white transition-[transform,background-color,color] duration-200 active:scale-95">
                     <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
                     </svg>

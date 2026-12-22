@@ -32,6 +32,21 @@ class TahunAjaran extends Model
         'is_active' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => \Illuminate\Support\Facades\Cache::forget('tahun_ajaran:active'));
+        static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('tahun_ajaran:active'));
+    }
+
+    public static function activeCached(): ?self
+    {
+        return \Illuminate\Support\Facades\Cache::remember(
+            'tahun_ajaran:active',
+            300,
+            fn () => static::where('is_active', true)->first()
+        );
+    }
+
     // Relationships
     public function kelas()
     {
@@ -59,7 +74,7 @@ class TahunAjaran extends Model
      */
     public static function getCurrentSemester(): string
     {
-        $tahunAjaran = static::where('is_active', true)->first();
+        $tahunAjaran = static::activeCached();
 
         if ($tahunAjaran && $tahunAjaran->tanggal_mulai_genap) {
             // Use configured semester dates

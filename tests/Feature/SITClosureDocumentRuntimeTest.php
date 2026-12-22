@@ -64,7 +64,11 @@ class SITClosureDocumentRuntimeTest extends TestCase
         file_put_contents($path, $binary);
 
         try {
-            $text = \Spatie\PdfToText\Pdf::getText($path, 'C:\\laragon\\bin\\git\\mingw64\\bin\\pdftotext.exe');
+            $bin = env('PDFTOTEXT_BIN_PATH')
+                ?: (PHP_OS_FAMILY === 'Windows' && file_exists('C:\\laragon\\bin\\git\\mingw64\\bin\\pdftotext.exe')
+                    ? 'C:\\laragon\\bin\\git\\mingw64\\bin\\pdftotext.exe'
+                    : null);
+            $text = \Spatie\PdfToText\Pdf::getText($path, $bin);
             $this->assertStringContainsString($marker, preg_replace('/\s+/', ' ', $text));
         } finally {
             @unlink($path);

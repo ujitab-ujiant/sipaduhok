@@ -1,3 +1,4 @@
 /* Standalone rapor documents intentionally omit Tailwind preflight to preserve
    the existing table metrics, print pagination, and watermark positioning. */
+@config "../../tailwind.rapor.config.js";
 @tailwind utilities;

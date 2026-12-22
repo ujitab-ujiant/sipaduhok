@@ -88,3 +88,17 @@
 [x-cloak] {
     display: none !important;
 }
+
+#admin-sidebar,
+#aiQuestionSidebar {
+    will-change: transform;
+    backface-visibility: hidden;
+}
+
+@media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+    select,
+    textarea {
+        font-size: 16px;
+    }
+}

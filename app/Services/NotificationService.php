@@ -790,7 +790,11 @@ class NotificationService
      */
     public function getUnreadCount($userId)
     {
-        return Notification::where('user_id', $userId)->unread()->count();
+        return \Illuminate\Support\Facades\Cache::remember(
+            "notif:unread:{$userId}",
+            30,
+            fn () => Notification::where('user_id', $userId)->unread()->count()
+        );
     }
 
     /**
@@ -813,6 +817,7 @@ class NotificationService
         Notification::where('user_id', $userId)
             ->unread()
             ->update(['read_at' => now()]);
+        \Illuminate\Support\Facades\Cache::forget("notif:unread:{$userId}");
     }
 
     /**

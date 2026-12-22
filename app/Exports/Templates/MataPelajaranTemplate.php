@@ -42,7 +42,7 @@ class MataPelajaranTemplate implements FromArray, WithHeadings, WithStyles, With
     /**
      * Style the worksheet
      */
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         // Header styling
         $sheet->getStyle('A1:E1')->applyFromArray([

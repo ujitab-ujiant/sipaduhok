@@ -24,12 +24,10 @@ class Tampil
 
     public const SEMUA = 'semua';
 
-    /** Langkah per parameter yang dipakai pada request ini, dibaca komponen muat-lagi. */
-    private static array $langkah = [];
-
+    /** Langkah default per parameter; state per-request disimpan di request()->attributes (aman untuk Octane/FrankenPHP). */
     public static function jumlah(int $langkah = self::LANGKAH, string $param = 'tampil'): int
     {
-        self::$langkah[$param] = $langkah;
+        request()->attributes->set("tampil_langkah_{$param}", $langkah);
         $diminta = request()->query($param, (string) $langkah);
         if ($diminta === self::SEMUA) {
             return self::MAKS;
@@ -51,6 +49,6 @@ class Tampil
 
     public static function langkahUntuk(string $param = 'tampil'): int
     {
-        return self::$langkah[$param] ?? self::LANGKAH;
+        return (int) request()->attributes->get("tampil_langkah_{$param}", self::LANGKAH);
     }
 }

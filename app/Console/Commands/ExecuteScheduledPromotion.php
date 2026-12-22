@@ -50,9 +50,19 @@ class ExecuteScheduledPromotion extends Command
 
     private function executeSchedule(PromotionSchedule $schedule, PromotionService $promotionService)
     {
+        // Klaim atomik agar dua worker scheduler tidak pernah mengeksekusi jadwal promosi yang sama dua kali.
+        $claimed = PromotionSchedule::whereKey($schedule->id)
+            ->where('status', 'PENDING')
+            ->update(['status' => 'RUNNING']);
+
+        if ($claimed === 0) {
+            $this->comment("Skipping schedule ID: {$schedule->id} (already claimed by another worker).");
+
+            return;
+        }
+
+        $schedule->refresh();
         $this->info("Executing schedule ID: {$schedule->id} for TA: {$schedule->tahunAjaran->nama_tahun_ajaran}");
-        
-        $schedule->markAsRunning();
         
         $stats = [
             'processed' => 0,

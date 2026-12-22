@@ -440,7 +440,7 @@ class KnowledgeBaseLoader
     public function getForRole(string $role): string
     {
         $file = self::ROLE_FILE_MAP[$role] ?? 'landing-pages.md';
-        $path = base_path("docs/flow/{$file}");
+        $path = $this->resolveKnowledgeBasePath($file);
         $mtime = file_exists($path) ? filemtime($path) : 0;
         $cacheKey = "chatbot_kb_{$role}_{$mtime}";
 
@@ -457,7 +457,7 @@ class KnowledgeBaseLoader
 
     public function getLandingKnowledge(): string
     {
-        $path = base_path('docs/flow/landing-pages.md');
+        $path = $this->resolveKnowledgeBasePath('landing-pages.md');
         $mtime = file_exists($path) ? filemtime($path) : 0;
 
         return Cache::remember("chatbot_kb_landing_{$mtime}", 3600, function () use ($path) {
@@ -467,6 +467,16 @@ class KnowledgeBaseLoader
 
             return $this->trimToEssentials(file_get_contents($path));
         });
+    }
+
+    protected function resolveKnowledgeBasePath(string $file): string
+    {
+        $primary = resource_path("knowledge-base/{$file}");
+        if (file_exists($primary)) {
+            return $primary;
+        }
+
+        return base_path("docs/flow/{$file}");
     }
 
     /**

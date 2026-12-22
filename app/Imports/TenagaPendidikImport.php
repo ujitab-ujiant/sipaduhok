@@ -25,12 +25,14 @@ class TenagaPendidikImport implements ToCollection, WithHeadingRow
     public function __construct()
     {
         $this->cabangList = Cabang::pluck('id', 'nama_cabang')->toArray();
+        $disallowedRoles = ['admin', 'siswa', 'orang_tua'];
         $this->roleList = Role::pluck('id', 'name')
             ->mapWithKeys(fn ($id, $name) => [strtolower(trim((string) $name)) => $id])
+            ->reject(fn ($id, $name) => in_array($name, $disallowedRoles, true))
             ->toArray();
     }
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $rowNumber = 1;
 

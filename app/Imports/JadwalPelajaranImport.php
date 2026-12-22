@@ -65,7 +65,7 @@ class JadwalPelajaranImport implements ToCollection, WithHeadingRow
             ->toArray();
     }
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $rowNumber = 1; // Start after header
 

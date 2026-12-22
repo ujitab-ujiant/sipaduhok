@@ -25,7 +25,19 @@ class RaporDownloadTokenSecurityTest extends TestCase
 
         try {
             $rapor = Rapor::first();
-            $this->assertNotNull($rapor, 'Butuh satu rapor existing untuk verifikasi token read-only.');
+            if (! $rapor) {
+                $siswa = \App\Models\Siswa::whereNotNull('kelas_id')->first();
+                $ta = \App\Models\TahunAjaran::first();
+                $this->assertNotNull($siswa, 'Butuh data siswa hasil seeder.');
+                $this->assertNotNull($ta, 'Butuh data tahun ajaran hasil seeder.');
+                $rapor = Rapor::create([
+                    'siswa_id' => $siswa->id,
+                    'kelas_id' => $siswa->kelas_id,
+                    'tahun_ajaran_id' => $ta->id,
+                    'semester' => 'ganjil',
+                    'status' => 'draft',
+                ]);
+            }
 
             $suffix = substr(md5(uniqid('', true)), 0, 8);
             $pemilik = $this->makeUser('Pemilik Rapor '.$suffix, 'rapor.owner.'.$suffix.'@test.local');

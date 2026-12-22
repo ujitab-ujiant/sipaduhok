@@ -31,7 +31,7 @@ class TagihanTemplate implements FromArray, WithColumnWidths, WithHeadings, With
         return ['nis', 'nisn', 'nama_siswa', 'jenis_tagihan', 'jumlah', 'tanggal_jatuh_tempo'];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $sheet->getStyle('A1:F1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],

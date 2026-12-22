@@ -55,8 +55,8 @@
 
     <!-- ==================== CONTACT CARDS SECTION ==================== -->
     <section class="py-20 bg-cream relative overflow-hidden">
-        <div class="absolute top-20 right-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl"></div>
-        <div class="absolute bottom-20 left-10 w-72 h-72 bg-secondary/5 rounded-full blur-3xl"></div>
+        <div class="pointer-events-none hidden md:block absolute top-20 right-10 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(22,95,172,0.08)_0%,transparent_70%)]"></div>
+        <div class="pointer-events-none hidden md:block absolute bottom-20 left-10 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(40,127,59,0.08)_0%,transparent_70%)]"></div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
 
@@ -102,19 +102,19 @@
                             $config = $contactConfig[$item['type'] ?? 'whatsapp'] ?? $contactConfig['whatsapp'];
                         @endphp
                         <a href="{{ $item['link'] ?? '#' }}" target="_blank"
-                            class="group relative p-10 text-center transition-all duration-300 {{ $config['bg_hover'] }}">
+                            class="group relative p-10 text-center transition-[transform,background-color,color] duration-300 {{ $config['bg_hover'] }}">
                             <div
                                 class="absolute top-0 left-0 w-full h-1 {{ $config['bar_color'] }} transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300">
                             </div>
                             <div
-                                class="w-16 h-16 mx-auto mb-6 {{ $config['icon_bg'] }} {{ $config['icon_text'] }} rounded-2xl flex items-center justify-center {{ $config['icon_hover_bg'] }} group-hover:text-white group-hover:scale-110 transition-all duration-300">
+                                class="w-16 h-16 mx-auto mb-6 {{ $config['icon_bg'] }} {{ $config['icon_text'] }} rounded-2xl flex items-center justify-center {{ $config['icon_hover_bg'] }} group-hover:text-white group-hover:scale-110 transition-[transform,background-color,color] duration-300">
                                 <svg class="w-8 h-8" fill="currentColor" viewBox="{{ $config['svg_viewbox'] }}">
                                     {!! $config['icon_path'] !!}
                                 </svg>
                             </div>
                             <h3 class="text-lg font-bold text-gray-800 mb-2">{{ $item['title'] ?? 'Contact' }}</h3>
                             <div
-                                class="inline-flex items-center gap-2 {{ $config['text_color'] }} font-semibold group-hover:gap-3 transition-all mb-3 text-sm md:text-base">
+                                class="inline-flex items-center gap-2 {{ $config['text_color'] }} font-semibold transition-transform duration-300 group-hover:translate-x-1 mb-3 text-sm md:text-base">
                                 <span>{{ $item['value'] ?? '' }}</span>
                             </div>
                             <p class="text-gray-500 text-sm">{{ $item['note'] ?? '' }}</p>

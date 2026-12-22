@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $shellName) - SIPADUHOK</title>
-    <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('img/logo-nav.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,7 +27,7 @@
     <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col border-r border-slate-200 bg-white text-slate-700 shadow-xl shadow-slate-900/5 transition-transform duration-200 lg:translate-x-0 print:!hidden">
         <div class="relative flex h-20 shrink-0 items-center border-b border-slate-100 px-4">
             <a href="{{ $homeUrl }}" class="flex min-w-0 flex-1 items-center gap-2.5 pr-11 no-underline lg:pr-0">
-                <img src="{{ asset('img/logo.png') }}" alt="SIPADUHOK" class="h-12 w-12 shrink-0 object-contain">
+                <img src="{{ asset('img/logo-nav.png') }}" alt="SIPADUHOK" class="h-12 w-12 shrink-0 object-contain">
                 <span class="min-w-0 flex-1 text-center">
                     <span class="block text-[15px] font-extrabold leading-tight tracking-tight text-slate-900">{{ $shellName }}</span>
                     <span class="mt-0.5 block text-[10px] font-bold uppercase leading-snug tracking-[0.14em] text-indigo-500">{{ $shellSubtitle }}</span>
@@ -63,7 +63,7 @@
     </aside>
 
     <div class="flex min-h-screen flex-col lg:pl-72 print:!block print:!pl-0">
-        <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur print:!hidden">
+        <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white print:!hidden">
             <div class="flex h-20 w-full min-w-0 items-center gap-3 px-4 sm:px-6 lg:px-8">
                 <button type="button" data-sidebar-open class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 lg:hidden" aria-label="Buka menu">
                     <i class="fa-solid fa-bars"></i>

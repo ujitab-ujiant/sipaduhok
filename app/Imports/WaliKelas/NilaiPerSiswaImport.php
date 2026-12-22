@@ -11,6 +11,7 @@ use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\SkipsOnError;
 use Maatwebsite\Excel\Concerns\SkipsOnFailure;
 use Maatwebsite\Excel\Validators\Failure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -49,7 +50,7 @@ class NilaiPerSiswaImport implements
         $this->mapelMap = $mapelCollection->keyBy(fn($m) => strtolower(trim($m->kode_mapel)));
     }
 
-    public function model(array $row)
+    public function model(array $row): Model|array|null
     {
         // Identify subject by kode_mapel (column heading "kode_mapel")
         $kodeMapel = strtolower(trim($row['kode_mapel'] ?? ''));

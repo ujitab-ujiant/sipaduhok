@@ -160,6 +160,10 @@ class GuruNilaiController extends Controller
         $this->verifyAccess($tenagaPendidik->id, $kelasId, $mapelId);
 
         $nilaiData = $request->input('nilai', []);
+        if (! is_array($nilaiData)) {
+            $nilaiData = [];
+        }
+
         $updatedCount = 0;
         $skipPrimaryCount = 0;
         $berubahSetelahRevisiWali = new EloquentCollection;
@@ -171,7 +175,29 @@ class GuruNilaiController extends Controller
             $allowedFields[] = "uh_$i";
         }
 
+        // Validasi rentang nilai 0-100 setelah normalisasi koma -> titik
+        $normalizedNilai = [];
         foreach ($nilaiData as $nilaiId => $data) {
+            if (! is_array($data)) {
+                continue;
+            }
+            foreach ($allowedFields as $field) {
+                if (array_key_exists($field, $data)) {
+                    $raw = trim(str_replace(',', '.', (string) $data[$field]));
+                    $normalizedNilai[$nilaiId][$field] = $raw !== '' ? $raw : null;
+                }
+            }
+        }
+
+        if (! empty($normalizedNilai)) {
+            \Illuminate\Support\Facades\Validator::make(
+                ['nilai' => $normalizedNilai],
+                ['nilai.*.*' => 'nullable|numeric|min:0|max:100'],
+                ['nilai.*.*.between' => 'Nilai harus berada di rentang 0 sampai 100.', 'nilai.*.*.min' => 'Nilai tidak boleh kurang dari 0.', 'nilai.*.*.max' => 'Nilai tidak boleh lebih dari 100.', 'nilai.*.*.numeric' => 'Nilai harus berupa angka.']
+            )->validate();
+        }
+
+        foreach ($normalizedNilai as $nilaiId => $data) {
             // IDOR guard: hanya nilai di kelas+mapel yang diverifikasi yang boleh diubah.
             $nilai = Nilai::where('id', $nilaiId)
                 ->where('kelas_id', $kelasId)
@@ -182,9 +208,7 @@ class GuruNilaiController extends Controller
             $newValues = [];
             foreach ($allowedFields as $field) {
                 if (array_key_exists($field, $data)) {
-                    // ATURAN DESIMAL: terima koma, simpan sebagai titik (cegah 9,8 -> 9.0).
-                    $raw = str_replace(',', '.', (string) $data[$field]);
-                    $newValues[$field] = $raw !== '' ? floatval($raw) : null;
+                    $newValues[$field] = $data[$field] !== null ? (float) $data[$field] : null;
                 }
             }
             if (empty($newValues)) continue;

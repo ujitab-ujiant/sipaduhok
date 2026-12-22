@@ -24,7 +24,7 @@ class OrangTuaTemplate implements FromArray, WithHeadings, WithStyles, WithColum
         return ['nama', 'username', 'email', 'telepon', 'nis_anak', 'hubungan'];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $sheet->getStyle('A1:F1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],

@@ -63,7 +63,7 @@ class ValidasiAksesService
      * - status rapor = 'diterbitkan' DAN tanggal_rilis <= today
      * - DAN (siswa lunas ATAU validasi_rapor_bendahara = true)
      */
-    public function cekAksesRapor(Siswa $siswa, string $periode = null): bool
+    public function cekAksesRapor(Siswa $siswa, ?string $periode = null): bool
     {
         // Validasi ketua harus sudah
         if (!$siswa->validasi_rapor_ketua) {
@@ -122,7 +122,7 @@ class ValidasiAksesService
     /**
      * Cek apakah ada dispensasi yang disetujui untuk siswa.
      */
-    public function cekDispensasiDisetujui(Siswa $siswa, string $tipe, string $periode = null): bool
+    public function cekDispensasiDisetujui(Siswa $siswa, string $tipe, ?string $periode = null): bool
     {
         $query = PengajuanRaporKetua::where('siswa_id', $siswa->id)
             ->where('tipe', $tipe)

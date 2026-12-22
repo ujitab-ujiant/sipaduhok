@@ -343,8 +343,8 @@
                                 @if($infoPembayaran->isPaywuzEnabled() && count($paymentMethods) > 0)
                                     <label class="relative cursor-pointer">
                                         <input type="radio" name="metode_pembayaran" value="paywuz" x-model="selectedMethod" class="peer sr-only" required>
-                                        <div class="flex flex-col items-center justify-center rounded-lg border-2 border-slate-200 bg-white p-4 text-center transition peer-checked:border-brand-500 peer-checked:bg-brand-50 peer-checked:ring-2 peer-checked:ring-brand-500/20 hover:border-slate-300">
-                                            <i class="fa-solid fa-credit-card mb-2 text-2xl text-slate-400 peer-checked:text-brand-600"></i>
+                                        <div class="flex flex-col items-center justify-center rounded-lg border-2 border-slate-200 bg-white p-4 text-center transition-colors peer-checked:border-brand-500 peer-checked:bg-brand-50 peer-checked:ring-2 peer-checked:ring-brand-500/20 peer-checked:[&_i]:text-brand-600 hover:border-slate-300">
+                                            <i class="fa-solid fa-credit-card mb-2 text-2xl text-slate-400"></i>
                                             <span class="text-xs font-bold text-slate-700">Kanal Pembayaran</span>
                                         </div>
                                     </label>
@@ -353,7 +353,7 @@
                                 @if($infoPembayaran->isDirectTransferEnabled())
                                     <label class="relative cursor-pointer">
                                         <input type="radio" name="metode_pembayaran" value="transfer" x-model="selectedMethod" class="peer sr-only" required>
-                                        <div class="flex flex-col items-center justify-center rounded-lg border-2 border-slate-200 bg-white p-4 text-center transition peer-checked:border-cyan-500 peer-checked:bg-cyan-50 peer-checked:ring-2 peer-checked:ring-cyan-500/20 hover:border-slate-300">
+                                        <div class="flex flex-col items-center justify-center rounded-lg border-2 border-slate-200 bg-white p-4 text-center transition-colors peer-checked:border-cyan-500 peer-checked:bg-cyan-50 peer-checked:ring-2 peer-checked:ring-cyan-500/20 peer-checked:[&_i]:text-cyan-600 hover:border-slate-300">
                                             <i class="fa-solid fa-university mb-2 text-2xl text-slate-400"></i>
                                             <span class="text-xs font-bold text-slate-700">Direct Transfer</span>
                                         </div>

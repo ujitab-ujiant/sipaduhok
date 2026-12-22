@@ -126,4 +126,17 @@ return [
     | Batas jumlah gambar per permintaan untuk model vision Groq.
     */
     'groq_max_images' => 3,
+
+    /*
+    | Acuan rate limit Free Tier Groq per organisasi / per model (sumber:
+    | https://console.groq.com/docs/rate-limits). Dipakai sebagai dokumentasi
+    | anggaran prompt & cooldown saat menerima respons HTTP 429.
+    */
+    'rate_limits' => [
+        'groq' => [
+            'openai/gpt-oss-120b' => ['rpm' => 10, 'rpd' => 100, 'tpm' => 8000, 'tpd' => 200000],
+            'openai/gpt-oss-20b' => ['rpm' => 10, 'rpd' => 100, 'tpm' => 8000, 'tpd' => 200000],
+            'qwen/qwen3.8-27b' => ['rpm' => 10, 'rpd' => 100, 'tpm' => 7000, 'tpd' => 200000],
+        ],
+    ],
 ];

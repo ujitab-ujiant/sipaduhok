@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -35,9 +36,7 @@ class NominalRupiahTidakBerubahTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider nominalProvider
-     */
+    #[DataProvider('nominalProvider')]
     public function test_nominal_berformat_indonesia_tidak_menyusut(string $input, int $harapan): void
     {
         $this->assertSame(

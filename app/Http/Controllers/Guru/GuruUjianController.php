@@ -409,15 +409,16 @@ class GuruUjianController extends Controller
             return $ujianSiswa;
         })->filter()->values();
 
-        // Statistik
+        // Statistik (sertakan 'dinilai' agar siswa yang sudah dikoreksi essay tidak hilang dari statistik)
+        $hasilSelesai = $results->whereIn('status', ['selesai', 'dinilai']);
         $stats = [
             'total' => $results->count(),
-            'selesai' => $results->where('status', 'selesai')->count(),
+            'selesai' => $hasilSelesai->count(),
             'sedang_mengerjakan' => $results->where('status', 'sedang_mengerjakan')->count(),
             'belum_mulai' => $results->where('status', 'belum_mulai')->count(),
-            'rata_rata' => $results->where('status', 'selesai')->avg('nilai') ?? 0,
-            'nilai_tertinggi' => $results->where('status', 'selesai')->max('nilai') ?? 0,
-            'nilai_terendah' => $results->where('status', 'selesai')->min('nilai') ?? 0,
+            'rata_rata' => $hasilSelesai->avg('nilai') ?? 0,
+            'nilai_tertinggi' => $hasilSelesai->max('nilai') ?? 0,
+            'nilai_terendah' => $hasilSelesai->min('nilai') ?? 0,
         ];
 
         return view('guru.lms.ujian.hasil', [
@@ -451,12 +452,22 @@ class GuruUjianController extends Controller
             abort(404, 'Pengawasan realtime hanya tersedia untuk ujian.');
         }
 
+        $cbtEngineUrl = '';
+        $cbtProctorToken = '';
+        $tokenService = app(\App\Services\Cbt\CbtTokenService::class);
+        if ($tokenService->isEnabled()) {
+            $cbtEngineUrl = (string) config('cbt.public_url');
+            $cbtProctorToken = $tokenService->issueProctorToken($ujian, (int) $tenagaPendidik->id);
+        }
+
         return view('guru.lms.ujian.pengawasan', [
             'kelas' => $kelas,
             'mapel' => $mataPelajaran,
             'ujian' => $ujian,
             'soalList' => $ujian->soalUjian,
             'guru' => $tenagaPendidik,
+            'cbtEngineUrl' => $cbtEngineUrl,
+            'cbtProctorToken' => $cbtProctorToken,
         ]);
     }
 
@@ -626,6 +637,7 @@ class GuruUjianController extends Controller
             'bobot_nilai' => $validated['bobot'],
             'urutan' => $validated['urutan'],
         ]);
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
         return redirect()
             ->route('guru.lms.ujian.soal.index', [$kelasId, $mapelId, $ujianId])
@@ -710,6 +722,7 @@ class GuruUjianController extends Controller
         }
 
         $soal->update($validated);
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
         return redirect()
             ->route('guru.lms.ujian.soal.index', [$kelasId, $mapelId, $ujianId])
@@ -726,6 +739,7 @@ class GuruUjianController extends Controller
 
         $soal = $this->authorizedSoal($tenagaPendidik->id, $kelasId, $mapelId, $ujianId, $soalId);
         $soal->delete();
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
         return redirect()
             ->route('guru.lms.ujian.soal.index', [$kelasId, $mapelId, $ujianId])
@@ -863,9 +877,19 @@ class GuruUjianController extends Controller
                     break;
             }
 
-            // Handle Image Upload
+            // IDOR guard: hanya boleh mengupdate soal yang benar-benar milik ujian ini.
+            // Jangan pernah mempercayai existing_image dari klien untuk hapus/assign file disk publik.
+            $existingSoal = ! empty($data['id'])
+                ? SoalUjian::where('id', $data['id'])->where('ujian_id', $ujianId)->first()
+                : null;
+
+            if (! empty($data['id']) && ! $existingSoal) {
+                continue;
+            }
+
+            $currentImagePath = $existingSoal?->image_path;
             $imagePath = null;
-            $existingImagePath = $data['existing_image'] ?? null;
+            $keepExisting = ! empty($data['existing_image']);
 
             // Check if new image uploaded
             if ($request->hasFile("soal.{$index}.image")) {
@@ -873,26 +897,23 @@ class GuruUjianController extends Controller
 
                 // Validate image
                 $request->validate([
-                    "soal.{$index}.image" => 'image|mimes:jpeg,png,jpg,gif|max:2048'
+                    "soal.{$index}.image" => 'image|mimes:jpeg,png,jpg,gif,webp|max:2048'
                 ]);
 
-                // Delete old image if exists
-                if ($existingImagePath && \Storage::disk('public')->exists($existingImagePath)) {
-                    \Storage::disk('public')->delete($existingImagePath);
+                // Delete old image strictly if it belongs to this soal and lies under soal-images/
+                if ($currentImagePath && str_starts_with($currentImagePath, 'soal-images/') && \Storage::disk('public')->exists($currentImagePath)) {
+                    \Storage::disk('public')->delete($currentImagePath);
                 }
 
                 // Store new image
                 $imagePath = $imageFile->store('soal-images', 'public');
-            } elseif ($existingImagePath) {
-                // Keep existing image if no new upload and existing_image has value
-                $imagePath = $existingImagePath;
-            } elseif (empty($existingImagePath) && !empty($data['id'])) {
-                // If existing_image is empty but soal has ID, delete old image
-                $existingSoal = SoalUjian::find($data['id']);
-                if ($existingSoal && $existingSoal->image_path) {
-                    if (\Storage::disk('public')->exists($existingSoal->image_path)) {
-                        \Storage::disk('public')->delete($existingSoal->image_path);
-                    }
+            } elseif ($keepExisting && $currentImagePath) {
+                // Keep authoritative DB image path if no new upload and user did not clear it
+                $imagePath = $currentImagePath;
+            } elseif (! $keepExisting && $currentImagePath) {
+                // Explicit removal of existing image belonging to this soal
+                if (str_starts_with($currentImagePath, 'soal-images/') && \Storage::disk('public')->exists($currentImagePath)) {
+                    \Storage::disk('public')->delete($currentImagePath);
                 }
             }
 
@@ -917,14 +938,16 @@ class GuruUjianController extends Controller
                 'jawaban_benar' => $jawabanBenarStr, // String columns
             ];
 
-            if (!empty($data['id'])) {
-                SoalUjian::where('id', $data['id'])->update($saveData);
+            if ($existingSoal) {
+                $existingSoal->update($saveData);
             } else {
                 SoalUjian::create($saveData);
             }
         }
 
         // ... existing logic ...
+
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujian->id}");
 
         // SYNC LOGIC HERE
         // Periksa apakah user mencentang 'sync_kelas'
@@ -949,12 +972,15 @@ class GuruUjianController extends Controller
                     $newSoal->save();
                 }
                 $syncedCount++;
+                \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$rel->id}");
             }
             
             if ($syncedCount > 0) {
                  $request->session()->flash('info', "Soal juga berhasil disinkronisasi ke $syncedCount kelas lain.");
             }
         }
+
+        \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
         $label = ($ujian->tipe_ujian === 'latihan') ? 'Latihan' : 'Ujian';
         $routeName = ($ujian->tipe_ujian === 'latihan') ? 'guru.lms.latihan.soal.manage' : 'guru.lms.ujian.soal.manage';
@@ -1096,24 +1122,32 @@ class GuruUjianController extends Controller
             ->firstOrFail();
         $totalNilai = 0;
 
-        // Loop semua soal untuk update nilai & feedback
+        // Validasi kepemilikan soal & batas maksimum bobot_nilai agar tidak bisa dimanipulasi > 100
+        $soalMap = SoalUjian::where('ujian_id', $ujian->id)->get()->keyBy('id');
+
         if ($request->has('nilai')) {
             foreach ($request->nilai as $soalId => $nilai) {
+                $soal = $soalMap->get($soalId);
+                if (! $soal) {
+                    continue;
+                }
+
+                $clampedNilai = max(0.0, min((float) $soal->bobot_nilai, (float) $nilai));
                 $feedback = $request->feedback[$soalId] ?? null;
 
                 // Cari jawaban yang sudah ada atau siapkan yang baru
                 $jawabanSiswa = \App\Models\JawabanSiswa::firstOrNew([
                     'ujian_siswa_id' => $ujianSiswa->id,
-                    'soal_ujian_id' => $soalId,
+                    'soal_ujian_id' => $soal->id,
                 ]);
 
                 // Jika ini record baru (siswa tidak menjawab), beri nilai default '-'
-                if (!$jawabanSiswa->exists) {
+                if (! $jawabanSiswa->exists) {
                     $jawabanSiswa->jawaban = '-';
                 }
 
                 // Update nilai hasil koreksi guru
-                $jawabanSiswa->nilai_soal = $nilai;
+                $jawabanSiswa->nilai_soal = $clampedNilai;
                 $jawabanSiswa->feedback = $feedback;
                 $jawabanSiswa->save();
             }
@@ -1254,6 +1288,7 @@ class GuruUjianController extends Controller
                 new \App\Imports\SoalUjianImport($ujianId),
                 $request->file('file_soal')
             );
+            \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
             $isLatihan = request()->routeIs('guru.lms.latihan.*');
             $label = $isLatihan ? 'Latihan' : 'Ujian';
@@ -1450,6 +1485,7 @@ class GuruUjianController extends Controller
             }
 
             \DB::commit();
+            \Illuminate\Support\Facades\Cache::forget("ujian_soal_ids:{$ujianId}");
 
             return response()->json([
                 'success' => true,
@@ -1547,7 +1583,7 @@ class GuruUjianController extends Controller
         $lastPing = $ujianSiswa->last_heartbeat_at ?: $ujianSiswa->last_activity_at;
         $isOnline = $ujianSiswa->status === 'sedang_mengerjakan'
             && $lastPing
-            && $lastPing->gte($now->copy()->subSeconds(20));
+            && $lastPing->gte($now->copy()->subSeconds(35));
         $isFocusLost = (bool) $ujianSiswa->active_focus_lost_at;
         $timelineLogs = $this->formatPengawasanLogs($logs);
         $focusLostTotalSeconds = max(
@@ -1556,7 +1592,7 @@ class GuruUjianController extends Controller
         );
 
         if ($isFocusLost) {
-            $focusLostTotalSeconds += $ujianSiswa->active_focus_lost_at->diffInSeconds($now);
+            $focusLostTotalSeconds += (int) round(max(0, $ujianSiswa->active_focus_lost_at->diffInSeconds($now)));
         }
 
         return [
@@ -1657,12 +1693,13 @@ class GuruUjianController extends Controller
 
     private function remainingSeconds(UjianSiswa $ujianSiswa, Ujian $ujian): ?int
     {
-        if (!$ujianSiswa->waktu_mulai || $ujian->durasi_menit == 0 || !in_array($ujianSiswa->status, ['sedang_mengerjakan'], true)) {
+        if (! $ujianSiswa->waktu_mulai || (int) $ujian->durasi_menit === 0 || $ujianSiswa->status !== 'sedang_mengerjakan') {
             return null;
         }
 
-        $deadline = $ujianSiswa->waktu_mulai->copy()->addMinutes($ujian->durasi_menit);
-        return max(0, now()->diffInSeconds($deadline, false));
+        $ujianSiswa->setRelation('ujian', $ujian);
+
+        return $ujianSiswa->remainingSeconds();
     }
 
     private function statusLabel(string $status): string

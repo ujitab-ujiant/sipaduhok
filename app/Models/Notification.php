@@ -28,6 +28,12 @@ class Notification extends Model
         'read_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn (self $notification) => \Illuminate\Support\Facades\Cache::forget("notif:unread:{$notification->user_id}"));
+        static::deleted(fn (self $notification) => \Illuminate\Support\Facades\Cache::forget("notif:unread:{$notification->user_id}"));
+    }
+
     // Tipe notifikasi constants
     const TIPE_MATERI = 'materi';
     const TIPE_TUGAS = 'tugas';

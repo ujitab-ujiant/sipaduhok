@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title')</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     {{-- View dokumen yang sudah murni Tailwind dapat men-set $bootstrapFree = true untuk melepas bridge Bootstrap. --}}
     @if($bootstrapFree ?? false)
         @vite(['resources/css/cleanflow.css', 'resources/js/cleanflow.js'])
@@ -16,7 +15,7 @@
     @hasSection('page-content')
         @yield('page-content')
     @else
-    <header class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-3 shadow-sm backdrop-blur print:hidden sm:px-5">
+    <header class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-3 shadow-sm print:hidden sm:px-5">
         <a href="@yield('back-url')" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 no-underline hover:bg-slate-50"><i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali</a>
         <div class="min-w-0 text-center"><p class="truncate text-xs font-bold uppercase tracking-wider text-brand-600">Pratinjau dokumen</p><p class="truncate text-sm font-extrabold text-slate-900">@yield('title')</p></div>
         <button type="button" data-print-page class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700"><i class="fas fa-print" aria-hidden="true"></i><span class="hidden sm:inline">Cetak</span></button>

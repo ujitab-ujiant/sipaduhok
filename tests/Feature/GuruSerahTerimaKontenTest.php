@@ -149,6 +149,9 @@ class GuruSerahTerimaKontenTest extends TestCase
 
         // Tabel CASCADE yang dulu terlewat: guru dengan data di sini pun harus terblokir.
         foreach (['lms_meetings', 'pertemuans', 'catatan_monitoring'] as $tabel) {
+            if (! \Illuminate\Support\Facades\Schema::connection('mysql')->hasTable($tabel)) {
+                continue;
+            }
             $guruId = DB::table($tabel)->whereNotNull('guru_id')->value('guru_id');
             if (! $guruId) {
                 continue;

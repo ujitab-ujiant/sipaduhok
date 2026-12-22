@@ -77,32 +77,58 @@ class UjianSiswa extends Model
         return $this->hasMany(UjianPengawasanLog::class);
     }
 
-    // Helper: Hitung sisa waktu ujian
-    public function remainingTime()
+    // Helper: Hitung sisa waktu ujian dalam detik (tanpa memutasi waktu_mulai)
+    public function remainingSeconds(): int
     {
-        if ($this->waktu_mulai && $this->ujian) {
-            // Jika durasi 0, waktu tak terbatas (return angka besar)
-            if ($this->ujian->durasi_menit == 0) {
-                return 999999; 
-            }
-            
-            $deadline = $this->waktu_mulai->addMinutes($this->ujian->durasi_menit);
-            // Tambah toleransi waktu (buffer) misal 1 menit untuk latency jaringan
-            $deadlineWithTolerance = $deadline->addMinutes(1);
-            
-            // Hitung selisih dalam menit
-            $remaining = now()->diffInMinutes($deadlineWithTolerance, false);
-            return max(0, $remaining);
+        if (! $this->waktu_mulai || ! $this->ujian) {
+            return 0;
         }
-        return 0;
+
+        $now = now();
+        $examEnd = $this->ujian->tanggal_selesai ? $this->ujian->tanggal_selesai->copy() : null;
+
+        // Jika durasi 0, waktu tak terbatas kecuali batas tanggal_selesai ujian
+        if ((int) $this->ujian->durasi_menit === 0) {
+            if (! $examEnd) {
+                return 999999 * 60;
+            }
+            $deadlineWithTolerance = $examEnd->copy()->addMinutes(1);
+
+            return max(0, (int) $now->diffInSeconds($deadlineWithTolerance, false));
+        }
+
+        $deadline = $this->waktu_mulai->copy()->addMinutes((int) $this->ujian->durasi_menit);
+
+        if ($examEnd && $examEnd->lt($deadline)) {
+            $deadline = $examEnd;
+        }
+
+        // Tambah toleransi waktu (buffer) 1 menit untuk latency jaringan
+        $deadlineWithTolerance = $deadline->copy()->addMinutes(1);
+
+        // Hitung selisih dalam detik (signed: negatif jika sudah lewat deadline)
+        return max(0, (int) $now->diffInSeconds($deadlineWithTolerance, false));
+    }
+
+    // Helper: Hitung sisa waktu ujian dalam menit
+    public function remainingTime(): int
+    {
+        if ($this->waktu_mulai && $this->ujian && (int) $this->ujian->durasi_menit === 0 && ! $this->ujian->tanggal_selesai) {
+            return 999999;
+        }
+
+        $seconds = $this->remainingSeconds();
+
+        return $seconds > 0 ? (int) ceil($seconds / 60) : 0;
     }
 
     // Helper: Cek apakah waktu ujian habis
-    public function isTimeUp()
+    public function isTimeUp(): bool
     {
-        if ($this->ujian && $this->ujian->durasi_menit == 0) {
+        if ($this->ujian && (int) $this->ujian->durasi_menit === 0 && ! $this->ujian->tanggal_selesai) {
             return false; // Unlimited time
         }
-        return $this->remainingTime() <= 0;
+
+        return $this->remainingSeconds() <= 0;
     }
 }

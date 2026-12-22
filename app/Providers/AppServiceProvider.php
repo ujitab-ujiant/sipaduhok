@@ -33,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
         // Use Indonesian wording for relative dates such as "1 jam yang lalu".
         Carbon::setLocale('id');
 
+        // Use Tailwind pagination templates globally (Bootstrap removed).
+        \Illuminate\Pagination\Paginator::useTailwind();
+
         // Pop-up flyer hanya untuk awal login: tandai sesi saat login (termasuk login otomatis "ingat saya"),
         // lalu <x-cleanflow.flyer-popup> memakai penanda ini di halaman pertama bila halaman itu dashboard.
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function () {
@@ -54,6 +57,19 @@ class AppServiceProvider extends ServiceProvider
             'guru.partials.sidebar',
             \App\Http\View\Composers\GuruSidebarComposer::class
         );
+
+        // View Composer for public footer (avoids inline Eloquent queries in Blade)
+        \Illuminate\Support\Facades\View::composer('components.footer', function ($view) {
+            try {
+                $footerPage = \Illuminate\Support\Facades\Cache::remember('landing_page:footer', 300, function () {
+                    return \App\Models\LandingPage::where('slug', 'footer')->with('sections')->first();
+                });
+            } catch (\Throwable $e) {
+                $footerPage = null;
+            }
+
+            $view->with('footerPage', $footerPage);
+        });
 
         TugasSiswa::observe(TugasSiswaObserver::class);
         UjianSiswa::observe(UjianSiswaObserver::class);

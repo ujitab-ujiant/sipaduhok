@@ -58,10 +58,25 @@ function handleHistoryBack(event) {
             fitToScreen();
         };
 
-        window.addEventListener('load', fitToScreen);
-        window.addEventListener('resize', function() {
-            if (!manualZoom) fitToScreen();
+        var lastViewportWidth = Math.min(window.innerWidth, document.documentElement.clientWidth);
+        var resizeTimer = null;
+
+        function handleViewportResize() {
+            if (manualZoom) return;
+            var newWidth = Math.min(window.innerWidth, document.documentElement.clientWidth);
+            if (Math.abs(newWidth - lastViewportWidth) < 2) return;
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(function() {
+                lastViewportWidth = Math.min(window.innerWidth, document.documentElement.clientWidth);
+                if (!manualZoom) fitToScreen();
+            }, 150);
+        }
+
+        window.addEventListener('load', function() {
+            lastViewportWidth = Math.min(window.innerWidth, document.documentElement.clientWidth);
+            fitToScreen();
         });
+        window.addEventListener('resize', handleViewportResize);
 
         window.addEventListener('beforeprint', function() {
             var wrapper = document.querySelector('.rapor-wrapper');

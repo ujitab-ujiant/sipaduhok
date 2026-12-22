@@ -420,7 +420,7 @@ class OrangTuaController extends Controller
         // Upload bukti jika ada
         $buktiFoto = null;
         if ($request->hasFile('bukti')) {
-            $buktiFoto = $request->file('bukti')->store('presensi/bukti', 'public');
+            $buktiFoto = $request->file('bukti')->store('presensi/bukti', 'local');
         }
 
         // Simpan atau update presensi sebagai pengajuan wali siswa.
@@ -623,7 +623,7 @@ class OrangTuaController extends Controller
             if ($oldBuktiPath && Storage::disk('public')->exists($oldBuktiPath)) {
                 Storage::disk('public')->delete($oldBuktiPath);
             }
-            $buktiFoto = $request->file('bukti')->store('presensi/bukti', 'public');
+            $buktiFoto = $request->file('bukti')->store('presensi/bukti', 'local');
         }
 
         // Update presensi

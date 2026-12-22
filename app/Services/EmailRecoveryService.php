@@ -44,7 +44,7 @@ class EmailRecoveryService
     /**
      * Build and send a recovery notification based on ticket type.
      */
-    public function sendTicketRecovery(RecoveryTicket $ticket, User $user): bool
+    public function sendTicketRecovery(RecoveryTicket $ticket, User $user, ?string $plainToken = null): bool
     {
         $targetEmail = $user->personal_email;
 
@@ -71,7 +71,7 @@ class EmailRecoveryService
             $rawRole = $user->roleRelation->name ?? $user->role ?? 'User';
             $roleName = ucwords(str_replace('_', ' ', $rawRole));
 
-            $resetUrl = route('password.reset.ticket', ['token' => $ticket->token_reset]);
+            $resetUrl = route('password.reset.ticket', ['token' => $plainToken ?? $ticket->token_reset]);
 
             $subject = "Reset Password ($roleName) – PKBM House of Knowledge";
             $body  = "LAYANAN IT OTOMATIS PKBM HOUSE OF KNOWLEDGE\n\n";

@@ -268,11 +268,11 @@ class RaporController extends Controller
                 $presensi = Presensi::where('siswa_id', $siswa->id)
                     ->where('kelas_id', $kelas->id)
                     ->whereBetween('tanggal', [$period['start'], $period['end']])
-                    ->selectRaw('
-                        SUM(CASE WHEN status = "sakit" THEN 1 ELSE 0 END) as total_sakit,
-                        SUM(CASE WHEN status = "izin" THEN 1 ELSE 0 END) as total_izin,
-                        SUM(CASE WHEN status = "alpha" THEN 1 ELSE 0 END) as total_alpha
-                    ')
+                    ->selectRaw("
+                        SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) as total_sakit,
+                        SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) as total_izin,
+                        SUM(CASE WHEN status = 'alpha' THEN 1 ELSE 0 END) as total_alpha
+                    ")
                     ->first();
 
                 $jumlahSakit = $presensi->total_sakit ?? 0;
@@ -375,6 +375,10 @@ class RaporController extends Controller
 
         $rapor = Rapor::findOrFail($raporId);
         $this->assertRaporMilikWali($rapor);
+
+        if ($rapor->status === 'diterbitkan' || ($rapor->siswa && $rapor->siswa->validasi_rapor_ketua)) {
+            return back()->with('error', 'Rapor yang sudah diterbitkan atau disetujui Ketua PKBM tidak dapat diubah.');
+        }
 
         $allowedNilaiIds = $rapor->raporNilai()->pluck('id')->map(fn ($id) => (int) $id)->all();
         foreach (['deskripsi', 'visible', 'kelompok_override'] as $field) {
@@ -651,8 +655,8 @@ class RaporController extends Controller
         $rapor = Rapor::findOrFail($raporId);
         $this->assertRaporMilikWali($rapor);
 
-        if ($rapor->status === 'diterbitkan') {
-            return back()->with('error', 'Tidak bisa reset nilai rapor yang sudah diterbitkan. Tarik kembali dulu.');
+        if ($rapor->status === 'diterbitkan' || ($rapor->siswa && $rapor->siswa->validasi_rapor_ketua)) {
+            return back()->with('error', 'Rapor yang sudah diterbitkan atau disetujui Ketua PKBM tidak dapat diubah.');
         }
 
         $rapor->generateFromNilai();
@@ -920,6 +924,10 @@ class RaporController extends Controller
     {
         $rapor = Rapor::findOrFail($raporId);
         $this->assertRaporMilikWali($rapor);
+
+        if ($rapor->status === 'diterbitkan' || ($rapor->siswa && $rapor->siswa->validasi_rapor_ketua)) {
+            return back()->with('error', 'Rapor yang sudah diterbitkan atau disetujui Ketua PKBM tidak dapat diubah.');
+        }
         $rapor->hitungKehadiranOtomatis();
 
         if ($request->wantsJson()) {
@@ -1104,6 +1112,7 @@ class RaporController extends Controller
         $kelas = $this->getSelectedKelas($tenagaPendidik);
 
         $rapor = Rapor::findOrFail($raporId);
+        $this->assertRaporMilikWali($rapor);
 
         if ($kelas && $rapor->kelas_id != $kelas->id) {
             return back()->with('error', 'Rapor tidak ditemukan di kelas ini.');
@@ -1144,6 +1153,7 @@ class RaporController extends Controller
         $kelas = $this->getSelectedKelas($tenagaPendidik);
 
         $rapor = Rapor::findOrFail($raporId);
+        $this->assertRaporMilikWali($rapor);
 
         if ($kelas && $rapor->kelas_id != $kelas->id) {
             return back()->with('error', 'Rapor tidak ditemukan di kelas ini.');

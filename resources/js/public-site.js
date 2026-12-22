@@ -39,14 +39,15 @@ Alpine.data('dropdownNav', () => ({
     sembunyi() { this.jeda = setTimeout(() => { this.buka = false; }, 250); },
 }));
 
-// Carousel 3D berita beranda. Kelas posisi ditulis utuh agar terdeteksi Tailwind.
+// Carousel 3D berita beranda (100% GPU translate3d agar mulus 60fps di mobile & desktop).
+// Semua slide bertumpu di left-1/2 sehingga perpindahan tidak memicu layout reflow.
 const POSISI = {
-    center: 'left-1/2 z-[5] opacity-100 [transform:translateX(-50%)_scale(1)] md:[transform:translateX(-50%)_scale(1.1)]',
-    'left-1': 'left-[18%] z-[3] opacity-70 [transform:translateX(-50%)_scale(0.85)_rotateY(8deg)] sm:left-[10%] sm:z-[4] sm:opacity-50 sm:[transform:translateX(-50%)_scale(0.72)_rotateY(20deg)] md:left-1/4 md:opacity-90 md:[transform:translateX(-50%)_scale(0.9)_rotateY(15deg)]',
-    'right-1': 'left-[82%] z-[3] opacity-70 [transform:translateX(-50%)_scale(0.85)_rotateY(-8deg)] sm:left-[90%] sm:z-[4] sm:opacity-50 sm:[transform:translateX(-50%)_scale(0.72)_rotateY(-20deg)] md:left-3/4 md:opacity-90 md:[transform:translateX(-50%)_scale(0.9)_rotateY(-15deg)]',
-    'left-2': 'left-[5%] z-[3] pointer-events-none opacity-0 [transform:translateX(-50%)_scale(0.75)_rotateY(25deg)] md:pointer-events-auto md:opacity-60',
-    'right-2': 'left-[95%] z-[3] pointer-events-none opacity-0 [transform:translateX(-50%)_scale(0.75)_rotateY(-25deg)] md:pointer-events-auto md:opacity-60',
-    tersembunyi: 'pointer-events-none opacity-0',
+    center: 'z-[5] opacity-100 [transform:translate3d(-50%,0,0)_scale(1)] md:[transform:translate3d(-50%,0,0)_scale(1.1)]',
+    'left-1': 'z-[3] opacity-70 [transform:translate3d(calc(-50%_-_115px),0,0)_scale(0.85)_rotateY(8deg)] sm:z-[4] sm:opacity-55 sm:[transform:translate3d(calc(-50%_-_185px),0,0)_scale(0.76)_rotateY(18deg)] md:opacity-90 md:[transform:translate3d(calc(-50%_-_240px),0,0)_scale(0.9)_rotateY(15deg)]',
+    'right-1': 'z-[3] opacity-70 [transform:translate3d(calc(-50%_+_115px),0,0)_scale(0.85)_rotateY(-8deg)] sm:z-[4] sm:opacity-55 sm:[transform:translate3d(calc(-50%_+_185px),0,0)_scale(0.76)_rotateY(-18deg)] md:opacity-90 md:[transform:translate3d(calc(-50%_+_240px),0,0)_scale(0.9)_rotateY(-15deg)]',
+    'left-2': 'z-[2] pointer-events-none opacity-0 [transform:translate3d(calc(-50%_-_260px),0,0)_scale(0.72)_rotateY(22deg)] md:pointer-events-auto md:opacity-60 md:[transform:translate3d(calc(-50%_-_430px),0,0)_scale(0.75)_rotateY(25deg)]',
+    'right-2': 'z-[2] pointer-events-none opacity-0 [transform:translate3d(calc(-50%_+_260px),0,0)_scale(0.72)_rotateY(-22deg)] md:pointer-events-auto md:opacity-60 md:[transform:translate3d(calc(-50%_+_430px),0,0)_scale(0.75)_rotateY(-25deg)]',
+    tersembunyi: 'pointer-events-none opacity-0 [transform:translate3d(-50%,0,0)_scale(0.7)]',
 };
 
 Alpine.data('carouselBerita', (berita = []) => ({
@@ -56,6 +57,10 @@ Alpine.data('carouselBerita', (berita = []) => ({
     sentuhX: 0,
     init() {
         this.mulai();
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.jeda();
+            else this.mulai();
+        });
         window.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowLeft') this.sebelumnya();
             if (e.key === 'ArrowRight') this.berikutnya();
@@ -77,7 +82,7 @@ Alpine.data('carouselBerita', (berita = []) => ({
     sebelumnya() { if (this.jumlah) this.aktif = (this.aktif - 1 + this.jumlah) % this.jumlah; },
     geser(arah) { arah > 0 ? this.berikutnya() : this.sebelumnya(); this.mulai(); },
     jeda() { clearInterval(this.timer); },
-    mulai() { this.jeda(); this.timer = setInterval(() => this.berikutnya(), 5000); },
+    mulai() { this.jeda(); if (!document.hidden) this.timer = setInterval(() => this.berikutnya(), 5000); },
     sentuhMulai(e) { this.sentuhX = e.changedTouches[0].screenX; this.jeda(); },
     sentuhSelesai(e) {
         const delta = e.changedTouches[0].screenX - this.sentuhX;
@@ -99,12 +104,16 @@ Alpine.data('carouselFasilitas', () => ({
     init() {
         this.jumlah = Math.min(this.$refs.jalur.children.length, GESER_SLIDE.length);
         this.mulai();
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.jeda();
+            else this.mulai();
+        });
     },
     get geser() { return GESER_SLIDE[this.aktif] || GESER_SLIDE[0]; },
     ke(i) { this.aktif = i; },
     berikutnya() { if (this.jumlah) this.aktif = (this.aktif + 1) % this.jumlah; },
     sebelumnya() { if (this.jumlah) this.aktif = (this.aktif - 1 + this.jumlah) % this.jumlah; },
-    mulai() { this.jeda(); this.timer = setInterval(() => this.berikutnya(), 5000); },
+    mulai() { this.jeda(); if (!document.hidden) this.timer = setInterval(() => this.berikutnya(), 5000); },
     jeda() { clearInterval(this.timer); this.timer = null; },
     sentuhMulai(e) { this.awalX = this.akhirX = e.touches[0].clientX; },
     sentuhGeser(e) { this.akhirX = e.touches[0].clientX; },
@@ -247,5 +256,9 @@ Alpine.start();
 window.addEventListener('load', tandaiFoto);
 window.addEventListener('resize', () => { clearTimeout(window.__tandaiFoto); window.__tandaiFoto = setTimeout(tandaiFoto, 200); });
 document.addEventListener('DOMContentLoaded', tandaiFoto);
-// Filter/tab bisa memunculkan foto baru: tandai ulang setelah interaksi.
-document.addEventListener('click', () => setTimeout(tandaiFoto, 80));
+// Filter/tab bisa memunculkan foto baru: tandai ulang hanya saat kontrol filter/tab diklik.
+document.addEventListener('click', (e) => {
+    if (e.target.closest('[x-data^="galeriPublik"] button, [data-tab]')) {
+        window.requestAnimationFrame(tandaiFoto);
+    }
+});

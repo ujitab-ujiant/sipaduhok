@@ -2,6 +2,7 @@
 
 namespace App\Exports\WaliKelas;
 
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
@@ -28,7 +29,7 @@ class NilaiPerSiswaTemplateExport implements FromCollection, WithHeadings, WithS
         $this->isKelasAkhir = $isKelasAkhir;
     }
 
-    public function collection()
+    public function collection(): Enumerable
     {
         return $this->mapelList;
     }
@@ -52,7 +53,7 @@ class NilaiPerSiswaTemplateExport implements FromCollection, WithHeadings, WithS
         return $headings;
     }
 
-    public function map($mapel): array
+    public function map(mixed $mapel): array
     {
         $row = [
             $mapel->kode_mapel,
@@ -100,7 +101,7 @@ class NilaiPerSiswaTemplateExport implements FromCollection, WithHeadings, WithS
         return $widths;
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         $lastColumn    = $this->isKelasAkhir ? 'X' : 'S';
         $rowCount      = $this->mapelList->count() + 1;

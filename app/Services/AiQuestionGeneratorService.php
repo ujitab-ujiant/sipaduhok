@@ -37,12 +37,12 @@ class AiQuestionGeneratorService
         // fitur mati diam-diam dengan pesan "Gagal terhubung".
         $this->model = ai_model_aktif($this->model, $this->provider);
 
-        // Load API key based on active provider (dual API key system)
+        // Load API key based on active provider (dual API key system, terenkripsi 'enc:')
         if ($this->provider === 'groq') {
-            $this->apiKey = $settings['groq_api_key'] ?? '';
+            $this->apiKey = ai_decrypt_secret($settings['groq_api_key'] ?? '');
             $this->useGroq = !empty($this->apiKey);
         } elseif ($this->provider === 'gemini') {
-            $this->apiKey = $settings['gemini_api_key'] ?? '';
+            $this->apiKey = ai_decrypt_secret($settings['gemini_api_key'] ?? '');
             $this->useGroq = false;
         } else {
             // Fallback
@@ -51,7 +51,7 @@ class AiQuestionGeneratorService
         }
 
         // Store Gemini key separately for fallback purposes
-        $this->geminiApiKey = $settings['gemini_api_key'] ?? '';
+        $this->geminiApiKey = ai_decrypt_secret($settings['gemini_api_key'] ?? '');
     }
 
     /**
@@ -748,12 +748,10 @@ JANGAN HILANGKAN FIELD APAPUN - tambahkan 'narasi', jangan replace field lainnya
         bool $useJsonObjectMode = true
     ): array {
         try {
-            $response = Http::withOptions([
-                'verify' => false,
-            ])->withHeaders([
+            $response = ai_http(120)->withHeaders([
                 'Authorization' => 'Bearer ' . $this->apiKey,
                 'Content-Type' => 'application/json',
-            ])->timeout(120)->post('https://api.groq.com/openai/v1/chat/completions', ai_groq_payload(array_filter([
+            ])->post('https://api.groq.com/openai/v1/chat/completions', ai_groq_payload(array_filter([
                 'model' => $model,
                 'messages' => [
                     ['role' => 'system', 'content' => $systemPrompt],
@@ -768,6 +766,8 @@ JANGAN HILANGKAN FIELD APAPUN - tambahkan 'narasi', jangan replace field lainnya
             if (!$response->successful()) {
                 $statusCode = $response->status();
                 $errorBody = $response->body();
+
+                ai_mark_model_unavailable('groq', $model, $statusCode, $response->header('Retry-After'), $errorBody);
 
                 Log::error('Groq API Error', [
                     'status' => $statusCode,
@@ -836,9 +836,7 @@ JANGAN HILANGKAN FIELD APAPUN - tambahkan 'narasi', jangan replace field lainnya
             $combinedPrompt .= "\n\nIMPORTANT: Output harus berupa JSON array yang valid. Jangan tambahkan teks lain di luar JSON.";
             $geminiModel ??= config('ai-models.default_text.gemini', 'gemini-2.5-flash');
 
-            $response = Http::withOptions([
-                'verify' => false,
-            ])->timeout(120)->post(
+            $response = ai_http(120)->post(
                 "https://generativelanguage.googleapis.com/v1/models/{$geminiModel}:generateContent?key={$this->geminiApiKey}",
                 [
                     'contents' => [
@@ -857,6 +855,7 @@ JANGAN HILANGKAN FIELD APAPUN - tambahkan 'narasi', jangan replace field lainnya
             );
 
             if (!$response->successful()) {
+                ai_mark_model_unavailable('gemini', $geminiModel, $response->status(), $response->header('Retry-After'), $response->body());
                 Log::error('Gemini API Error', [
                     'status' => $response->status(),
                     'body' => $response->body()

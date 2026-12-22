@@ -58,3 +58,15 @@ groq_models.json
 # Local tools & Postman (ignored)
 /tools/ui-capture/
 /.postman/
+
+# Graphify knowledge graph & local scratch scripts
+/graphify-out/
+/scratch/
+
+# Go CBT sidecar compiled binaries
+/services/cbt-engine/bin/
+/services/cbt-engine/cbt-engine
+/services/cbt-engine/cbt-engine.exe
+
+# PHPUnit CI report
+/phpunit-report.xml

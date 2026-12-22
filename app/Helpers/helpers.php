@@ -191,6 +191,7 @@ if (! function_exists('redirect_to_previous')) {
         $returnUrl = request()->input('_return_url');
 
         if (is_string($returnUrl) && $returnUrl !== '' &&
+            in_array(strtolower((string) parse_url($returnUrl, PHP_URL_SCHEME)), ['http', 'https'], true) &&
             parse_url($returnUrl, PHP_URL_HOST) === parse_url(url('/'), PHP_URL_HOST)) {
             return redirect()->to($returnUrl);
         }
@@ -284,8 +285,7 @@ if (! function_exists('ai_model_cadangan')) {
 if (! function_exists('ai_rantai_model')) {
     /**
      * Urutan model yang dicoba bila model sebelumnya gagal (kuota habis, model dicabut,
-     * server sibuk): model pilihan lebih dulu, lalu model teks lain dari config, lalu
-     * model vision (tetap bisa mengerjakan teks). Semua kuota per model terpisah.
+     * server sibuk): prioritaskan model yang TIDAK sedang dalam masa cooldown 429/404.
      */
     function ai_rantai_model(string $provider, ?string $mulai = null): array
     {
@@ -294,8 +294,131 @@ if (! function_exists('ai_rantai_model')) {
         $vision = array_keys(array_filter($tersedia, fn ($info) => $info['vision'] ?? false));
 
         $awal = ai_model_aktif($mulai, $provider);
+        $ordered = array_values(array_unique(array_merge([$awal], $teks, $vision)));
 
-        return array_values(array_unique(array_merge([$awal], $teks, $vision)));
+        $active = array_values(array_filter($ordered, fn (string $m) => ai_is_model_available($provider, $m)));
+
+        return ! empty($active) ? $active : $ordered;
+    }
+}
+
+if (! function_exists('ai_cooldown_key')) {
+    function ai_cooldown_key(string $provider, string $model): string
+    {
+        return 'ai_model_cooldown:' . $provider . ':' . md5($model);
+    }
+}
+
+if (! function_exists('ai_is_model_available')) {
+    function ai_is_model_available(string $provider, string $model): bool
+    {
+        return ! \Illuminate\Support\Facades\Cache::has(ai_cooldown_key($provider, $model));
+    }
+}
+
+if (! function_exists('ai_mark_model_unavailable')) {
+    /**
+     * Catat cooldown sementara saat provider mengembalikan 429 (rate limit) atau 404/decommissioned,
+     * agar permintaan berikutnya langsung melewati model tersebut dan menghemat kuota/latensi.
+     */
+    function ai_mark_model_unavailable(string $provider, string $model, ?int $status, ?string $retryAfterHeader = null, ?string $body = null): void
+    {
+        $ttl = 0;
+        if (ai_model_tidak_ditemukan($status, $body)) {
+            $ttl = 3600; // Model dicabut / Enterprise-only
+        } elseif ($status === 429) {
+            $parsed = is_numeric($retryAfterHeader) ? (int) $retryAfterHeader : 60;
+            $ttl = max(15, min($parsed, 600));
+        } elseif ($status === 503) {
+            $ttl = 30;
+        }
+
+        if ($ttl > 0) {
+            \Illuminate\Support\Facades\Cache::put(ai_cooldown_key($provider, $model), $status ?? 0, $ttl);
+        }
+    }
+}
+
+if (! function_exists('ai_http')) {
+    /**
+     * HTTP client untuk panggilan API AI (Groq / Gemini) dengan verifikasi TLS WAJIB aktif.
+     * Jangan pernah menggunakan 'verify' => false.
+     */
+    function ai_http(int $timeout = 30): \Illuminate\Http\Client\PendingRequest
+    {
+        $options = [];
+        $hasSystemCa = ! empty(ini_get('curl.cainfo')) || ! empty(ini_get('openssl.cafile'));
+        $localCa = base_path('cacert.pem');
+
+        if (! $hasSystemCa && is_file($localCa)) {
+            $options['verify'] = $localCa;
+        } else {
+            $options['verify'] = true;
+        }
+
+        return \Illuminate\Support\Facades\Http::withOptions($options)->timeout($timeout);
+    }
+}
+
+if (! function_exists('ai_encrypt_secret')) {
+    /**
+     * Enkripsi API key AI sebelum disimpan ke database (prefiks 'enc:' untuk kompatibilitas mundur).
+     */
+    function ai_encrypt_secret(?string $plain): string
+    {
+        $plain = trim((string) $plain);
+        if ($plain === '') {
+            return '';
+        }
+
+        if (str_starts_with($plain, 'enc:')) {
+            return $plain;
+        }
+
+        return 'enc:' . \Illuminate\Support\Facades\Crypt::encryptString($plain);
+    }
+}
+
+if (! function_exists('ai_decrypt_secret')) {
+    /**
+     * Dekripsi API key AI dari database. Tetap mendukung nilai plaintext lama (tanpa prefiks 'enc:')
+     * agar deployment aaPanel yang sudah berjalan tidak langsung terputus sebelum admin menyimpan ulang.
+     */
+    function ai_decrypt_secret(?string $stored): string
+    {
+        $stored = trim((string) $stored);
+        if ($stored === '') {
+            return '';
+        }
+
+        if (str_starts_with($stored, 'enc:')) {
+            try {
+                return \Illuminate\Support\Facades\Crypt::decryptString(substr($stored, 4));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Gagal mendekripsi secret AI: ' . $e->getMessage());
+
+                return '';
+            }
+        }
+
+        return $stored;
+    }
+}
+
+if (! function_exists('ai_mask_secret')) {
+    function ai_mask_secret(?string $plain): string
+    {
+        $plain = trim((string) $plain);
+        if ($plain === '') {
+            return '';
+        }
+
+        $len = strlen($plain);
+        if ($len <= 8) {
+            return str_repeat('•', $len);
+        }
+
+        return substr($plain, 0, 4) . str_repeat('•', min(16, $len - 8)) . substr($plain, -4);
     }
 }
 

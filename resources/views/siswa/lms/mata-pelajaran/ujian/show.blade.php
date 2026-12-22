@@ -59,7 +59,7 @@
 @else
     {{-- MODE FOKUS UJIAN (CBT satu soal per layar). Ekuivalen-piksel dengan tampilan Bootstrap lama. --}}
     @php
-        $btnNav = 'inline-block grow text-center whitespace-nowrap rounded-[6px] border border-[#0d6efd] bg-[#0d6efd] px-2 py-1.5 text-[11px] leading-[1.5] text-white transition hover:border-[#0a58ca] hover:bg-[#0b5ed7] disabled:pointer-events-none disabled:opacity-65 min-[576px]:min-w-[140px] min-[576px]:px-3 min-[576px]:py-2 min-[576px]:text-[0.85rem]';
+        $btnNav = 'inline-flex min-h-[44px] grow items-center justify-center text-center whitespace-nowrap rounded-[6px] border border-[#0d6efd] bg-[#0d6efd] px-2.5 py-2 text-[11px] leading-[1.5] text-white transition-colors hover:border-[#0a58ca] hover:bg-[#0b5ed7] disabled:pointer-events-none disabled:opacity-65 min-[576px]:min-w-[140px] min-[576px]:px-3 min-[576px]:text-[0.85rem]';
         $opsi = 'mb-[10px] flex cursor-pointer items-start rounded-[4px] border border-[#dee2e6] bg-white px-[15px] py-3 hover:bg-[#f8f9fa]';
         $timerBox = 'rounded-[4px] border border-[#dee2e6] bg-[#f8f9fa] text-center';
         $timerText = "font-['Courier_New',monospace] text-xl font-bold leading-[1.5] text-[#dc3545]";
@@ -71,6 +71,8 @@
         data-start-time="{{ $ujianSiswa->waktu_mulai->toIso8601String() }}"
         data-autosave-url="{{ route($routePrefix . 'autosave', [$mataPelajaran->id, $ujian->id]) }}"
         data-monitoring-url="{{ $isLatihan ? '' : route('siswa.lms.mapel.ujian.monitoring', [$mataPelajaran->id, $ujian->id]) }}"
+        data-cbt-engine-url="{{ $cbtEngineUrl ?? '' }}"
+        data-cbt-token="{{ $cbtToken ?? '' }}"
         data-csrf-token="{{ csrf_token() }}"
         data-storage-key="doubtState_{{ $ujianSiswa->id }}"
         data-question-meta="{{ $encodedQuestionMeta }}"
@@ -191,7 +193,7 @@
 
                                     @else
                                         <textarea name="jawaban[{{ $soal->id }}]" rows="6" placeholder="Tulis jawaban Anda..." data-answer-text
-                                            x-on:input="setAnswer({{ $index }}, {{ $soal->id }}, $el.value)"
+                                            x-on:input="setAnswer({{ $index }}, {{ $soal->id }}, $el.value, true)"
                                             class="block w-full rounded-[6px] border border-[#dee2e6] bg-white px-3 py-1.5 text-base leading-6 text-[#212529] placeholder:text-[rgba(33,37,41,0.75)] focus:border-[#86b7fe] focus:outline-none focus:ring-4 focus:ring-[rgba(13,110,253,0.25)]">{{ $existingAnswers[$soal->id] ?? '' }}</textarea>
                                     @endif
                                 </div>
@@ -221,13 +223,13 @@
                 </div>
 
                 {{-- Navigasi soal --}}
-                <div class="mt-4 flex flex-nowrap items-center justify-between gap-2">
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 min-[420px]:flex-nowrap">
                     <button type="button" id="btn-prev" data-prev-question x-on:click="prev()" x-bind:disabled="current === 0" class="{{ $btnNav }}">
                         <i class="fas fa-chevron-left mr-1"></i> <span class="hidden min-[576px]:inline">SOAL </span>SEBELUMNYA
                     </button>
 
                     <label id="label-ragu" x-bind:class="doubts[current] && 'brightness-90 saturate-[1.2] shadow-[inset_0_2px_4px_rgba(0,0,0,0.2)]'"
-                        class="m-0 flex grow cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border border-[#ffc107] bg-[#ffc107] px-2 py-1.5 text-[11px] leading-[1.5] text-black min-[576px]:px-3 min-[576px]:py-2 min-[576px]:text-[0.85rem]">
+                        class="m-0 flex min-h-[44px] grow cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] border border-[#ffc107] bg-[#ffc107] px-2.5 py-2 text-[11px] leading-[1.5] text-black min-[576px]:px-3 min-[576px]:text-[0.85rem]">
                         <input type="checkbox" id="cb-ragu" data-toggle-doubt x-bind:checked="!!doubts[current]" x-on:change="toggleDoubt($el.checked)" class="mr-1.5 scale-110">
                         <span class="font-bold"><i class="fas fa-flag mr-1"></i> RAGU-RAGU</span>
                     </label>
@@ -250,15 +252,16 @@
 
                     <div class="mb-4 grid grid-cols-5 gap-1 min-[576px]:gap-[6px] min-[992px]:grid-cols-7">
                         @foreach($soalList as $index => $soal)
-                            <div id="nav-item-{{ $index }}" data-jump-question="{{ $index }}" x-on:click="go({{ $index }})" x-bind:class="navClass({{ $index }})"
-                                class="flex aspect-square cursor-pointer items-center justify-center rounded-[4px] text-xs font-semibold text-white transition hover:opacity-80 min-[576px]:text-sm">
+                            <button type="button" id="nav-item-{{ $index }}" data-jump-question="{{ $index }}" x-on:click="go({{ $index }})" x-bind:class="navClass({{ $index }})"
+                                aria-label="Soal nomor {{ $index + 1 }}"
+                                class="flex aspect-square min-h-[40px] cursor-pointer items-center justify-center rounded-[4px] border-0 text-xs font-semibold text-white transition-opacity hover:opacity-80 min-[576px]:text-sm">
                                 {{ $index + 1 }}
-                            </div>
+                            </button>
                         @endforeach
                     </div>
 
                     <div class="mb-4 text-sm/[1.5]">
-                        @foreach([['bg-[#198754]', 'Hijau = Sudah dijawab'], ['bg-[#ffc107]', 'Orange = Ragu-ragu'], ['bg-[#6c757d]', 'Abu-abu = Belum dijawab']] as [$warnaLegend, $teksLegend])
+                        @foreach([['bg-[#198754]', 'Hijau = Sudah dijawab'], ['bg-[#fd7e14]', 'Orange = Ragu-ragu'], ['bg-[#6c757d]', 'Abu-abu = Belum dijawab']] as [$warnaLegend, $teksLegend])
                             <div class="mb-2 flex items-center gap-2">
                                 <div class="h-5 w-5 rounded-[3px] {{ $warnaLegend }}"></div>
                                 <span>{{ $teksLegend }}</span>

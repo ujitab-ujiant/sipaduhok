@@ -60,7 +60,7 @@ class PembayaranDigitalController extends Controller
         $this->guardAmount($tagihan, $amount);
 
         if ($validated['metode_pembayaran'] === 'transfer') {
-            $proofPath = $request->file('bukti_bayar')->store('pembayaran/bukti', 'public');
+            $proofPath = $request->file('bukti_bayar')->store('pembayaran/bukti', 'local');
             $payment = DB::transaction(function () use ($tagihan, $siswa, $user, $amount, $proofPath, $validated): Pembayaran {
                 $lockedTagihan = Tagihan::query()->lockForUpdate()->findOrFail($tagihan->id);
                 $this->guardTagihan($lockedTagihan, $siswa->id);
@@ -271,7 +271,7 @@ class PembayaranDigitalController extends Controller
         }
 
         $buktiPath = $request->hasFile('bukti_bayar')
-            ? $request->file('bukti_bayar')->store('pembayaran/bukti', 'public')
+            ? $request->file('bukti_bayar')->store('pembayaran/bukti', 'local')
             : null;
         $orderId = $validated['metode_pembayaran'] === 'paywuz' ? $this->generateGatewayOrderId() : null;
         $baseCode = $this->generatePaymentCode();

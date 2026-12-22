@@ -146,10 +146,10 @@ class WaliKelasArsipController extends Controller
         // Rekap per siswa (lintas tanggal)
         $rekapPresensi = (clone $presensiQuery)
             ->select('siswa_id',
-                DB::raw('SUM(CASE WHEN status = "hadir" THEN 1 ELSE 0 END) as hadir'),
-                DB::raw('SUM(CASE WHEN status = "sakit" THEN 1 ELSE 0 END) as sakit'),
-                DB::raw('SUM(CASE WHEN status = "izin" THEN 1 ELSE 0 END) as izin'),
-                DB::raw('SUM(CASE WHEN status = "alpha" THEN 1 ELSE 0 END) as alpha'),
+                DB::raw("SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END) as hadir"),
+                DB::raw("SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) as sakit"),
+                DB::raw("SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) as izin"),
+                DB::raw("SUM(CASE WHEN status = 'alpha' THEN 1 ELSE 0 END) as alpha"),
                 DB::raw('COUNT(*) as total')
             )
             ->groupBy('siswa_id')

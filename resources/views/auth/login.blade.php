@@ -10,15 +10,15 @@
 
 @section('content')
     <!-- Floating Background Shapes -->
-    <div class="pointer-events-none fixed rounded-full opacity-10 bg-yellow-300 left-[10%] top-[10%] h-64 w-64 animate-[float-putar_25s_ease-in-out_0s_infinite]"></div>
-    <div class="pointer-events-none fixed rounded-full opacity-10 bg-orange-400 right-[10%] top-[60%] h-96 w-96 animate-[float-putar_20s_ease-in-out_5s_infinite]"></div>
-    <div class="pointer-events-none fixed rounded-full opacity-10 bg-yellow-400 bottom-[10%] left-[20%] h-80 w-80 animate-[float-putar_30s_ease-in-out_10s_infinite]"></div>
+    <div class="pointer-events-none fixed hidden md:block rounded-full opacity-10 bg-yellow-300 left-[10%] top-[10%] h-64 w-64 animate-[float-putar_25s_ease-in-out_0s_infinite] motion-reduce:animate-none"></div>
+    <div class="pointer-events-none fixed hidden md:block rounded-full opacity-10 bg-orange-400 right-[10%] top-[60%] h-96 w-96 animate-[float-putar_20s_ease-in-out_5s_infinite] motion-reduce:animate-none"></div>
+    <div class="pointer-events-none fixed hidden md:block rounded-full opacity-10 bg-yellow-400 bottom-[10%] left-[20%] h-80 w-80 animate-[float-putar_30s_ease-in-out_10s_infinite] motion-reduce:animate-none"></div>
 
     <!-- Main Content -->
-    <div class="flex min-h-screen items-center justify-center p-5 bg-[linear-gradient(135deg,#165fac_0%,#287f3b_50%,#d45930_100%)] bg-[length:400%_400%] animate-[geser-gradien_15s_ease_infinite]">
+    <div class="flex min-h-[100dvh] items-center justify-center p-5 bg-[linear-gradient(135deg,#165fac_0%,#287f3b_50%,#d45930_100%)]">
         <div class="w-full max-w-[1200px] mx-auto">
             <!-- Main Container -->
-            <div class="bg-white/95 backdrop-blur-[20px] border border-white/30 w-full max-w-5xl mx-auto rounded-3xl shadow-2xl overflow-hidden animate-fade-up">
+            <div class="bg-white border border-white/30 w-full max-w-5xl mx-auto rounded-3xl shadow-2xl overflow-hidden animate-fade-up">
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-0">
                     
                     <!-- Left Side - Logo Section -->
@@ -105,10 +105,10 @@
                                 <label for="login" class="block text-sm font-semibold text-gray-700 mb-2">Username atau Email</label>
                                 <div class="relative flex items-center w-full border-2 {{ $borderLogin }} rounded-xl focus-within:border-[#165fac] bg-white transition-colors">
                                     <input type="text" id="login" name="login" autocomplete="username" value="{{ old('login') }}"
-                                        class="peer w-full py-3.5 pr-4 pl-12 focus:pl-12 focus:sm:pl-12 outline-none bg-transparent text-base transition-all duration-200 [&:not(:placeholder-shown)]:pl-4"
+                                        class="peer w-full py-3.5 pr-4 pl-12 outline-none bg-transparent text-base transition-colors duration-200"
                                         placeholder="nama@email.com atau username" required autofocus>
                                     
-                                    <div class="absolute left-4 flex items-center pointer-events-none text-gray-400 transition-all duration-200 peer-focus:text-[#165fac] peer-[:not(:placeholder-shown)]:opacity-0 peer-[:not(:placeholder-shown)]:-translate-x-2">
+                                    <div class="absolute left-4 flex items-center pointer-events-none text-gray-400 transition-colors duration-200 peer-focus:text-[#165fac]">
                                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                             <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"/>
                                             <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"/>
@@ -122,10 +122,10 @@
                                 <label for="password" class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
                                 <div class="relative flex items-center w-full border-2 {{ $borderPassword }} rounded-xl focus-within:border-[#165fac] bg-white transition-colors" x-data="{ lihat: false }">
                                     <input type="password" :type="lihat ? 'text' : 'password'" id="password" name="password" autocomplete="current-password"
-                                        class="[&::-ms-clear]:hidden [&::-ms-reveal]:hidden peer w-full py-3.5 pr-12 pl-12 focus:pl-12 outline-none bg-transparent text-base transition-all duration-200 [&:not(:placeholder-shown)]:pl-4"
+                                        class="[&::-ms-clear]:hidden [&::-ms-reveal]:hidden peer w-full py-3.5 pr-12 pl-12 outline-none bg-transparent text-base transition-colors duration-200"
                                         placeholder="••••••••" required>
                                     
-                                    <div class="absolute left-4 flex items-center pointer-events-none text-gray-400 transition-all duration-200 peer-focus:text-[#165fac] peer-[:not(:placeholder-shown)]:opacity-0 peer-[:not(:placeholder-shown)]:-translate-x-2">
+                                    <div class="absolute left-4 flex items-center pointer-events-none text-gray-400 transition-colors duration-200 peer-focus:text-[#165fac]">
                                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                             <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
                                         </svg>

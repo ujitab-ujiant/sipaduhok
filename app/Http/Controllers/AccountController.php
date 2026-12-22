@@ -109,10 +109,16 @@ class AccountController extends Controller
             return back()->withErrors(['new_password' => 'Password baru tidak boleh sama dengan password lama.']);
         }
 
-        // Update password
-        $user->update([
+        // Update password & rotate remember token
+        $user->forceFill([
             'password' => Hash::make($validated['new_password']),
-        ]);
+            'remember_token' => \Illuminate\Support\Str::random(60),
+        ])->save();
+
+        // Hapus semua sesi aktif milik user ini di perangkat lain
+        if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         // Logout user dan hapus semua sesi
         Auth::logout();

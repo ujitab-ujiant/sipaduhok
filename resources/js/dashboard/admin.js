@@ -1,4 +1,33 @@
-import Chart from 'chart.js/auto';
+import {
+    Chart,
+    LineController,
+    LineElement,
+    PointElement,
+    DoughnutController,
+    ArcElement,
+    BarController,
+    BarElement,
+    CategoryScale,
+    LinearScale,
+    Filler,
+    Tooltip,
+    Legend,
+} from 'chart.js';
+
+Chart.register(
+    LineController,
+    LineElement,
+    PointElement,
+    DoughnutController,
+    ArcElement,
+    BarController,
+    BarElement,
+    CategoryScale,
+    LinearScale,
+    Filler,
+    Tooltip,
+    Legend,
+);
 
 document.addEventListener('DOMContentLoaded', () => {
     const dataElement = document.getElementById('admin-dashboard-chart-data');

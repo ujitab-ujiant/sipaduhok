@@ -18,7 +18,7 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
     private $importedCount = 0;
     private $warnings = [];
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         $rowNumber = 1;
         foreach ($rows as $row) {
@@ -66,6 +66,7 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
                 }
 
                 // Create user account
+                $orangTuaRoleId = \App\Models\Role::where('name', 'orang_tua')->value('id');
                 $user = User::create([
                     'name' => $row['nama'],
                     'email' => $email,
@@ -74,6 +75,7 @@ class OrangTuaImport implements ToCollection, WithHeadingRow
                     'phone' => $row['telepon'] ?? null,
                     'cabang_id' => $cabangId,
                     'role' => 'orang_tua',
+                    'role_id' => $orangTuaRoleId,
                     'is_active' => true,
                 ]);
 
